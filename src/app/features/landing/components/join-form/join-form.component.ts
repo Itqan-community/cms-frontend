@@ -29,12 +29,14 @@ export class JoinFormComponent {
   private readonly translate = inject(TranslateService);
 
   readonly kinds = KINDS;
+  /** Longest value each field takes; the backend enforces the same limits. */
+  readonly limits = { name: 200, organization: 200, email: 254, message: 5000 } as const;
   readonly form = inject(FormBuilder).nonNullable.group({
-    name: ['', [Validators.required, Validators.maxLength(200)]],
-    organization: ['', [Validators.required, Validators.maxLength(200)]],
-    email: ['', [Validators.required, Validators.email, Validators.maxLength(254)]],
+    name: ['', [Validators.required, Validators.maxLength(this.limits.name)]],
+    organization: ['', [Validators.required, Validators.maxLength(this.limits.organization)]],
+    email: ['', [Validators.required, Validators.email, Validators.maxLength(this.limits.email)]],
     content_kind: ['several' as InquiryContentKind, Validators.required],
-    message: ['', Validators.maxLength(5000)],
+    message: ['', Validators.maxLength(this.limits.message)],
     website: [''],
   });
 
@@ -42,9 +44,10 @@ export class JoinFormComponent {
   readonly sentTo = signal<string | null>(null);
   readonly error = signal<string | null>(null);
 
-  showError(control: 'name' | 'organization' | 'email'): string | null {
+  showError(control: keyof JoinFormComponent['limits']): string | null {
     const c = this.form.controls[control];
     if (!c.invalid || !(c.touched || c.dirty)) return null;
+    if (c.hasError('maxlength')) return 'LANDING.PUB.FORM.TOO_LONG';
     return c.hasError('email') ? 'LANDING.PUB.FORM.INVALID_EMAIL' : 'LANDING.PUB.FORM.REQUIRED';
   }
 

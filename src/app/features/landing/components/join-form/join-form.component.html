@@ -25,7 +25,9 @@
         [attr.aria-describedby]="showError('name') ? 'join-name-err' : null"
       />
       @if (showError('name'); as key) {
-        <span id="join-name-err" class="join-form__err">{{ key | translate }}</span>
+        <span id="join-name-err" class="join-form__err">{{
+          key | translate: { max: limits.name }
+        }}</span>
       }
     </div>
     <div class="join-form__field">
@@ -40,7 +42,9 @@
         [attr.aria-describedby]="showError('organization') ? 'join-org-err' : null"
       />
       @if (showError('organization'); as key) {
-        <span id="join-org-err" class="join-form__err">{{ key | translate }}</span>
+        <span id="join-org-err" class="join-form__err">{{
+          key | translate: { max: limits.organization }
+        }}</span>
       }
     </div>
     <div class="join-form__field">
@@ -56,7 +60,9 @@
         [attr.aria-describedby]="showError('email') ? 'join-email-err' : null"
       />
       @if (showError('email'); as key) {
-        <span id="join-email-err" class="join-form__err">{{ key | translate }}</span>
+        <span id="join-email-err" class="join-form__err">{{
+          key | translate: { max: limits.email }
+        }}</span>
       }
     </div>
     <div class="join-form__field">
@@ -74,7 +80,14 @@
         rows="4"
         formControlName="message"
         [placeholder]="'LANDING.PUB.FORM.MSG_PH' | translate"
+        [attr.aria-invalid]="showError('message') ? 'true' : null"
+        [attr.aria-describedby]="showError('message') ? 'join-msg-err' : null"
       ></textarea>
+      @if (showError('message'); as key) {
+        <span id="join-msg-err" class="join-form__err">{{
+          key | translate: { max: limits.message }
+        }}</span>
+      }
     </div>
     <div class="join-form__trap" aria-hidden="true">
       <label for="join-website">{{ 'LANDING.PUB.FORM.HONEYPOT' | translate }}</label>
