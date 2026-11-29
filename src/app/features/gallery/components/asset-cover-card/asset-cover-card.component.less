@@ -60,13 +60,14 @@
   }
 }
 
+// Three fixed rows (kind, title, badges): the title takes what is left and clamps, so a long name
+// never runs under the badges.
 .cover-card__cover {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 12px;
-  aspect-ratio: 4 / 3;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  aspect-ratio: 5 / 4;
   padding: 16px;
   overflow: hidden;
   border-radius: 14px;
@@ -103,12 +104,13 @@
 
 .cover-card__title {
   display: -webkit-box;
+  align-self: center;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
   font-family: var(--fanar-font-display);
-  font-size: 22px;
-  line-height: 1.35;
+  font-size: 19px;
+  line-height: 1.4;
   text-wrap: balance;
 }
 
@@ -119,13 +121,22 @@
   min-height: 22px;
 }
 
+// One glass chip style for every badge on a cover, whatever the kind colour behind it.
 .cover-card__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: 2px 8px;
   border-radius: 6px;
-  background: rgba(134, 204, 172, 0.22);
-  color: #d9f3e6;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
   font-size: 12px;
   font-weight: 600;
+  line-height: 18px;
+
+  ng-icon {
+    font-size: 12px;
+  }
 }
 
 .cover-card__meta {
@@ -143,10 +154,13 @@
   white-space: nowrap;
 }
 
+// Publisher names run long ("…Center for Quranic Recitations"): two lines before clamping.
 .cover-card__publisher {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
   color: var(--fanar-muted);
   font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.45;
 }
