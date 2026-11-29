@@ -14,7 +14,9 @@ describe('issue-context.util', () => {
         ? `Page ${params?.['page']}`
         : key === 'ISSUE_CONTEXT.GLYPH_VALUE'
           ? `Glyph “${params?.['glyph']}”`
-          : key,
+          : key === 'ISSUE_CONTEXT.WORD_VALUE'
+            ? `Word ${params?.['word']}`
+            : key,
   });
 
   it('maps each asset category to its location fields', () => {
@@ -27,10 +29,45 @@ describe('issue-context.util', () => {
     expect(issueContextKind(null)).toBeNull();
   });
 
+  it("narrows a text asset's location to the rows of its template", () => {
+    // Act / Assert
+    expect(issueContextKind('text', 'ayah')).toBe('ayah');
+    expect(issueContextKind('text', 'surah')).toBe('ayah');
+    expect(issueContextKind('text', 'word')).toBe('word');
+    expect(issueContextKind('text', 'word_group')).toBe('word');
+    expect(issueContextKind('text', 'page')).toBe('page');
+    expect(issueContextKind('recitation', 'page')).toBe('ayah');
+  });
+
+  it('sends the word only for word-based text, and only with an ayah', () => {
+    // Arrange
+    const form = createIssueContextForm();
+    form.setValue({ surah: 2, ayah: 255, word: 3, page: null, glyph: '' });
+
+    // Act / Assert
+    expect(issueContextFromForm('word', form)).toEqual({ surah: 2, ayah: 255, word: 3 });
+    expect(issueContextFromForm('ayah', form)).toEqual({ surah: 2, ayah: 255 });
+    form.controls.word.setValue(null);
+    expect(issueContextFromForm('word', form)).toEqual({ surah: 2, ayah: 255 });
+  });
+
+  it('requires surah and ayah but not the word for word-based text', () => {
+    // Arrange
+    const form = createIssueContextForm();
+
+    // Act
+    setIssueContextRequired('word', form);
+
+    // Assert
+    expect(form.controls.surah.hasError('required')).toBeTrue();
+    expect(form.controls.ayah.hasError('required')).toBeTrue();
+    expect(form.controls.word.valid).toBeTrue();
+  });
+
   it("keeps only the kind's filled-in fields", () => {
     // Arrange
     const form = createIssueContextForm();
-    form.setValue({ surah: 2, ayah: 255, page: 4, glyph: '  ب ' });
+    form.setValue({ surah: 2, ayah: 255, word: null, page: 4, glyph: '  ب ' });
 
     // Act / Assert
     expect(issueContextFromForm('ayah', form)).toEqual({ surah: 2, ayah: 255 });
@@ -42,7 +79,7 @@ describe('issue-context.util', () => {
   it('sends null when no location is filled in', () => {
     // Arrange
     const form = createIssueContextForm();
-    form.setValue({ surah: null, ayah: 3, page: null, glyph: '   ' });
+    form.setValue({ surah: null, ayah: 3, word: null, page: null, glyph: '   ' });
 
     // Act / Assert
     expect(issueContextFromForm('ayah', form)).toBeNull();
@@ -54,6 +91,9 @@ describe('issue-context.util', () => {
     expect(formatIssueContext({ surah: 2, ayah: 255 }, translate('en'))).toBe('Al-Baqarah 2:255');
     expect(formatIssueContext({ surah: 2, ayah: 255 }, translate('ar'))).toBe('البقرة 2:255');
     expect(formatIssueContext({ surah: 114 }, translate('en'))).toBe('An-Nas (114)');
+    expect(formatIssueContext({ surah: 2, ayah: 255, word: 3 }, translate('en'))).toBe(
+      'Al-Baqarah 2:255 · Word 3'
+    );
     expect(formatIssueContext({ page: 12 }, translate('en'))).toBe('Page 12');
     expect(formatIssueContext({ page: 3, glyph: 'ب' }, translate('en'))).toBe('Page 3 · Glyph “ب”');
   });

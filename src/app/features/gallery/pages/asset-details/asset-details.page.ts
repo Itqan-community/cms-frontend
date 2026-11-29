@@ -115,7 +115,9 @@ export class AssetDetailsPage implements OnInit, OnDestroy {
   reportIssueForm: FormGroup;
   /** Where in the asset the reported issue is; fields follow the asset's category. */
   readonly reportIssueContextForm = createIssueContextForm();
-  readonly reportIssueContextKind = computed(() => issueContextKind(this.asset()?.category));
+  readonly reportIssueContextKind = computed(() =>
+    issueContextKind(this.asset()?.category, this.asset()?.template)
+  );
 
   usageOptions = [{ value: 'commercial' }, { value: 'non-commercial' }];
 
