@@ -3,7 +3,6 @@ import { RouterLink } from '@angular/router';
 import { NgIcon } from '@ng-icons/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { assetKindIcon, Categories } from '../../../../core/enums/categories.enum';
-import { TimingLevelBadgeComponent } from '../../../../shared/components/timing-level-badge/timing-level-badge.component';
 import { Asset } from '../../models/assets.model';
 
 /** What a cover is coloured and labelled by: a text asset's first tag, else its category. */
@@ -21,7 +20,7 @@ export function assetKind(asset: Pick<Asset, 'category' | 'tags'>): string {
 @Component({
   selector: 'app-asset-cover-card',
   standalone: true,
-  imports: [RouterLink, NgIcon, TranslatePipe, TimingLevelBadgeComponent],
+  imports: [RouterLink, NgIcon, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './asset-cover-card.component.less',
   template: `
@@ -32,14 +31,17 @@ export function assetKind(asset: Pick<Asset, 'category' | 'tags'>): string {
           {{ 'CATEGORIES.' + kind() | translate }}
         </span>
         <span class="cover-card__title" dir="auto">{{ asset().name }}</span>
-        @if (asset().is_open_access || asset().timing_level) {
-          <span class="cover-card__badges">
-            @if (asset().is_open_access) {
-              <span class="cover-card__badge">{{ 'GALLERY.OPEN_ACCESS_BADGE' | translate }}</span>
-            }
-            <app-timing-level-badge [level]="asset().timing_level" />
-          </span>
-        }
+        <span class="cover-card__badges">
+          @if (asset().is_open_access) {
+            <span class="cover-card__badge">{{ 'GALLERY.OPEN_ACCESS_BADGE' | translate }}</span>
+          }
+          @if (asset().timing_level; as level) {
+            <span class="cover-card__badge cover-card__badge--timing">
+              <ng-icon name="lucideClock" aria-hidden="true" />
+              {{ 'TIMING_LEVEL.' + level.toUpperCase() | translate }}
+            </span>
+          }
+        </span>
       </span>
       <span class="cover-card__meta">
         <span class="cover-card__by" dir="auto">{{ byline() }}</span>
