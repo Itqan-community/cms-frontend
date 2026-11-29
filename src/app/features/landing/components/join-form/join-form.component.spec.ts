@@ -54,6 +54,28 @@ describe('JoinFormComponent', () => {
     expect(fixture.componentInstance.showError('email')).toBe('LANDING.PUB.FORM.INVALID_EMAIL');
   });
 
+  it('says why an overlong message blocks sending', () => {
+    const fixture = render();
+    fill(fixture);
+    fixture.componentInstance.form.controls.message.setValue('x'.repeat(5001));
+    fixture.componentInstance.submit();
+    fixture.detectChanges();
+
+    const el: HTMLElement = fixture.nativeElement;
+    expect(fixture.componentInstance.showError('message')).toBe('LANDING.PUB.FORM.TOO_LONG');
+    expect(el.querySelector('#join-msg')?.getAttribute('aria-describedby')).toBe('join-msg-err');
+    expect(el.querySelector('#join-msg-err')?.textContent).toContain('LANDING.PUB.FORM.TOO_LONG');
+  });
+
+  it('flags an overlong name as too long, not as missing', () => {
+    const fixture = render();
+    fill(fixture);
+    fixture.componentInstance.form.controls.name.setValue('n'.repeat(201));
+    fixture.componentInstance.form.controls.name.markAsTouched();
+
+    expect(fixture.componentInstance.showError('name')).toBe('LANDING.PUB.FORM.TOO_LONG');
+  });
+
   it('sends the inquiry with an empty honeypot and shows the thank-you note', () => {
     const fixture = render();
     fill(fixture);
