@@ -352,8 +352,9 @@ export class AssetContentGridComponent implements OnInit {
   private readonly issuesByUnit = computed(() => {
     const byUnit = new Map<number, ContentIssue[]>();
     for (const group of this.issueGroups()) {
-      if (group.unit_id === null) continue;
-      byUnit.set(group.unit_id, [...(byUnit.get(group.unit_id) ?? []), ...group.issues]);
+      for (const unitId of group.unit_ids) {
+        byUnit.set(unitId, [...(byUnit.get(unitId) ?? []), ...group.issues]);
+      }
     }
     return byUnit;
   });
@@ -668,10 +669,11 @@ export class AssetContentGridComponent implements OnInit {
   }
 
   /**
-   * The open issues that land on `row`. Ayah-level issues sit on the ayah's row, its
-   * surah's row (surah assets), its first word's row (word assets) or its page's row
-   * (page assets); the backend names that row. A group row holds the issues whose
-   * ayah it covers (word groups: the ayah's first word).
+   * The open issues that land on `row`, by the asset's own rows: the backend names them for
+   * every template but groups (the ayah, its surah, the reported word or every word of a
+   * reported ayah, the asset's own page). A group row holds the issues whose location it
+   * covers: an ayah group the reported ayah; a word group the reported word or, when the
+   * report names only the ayah, any word of it.
    */
   issuesFor(row: ContentEntry): ContentIssue[] {
     if (!this.isGroup()) return this.issuesByUnit().get(row.unit_id) ?? [];
@@ -682,9 +684,13 @@ export class AssetContentGridComponent implements OnInit {
     const start = positionKey(from.surah, from.ayah, words ? from.word : 0);
     const end = positionKey(to.surah, to.ayah, words ? to.word : 0);
     return this.issueGroups()
-      .filter((group) => {
-        const at = positionKey(group.surah, group.ayah, words ? 1 : 0);
-        return start <= at && at <= end;
+      .filter(({ surah, ayah, word }) => {
+        if (surah === null || ayah === null) return false;
+        if (!words) return start <= positionKey(surah, ayah) && positionKey(surah, ayah) <= end;
+        // A whole-ayah report spans the ayah's words: any overlap with the range counts.
+        const first = positionKey(surah, ayah, word ?? 1);
+        const last = positionKey(surah, ayah, word ?? 999);
+        return start <= last && first <= end;
       })
       .flatMap((group) => group.issues);
   }
