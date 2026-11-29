@@ -756,6 +756,43 @@ Release 2.3.0.
 
 ---
 
+## [2.4.0] - 2026-11-29
+
+Release 2.4.0.
+
+## Changes
+
+- docs(project-map): note the version text translate button
+- feat(content-editor): translate the commit message to English
+- feat(versions): translate the version name and summary to English
+- feat(admin): add a Translate to English button for version text
+- fix(ai-translate): show one toast when an AI translate call fails
+- fix(admin): keep a replacement content file blocked until its columns are ready
+- feat(admin): match file columns in the new text asset form
+- feat(admin): match file columns to the asset's fields before a content import
+- fix(admin): show the backend's message when a version upload fails
+- fix(issues): send X-Tenant on the portal issue create so the backend scopes its asset
+- feat(issues): replace the mailto contact with a comment thread on the issue detail
+- feat(issues): show the reporter's name; their email is staff only
+- fix(gallery): filter assets by publisher with the publisher_id param
+- fix(issues): call the issue-report-assets endpoint with the right path
+- fix(issues): list only the publisher's own assets in the new issue form
+- feat(issues): add a Contact reporter mailto button to the issue detail
+- docs(brand): list the Fanar staging OAuth callback in the deploy table
+- fix(brand): use the Arabic brand name in Arabic reciter titles
+- fix(brand): keep the canonical site URL on cms.itqan.dev until fanar DNS is live
+- docs: rename frontend docs to Fanar and list fanar.itqan.dev
+- feat(brand): add fanar.itqan.dev alongside cms.itqan.dev hosts, canonical URL to fanar
+- feat(brand): rename product to Fanar in page titles and SEO metadata
+- feat(brand): rename product to Fanar in UI strings (en/ar)
+- refactor(usage): remove the Mixpanel "Legacy board" tab and its board-url call
+- fix(usage): default the metric from the category in the URL
+- feat(usage): add text-asset reports for publishers
+- fix(usage): show usage from every channel in the overall chart
+- feat(usage): show CLI updates apart from installs
+
+---
+
 ## [Unreleased]
 
 ### Added
