@@ -1,6 +1,7 @@
 import { Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
+import { isPublisherHost } from '../../../../shared/utils/publisherhost.util';
 
 export type JourneyStage = 'discover' | 'try';
 
@@ -23,28 +24,32 @@ const STAGES = [
   imports: [RouterLink, TranslatePipe],
   styleUrls: ['./developer-journey.component.less'],
   template: `
-    <nav class="journey" [attr.aria-label]="'LANDING.DEV.STAGES_LABEL' | translate">
-      <ol class="journey__list">
-        @for (s of stages; track s.key; let last = $last) {
-          <li class="journey__item" [class.journey__item--current]="s.stage === current()">
-            <a
-              class="journey__link"
-              routerLink="/for-developers"
-              [fragment]="s.fragment"
-              [attr.aria-current]="s.stage === current() ? 'step' : null"
-            >
-              {{ 'LANDING.DEV.STAGES.' + s.key | translate }}
-            </a>
-            @if (!last) {
-              <span class="journey__sep" aria-hidden="true">›</span>
-            }
-          </li>
-        }
-      </ol>
-    </nav>
+    @if (!onPublisherHost) {
+      <nav class="journey" [attr.aria-label]="'LANDING.DEV.STAGES_LABEL' | translate">
+        <ol class="journey__list">
+          @for (s of stages; track s.key; let last = $last) {
+            <li class="journey__item" [class.journey__item--current]="s.stage === current()">
+              <a
+                class="journey__link"
+                routerLink="/for-developers"
+                [fragment]="s.fragment"
+                [attr.aria-current]="s.stage === current() ? 'step' : null"
+              >
+                {{ 'LANDING.DEV.STAGES.' + s.key | translate }}
+              </a>
+              @if (!last) {
+                <span class="journey__sep" aria-hidden="true">›</span>
+              }
+            </li>
+          }
+        </ol>
+      </nav>
+    }
   `,
 })
 export class DeveloperJourneyComponent {
   readonly current = input.required<JourneyStage>();
   readonly stages = STAGES;
+  /** Publisher sites can't open /for-developers (publisherHostGuard), so the strip would lead nowhere. */
+  readonly onPublisherHost = isPublisherHost();
 }
