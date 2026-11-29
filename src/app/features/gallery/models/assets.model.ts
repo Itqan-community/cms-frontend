@@ -35,6 +35,8 @@ export interface Asset {
   has_ayah_timings: boolean;
   /** Finest timing of a recitation (visible qualities); null without timings. */
   timing_level?: TimingLevel | null;
+  /** Recitations only. */
+  reciter?: { id: number; name: string } | null;
 }
 
 export interface AssetDetails {
