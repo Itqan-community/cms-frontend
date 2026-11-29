@@ -30,12 +30,18 @@
 }
 
 .gallery-back {
-  color: var(--fanar-accent);
+  padding: 6px 16px;
+  border: 1px solid var(--fanar-line);
+  border-radius: 999px;
+  background: var(--fanar-surface);
+  color: var(--fanar-ink);
   font-weight: 600;
   text-decoration: none;
 
   &:hover,
   &:focus-visible {
-    text-decoration: underline;
+    border-color: var(--fanar-accent);
+    color: var(--fanar-accent);
+    outline: none;
   }
 }
