@@ -1,5 +1,12 @@
 <div class="gallery">
   <app-developer-journey current="discover" />
-  <h1 class="gallery-title">{{ 'GALLERY.TITLE' | translate }}</h1>
-  <app-assets-listing />
+  @if (browsing()) {
+    <div class="gallery-browse-head">
+      <h1 class="gallery-title">{{ 'GALLERY.TITLE' | translate }}</h1>
+      <a class="gallery-back" routerLink="/gallery">{{ 'GALLERY.SHOWCASE.BACK' | translate }}</a>
+    </div>
+    <app-assets-listing />
+  } @else {
+    <app-catalog-showcase />
+  }
 </div>
