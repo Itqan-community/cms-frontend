@@ -656,7 +656,17 @@
           "TITLE": "Programs",
           "BLURB": "Tools and programs built around the Quran."
         }
-      }
+      },
+      "EYEBROW": "The Fanar library",
+      "TITLE": "Quranic content, ready for your app",
+      "SUBTITLE": "Recitations, mushafs, tafsirs, translations and fonts from trusted publishers, each with its licence and a way to use it today.",
+      "SEARCH_LABEL": "Search the library",
+      "SEARCH_PH": "Search by name, reciter or publisher…",
+      "SEARCH": "Search",
+      "JUMP": "Jump to a kind of asset",
+      "TOTAL": "{{count}} assets",
+      "BROWSE_ALL": "Browse all with filters",
+      "BACK": "Back to the showcase"
     }
   },
   "UI": {
