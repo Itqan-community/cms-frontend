@@ -621,6 +621,42 @@
     },
     "FONT_PREVIEW": {
       "TITLE": "Font preview"
+    },
+    "SHOWCASE": {
+      "SEE_ALL": "See all",
+      "MORE": "+{{count}} more",
+      "PREV": "Previous",
+      "NEXT": "Next",
+      "SHELVES": {
+        "recitation": {
+          "TITLE": "Recitations",
+          "BLURB": "Full Quran recitations, many with ayah-by-ayah timings."
+        },
+        "mushaf": {
+          "TITLE": "Mushafs",
+          "BLURB": "Page layouts of printed mushafs, ready to render."
+        },
+        "tafsir": {
+          "TITLE": "Tafsirs",
+          "BLURB": "Classical and modern commentaries, ayah by ayah."
+        },
+        "translation": {
+          "TITLE": "Translations",
+          "BLURB": "The meanings of the Quran in other languages."
+        },
+        "font": {
+          "TITLE": "Fonts",
+          "BLURB": "Quranic typefaces and glyph sets."
+        },
+        "tajweed": {
+          "TITLE": "Tajweed",
+          "BLURB": "Tajweed rules and colour data."
+        },
+        "program": {
+          "TITLE": "Programs",
+          "BLURB": "Tools and programs built around the Quran."
+        }
+      }
     }
   },
   "UI": {
