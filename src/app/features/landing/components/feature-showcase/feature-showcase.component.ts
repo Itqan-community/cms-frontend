@@ -20,7 +20,10 @@ export class FeatureShowcaseComponent {
 
   readonly page = signal(0);
   readonly stopped = signal(prefersReducedMotion());
-  private readonly held = signal(false);
+  private readonly hovered = signal(false);
+  private readonly focused = signal(false);
+  // Hover and focus pause separately, so the mouse leaving doesn't resume while focus is inside.
+  private readonly held = computed(() => this.hovered() || this.focused());
 
   readonly items = computed(() =>
     SHOWCASE_FEATURES.slice(
@@ -44,13 +47,17 @@ export class FeatureShowcaseComponent {
     this.stopped.update((v) => !v);
   }
 
-  hold(held: boolean): void {
-    this.held.set(held);
+  hold(hovered: boolean): void {
+    this.hovered.set(hovered);
+  }
+
+  onFocusIn(): void {
+    this.focused.set(true);
   }
 
   /** Focus moving between the showcase's own buttons must not resume the rotation. */
   onFocusOut(event: FocusEvent, host: HTMLElement): void {
-    if (!host.contains(event.relatedTarget as Node | null)) this.hold(false);
+    if (!host.contains(event.relatedTarget as Node | null)) this.focused.set(false);
   }
 }
 
