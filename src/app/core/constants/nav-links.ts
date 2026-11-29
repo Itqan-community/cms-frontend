@@ -44,12 +44,6 @@ export const NAV_LINKS = [
   //   disabled: true
   // },
   {
-    label: 'NAV.CONTENT_STANDARDS',
-    link: '/content-standards',
-    hidden: isPublisher, // Hide content standards for publisher hosts
-  },
-
-  {
     label: 'NAV.API_DOCS',
     link: `${environment.API_DOCS_URL}`,
     isExternal: true,
