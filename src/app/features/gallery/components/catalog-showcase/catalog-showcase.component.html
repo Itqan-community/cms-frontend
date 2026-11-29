@@ -1,0 +1,61 @@
+<section class="showcase-hero" aria-labelledby="showcase-title">
+  <div class="showcase-hero__inner">
+    <p class="showcase-hero__eyebrow">{{ 'GALLERY.SHOWCASE.EYEBROW' | translate }}</p>
+    <h1 class="showcase-hero__title" id="showcase-title">
+      {{ 'GALLERY.SHOWCASE.TITLE' | translate }}
+    </h1>
+    <p class="showcase-hero__sub">{{ 'GALLERY.SHOWCASE.SUBTITLE' | translate }}</p>
+
+    <form class="showcase-hero__search" role="search" (ngSubmit)="search()">
+      <ng-icon name="lucideSearch" class="showcase-hero__search-icon" aria-hidden="true" />
+      <input
+        type="search"
+        name="q"
+        [(ngModel)]="query"
+        [attr.aria-label]="'GALLERY.SHOWCASE.SEARCH_LABEL' | translate"
+        [placeholder]="'GALLERY.SHOWCASE.SEARCH_PH' | translate"
+      />
+      <button type="submit">{{ 'GALLERY.SHOWCASE.SEARCH' | translate }}</button>
+    </form>
+
+    @if (!loading() && shelves().length) {
+      <nav class="showcase-hero__kinds" [attr.aria-label]="'GALLERY.SHOWCASE.JUMP' | translate">
+        <span class="showcase-hero__total">
+          {{ 'GALLERY.SHOWCASE.TOTAL' | translate: { count: total() } }}
+        </span>
+        @for (shelf of shelves(); track shelf.kind) {
+          <a
+            class="showcase-hero__kind"
+            [href]="'#shelf-' + shelf.kind"
+            (click)="jump($event, shelf.kind)"
+          >
+            {{ 'GALLERY.SHOWCASE.SHELVES.' + shelf.kind + '.TITLE' | translate }}
+            <span>{{ shelf.total }}</span>
+          </a>
+        }
+        <a class="showcase-hero__browse" routerLink="/gallery" [queryParams]="{ view: 'all' }">
+          {{ 'GALLERY.SHOWCASE.BROWSE_ALL' | translate }}
+        </a>
+      </nav>
+    }
+  </div>
+</section>
+
+<div class="showcase-shelves">
+  @if (loading()) {
+    @for (kind of kinds.slice(0, 3); track kind) {
+      <app-catalog-shelf [kind]="kind" [loading]="true" />
+    }
+  } @else if (failed()) {
+    <div class="showcase-failed" role="alert">
+      <p>{{ 'UI.SOMETHING_WENT_WRONG' | translate }}</p>
+      <button type="button" (click)="load()">{{ 'UI.TRY_AGAIN' | translate }}</button>
+    </div>
+  } @else if (!shelves().length) {
+    <p class="showcase-empty">{{ 'UI.NO_ASSETS_AVAILABLE' | translate }}</p>
+  } @else {
+    @for (shelf of shelves(); track shelf.kind) {
+      <app-catalog-shelf [kind]="shelf.kind" [assets]="shelf.assets" [total]="shelf.total" />
+    }
+  }
+</div>
