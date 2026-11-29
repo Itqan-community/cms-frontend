@@ -50,6 +50,10 @@ describe('AssetCoverCardComponent', () => {
   it('leads a recitation with its reciter and keeps the publisher underneath', () => {
     const el = render(asset());
 
+    expect(el.querySelector('.cover-card__badge--timing')?.textContent).toContain(
+      'TIMING_LEVEL.AYAH'
+    );
+
     expect(el.querySelector('.cover-card__by')?.textContent?.trim()).toBe('Badr Al-Turki');
     expect(el.querySelector('.cover-card__publisher')?.textContent?.trim()).toBe(
       'Recitations Center'
@@ -71,7 +75,7 @@ describe('AssetCoverCardComponent', () => {
     expect(el.querySelector('a.cover-card')?.getAttribute('data-kind')).toBe('tafsir');
     expect(el.querySelector('.cover-card__by')?.textContent?.trim()).toBe('Recitations Center');
     expect(el.querySelector('.cover-card__publisher')).toBeNull();
-    expect(el.querySelector('.cover-card__badges')).toBeNull();
+    expect(el.querySelector('.cover-card__badge')).toBeNull();
   });
 
   it('names a text asset without tags by its category', () => {
