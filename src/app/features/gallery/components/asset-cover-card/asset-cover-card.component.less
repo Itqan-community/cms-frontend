@@ -1,0 +1,152 @@
+// Covers are drawn, not photographed: a deep colour per kind, a tiled octagon (the deck's motif) and
+// one large star in the corner. White text on every cover, in both themes, like a book jacket.
+@pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='52' height='52' viewBox='0 0 52 52'%3E%3Cpolygon points='13,1.5 16.37,4.87 21.13,4.87 21.13,9.63 24.5,13 21.13,16.37 21.13,21.13 16.37,21.13 13,24.5 9.63,21.13 4.87,21.13 4.87,16.37 1.5,13 4.87,9.63 4.87,4.87 9.63,4.87' transform='translate(13 13)' fill='none' stroke='white' stroke-opacity='0.1' stroke-width='1'/%3E%3C/svg%3E");
+@star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Cpolygon points='13,1.5 16.37,4.87 21.13,4.87 21.13,9.63 24.5,13 21.13,16.37 21.13,21.13 16.37,21.13 13,24.5 9.63,21.13 4.87,21.13 4.87,16.37 1.5,13 4.87,9.63 4.87,4.87 9.63,4.87' fill='none' stroke='white' stroke-opacity='0.22' stroke-width='0.6'/%3E%3C/svg%3E");
+
+:host {
+  display: block;
+}
+
+.cover-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  color: var(--fanar-ink);
+  text-decoration: none;
+  border-radius: 14px;
+  outline-offset: 4px;
+
+  &:hover .cover-card__cover,
+  &:focus-visible .cover-card__cover {
+    transform: translateY(-4px);
+    box-shadow: 0 14px 30px -12px rgba(7, 29, 38, 0.55);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--fanar-accent);
+  }
+
+  // Kind colours: [from, to] of the cover gradient.
+  --cover-from: #156375;
+  --cover-to: #0b2833;
+  &[data-kind='recitation'] {
+    --cover-from: #1f7a6d;
+    --cover-to: #0b2833;
+  }
+  &[data-kind='mushaf'] {
+    --cover-from: #2f6b3f;
+    --cover-to: #10291b;
+  }
+  &[data-kind='tafsir'] {
+    --cover-from: #8a6420;
+    --cover-to: #2b1d07;
+  }
+  &[data-kind='translation'] {
+    --cover-from: #3d4f8f;
+    --cover-to: #141b36;
+  }
+  &[data-kind='font'] {
+    --cover-from: #7a3d6b;
+    --cover-to: #2a1024;
+  }
+  &[data-kind='tajweed'] {
+    --cover-from: #9a4a2c;
+    --cover-to: #33150a;
+  }
+  &[data-kind='program'] {
+    --cover-from: #4a5a63;
+    --cover-to: #161f24;
+  }
+}
+
+.cover-card__cover {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  aspect-ratio: 4 / 3;
+  padding: 16px;
+  overflow: hidden;
+  border-radius: 14px;
+  color: #fff;
+  background:
+    @star no-repeat calc(100% + 40px) calc(100% + 40px) / 150px 150px,
+    @pattern repeat 0 0 / 52px 52px,
+    linear-gradient(150deg, var(--cover-from), var(--cover-to));
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.cover-card__kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+
+  ng-icon {
+    font-size: 14px;
+  }
+}
+
+.cover-card__title {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-family: var(--fanar-font-display);
+  font-size: 22px;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+.cover-card__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 22px;
+}
+
+.cover-card__badge {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(134, 204, 172, 0.22);
+  color: #d9f3e6;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cover-card__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-inline: 2px;
+  min-width: 0;
+}
+
+.cover-card__by {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cover-card__publisher {
+  overflow: hidden;
+  color: var(--fanar-muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
