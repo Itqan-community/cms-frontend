@@ -1,5 +1,14 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, OnDestroy, computed, inject, output, signal } from '@angular/core';
+import {
+  Component,
+  OnDestroy,
+  OnInit,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { NzButtonModule } from 'ng-zorro-antd/button';
@@ -31,7 +40,7 @@ import { ViewportService } from '../../../core/services/viewport.service';
   templateUrl: './filters.component.html',
   styleUrl: './filters.component.less',
 })
-export class FiltersComponent implements OnDestroy {
+export class FiltersComponent implements OnInit, OnDestroy {
   private readonly translate = inject(TranslateService);
   private readonly viewportService = inject(ViewportService);
   private readonly destroy$ = new Subject<void>();
@@ -71,6 +80,10 @@ export class FiltersComponent implements OnDestroy {
     },
   ];
 
+  /** Starting values, e.g. from the URL; read once on init. */
+  readonly initialSearch = input('');
+  readonly initialCategories = input<string[]>([]);
+
   searchQuery = signal<string>('');
   searchQueryChange = output<string>();
 
@@ -98,7 +111,10 @@ export class FiltersComponent implements OnDestroy {
       });
   }
 
-  // ngOnInit removed as it was empty
+  ngOnInit(): void {
+    this.searchQuery.set(this.initialSearch());
+    this.categoriesSelection.set(this.initialCategories());
+  }
 
   toggleFiltersDrawer() {
     this.showFiltersDrawer.update((v) => !v);

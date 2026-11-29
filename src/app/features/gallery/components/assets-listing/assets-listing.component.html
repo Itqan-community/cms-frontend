@@ -1,6 +1,8 @@
 <div class="assets-listing">
   <app-filters
     class="assets-listing__filters"
+    [initialSearch]="initialSearch"
+    [initialCategories]="initialCategories"
     (searchQueryChange)="searchQueryChange($event)"
     (categoriesSelectionChange)="categoriesSelectionChange($event)"
     (licensesSelectionChange)="licensesSelectionChange($event)"
