@@ -6,13 +6,15 @@
         ? 'ISSUE_CONTEXT.HINT_LEGACY'
         : kind() === 'font'
           ? 'ISSUE_CONTEXT.HINT_FONT'
-          : 'ISSUE_CONTEXT.HINT'
+          : kind() === 'word'
+            ? 'ISSUE_CONTEXT.HINT_WORD'
+            : 'ISSUE_CONTEXT.HINT'
       ) | translate
     }}
   </p>
 
   <div class="issue-context__row">
-    @if (kind() === 'ayah') {
+    @if (kind() === 'ayah' || kind() === 'word') {
       <nz-form-item class="issue-context__surah">
         <nz-form-label nzFor="issue-context-surah" [nzRequired]="required()">{{
           'ISSUE_CONTEXT.SURAH' | translate
@@ -48,6 +50,24 @@
               <nz-option [nzValue]="ayah" [nzLabel]="'' + ayah"></nz-option>
             }
           </nz-select>
+        </nz-form-control>
+      </nz-form-item>
+    }
+
+    @if (kind() === 'word') {
+      <nz-form-item class="issue-context__word">
+        <nz-form-label nzFor="issue-context-word">{{
+          'ISSUE_CONTEXT.WORD' | translate
+        }}</nz-form-label>
+        <nz-form-control>
+          <nz-input-number
+            nzId="issue-context-word"
+            formControlName="word"
+            [nzMin]="1"
+            [nzStep]="1"
+            [nzPrecision]="0"
+            [nzPlaceHolder]="'ISSUE_CONTEXT.WORD_PLACEHOLDER' | translate"
+          ></nz-input-number>
         </nz-form-control>
       </nz-form-item>
     }

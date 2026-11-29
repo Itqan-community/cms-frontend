@@ -75,9 +75,13 @@ export class IssueFormComponent implements OnInit {
   readonly contextForm = createIssueContextForm();
   /** The selected asset's category (edit mode: the report's asset). */
   readonly assetCategory = signal<string | null>(null);
+  /** The selected asset's row template (text assets), which narrows the location fields. */
+  readonly assetTemplate = signal<string | null>(null);
   /** The selected asset's page count, when it follows a mushaf layout. */
   readonly assetPageCount = signal<number | null>(null);
-  readonly contextKind = computed(() => issueContextKind(this.assetCategory()));
+  readonly contextKind = computed(() =>
+    issueContextKind(this.assetCategory(), this.assetTemplate())
+  );
   /**
    * The location is required, except when editing a report from before locations existed:
    * it may get one, but can still change status or description without.
@@ -128,6 +132,7 @@ export class IssueFormComponent implements OnInit {
   private onAssetSelected(id: number | null): void {
     const asset = this.assetOptions().find((a) => a.id === id) ?? null;
     this.assetCategory.set(asset?.category ?? null);
+    this.assetTemplate.set(asset?.template ?? null);
     this.assetPageCount.set(asset?.mushaf_layout?.page_count ?? null);
     this.contextForm.reset();
     setIssueContextRequired(this.contextKind(), this.contextForm);
@@ -229,9 +234,11 @@ export class IssueFormComponent implements OnInit {
             status: issue.status,
           });
           this.assetCategory.set(issue.asset_category);
+          this.assetTemplate.set(issue.asset_template ?? null);
           this.contextForm.reset({
             surah: issue.context?.surah ?? null,
             ayah: issue.context?.ayah ?? null,
+            word: issue.context?.word ?? null,
             page: issue.context?.page ?? null,
             glyph: issue.context?.glyph ?? '',
           });
@@ -242,6 +249,7 @@ export class IssueFormComponent implements OnInit {
               id: issue.asset_id,
               name: issue.asset_name,
               category: issue.asset_category ?? '',
+              template: issue.asset_template ?? null,
               mushaf_layout: null,
             },
           ]);
