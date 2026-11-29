@@ -87,6 +87,28 @@ export function setIssueContextRequired(
   form.updateValueAndValidity({ emitEvent: false });
 }
 
+/**
+ * Whether a stored `context` fills `kind`'s required fields. An older report may not: e.g. a
+ * page-based text asset's report filed as surah + ayah before those assets took a page.
+ */
+export function issueContextFits(
+  kind: IssueContextKind | null,
+  context: IssueReportContext | null | undefined
+): boolean {
+  if (!context) return false;
+  switch (kind) {
+    case 'ayah':
+    case 'word':
+      return context.surah != null && context.ayah != null;
+    case 'page':
+      return context.page != null;
+    case 'font':
+      return context.page != null || !!context.glyph;
+    default:
+      return true;
+  }
+}
+
 /** Show every field's error, e.g. after a blocked submit. */
 export function markIssueContextTouched(form: IssueContextForm): void {
   Object.values(form.controls).forEach((control) => {

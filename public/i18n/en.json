@@ -3165,6 +3165,8 @@
     "HINT_FONT": "Enter a page, a glyph, or both.",
     "HINT_WORD": "Point to where the issue is. Add the word's number in the ayah (1 = its first word), or leave it empty if the issue is about the whole ayah.",
     "HINT_LEGACY": "This report was filed without a location. You can add one.",
+    "LEGACY_VALUE": "Recorded location: {{location}}",
+    "HINT_REPLACE": "This location was recorded before this asset took these fields. It is kept unless you enter a new one.",
     "ERR_SURAH": "Choose a surah",
     "ERR_AYAH": "Choose an ayah",
     "ERR_PAGE": "Enter the page",

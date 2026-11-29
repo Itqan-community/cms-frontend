@@ -16,6 +16,8 @@ import { IssueReportAsset, IssueReportStatus } from '../../models/issues.models'
 import { IssuesService } from '../../services/issues.service';
 import {
   createIssueContextForm,
+  formatIssueContext,
+  issueContextFits,
   issueContextFromForm,
   issueContextKind,
   markIssueContextTouched,
@@ -87,6 +89,11 @@ export class IssueFormComponent implements OnInit {
    * it may get one, but can still change status or description without.
    */
   readonly contextRequired = signal(true);
+  /**
+   * An older report's stored location that does not fit the asset's fields (e.g. surah + ayah on
+   * a page-based asset), in words. Shown read-only and kept unless a new location is entered.
+   */
+  readonly legacyContextLabel = signal('');
 
   private editId: number | null = null;
 
@@ -162,7 +169,7 @@ export class IssueFormComponent implements OnInit {
       const description = this.form.get('description')?.value ?? '';
       const status = this.form.get('status')?.value ?? null;
       const context = issueContextFromForm(this.contextKind(), this.contextForm);
-      // An older report left without a location keeps it that way (context omitted).
+      // An older report without a (fitting) location keeps the stored one (context omitted).
       const body =
         context == null && !this.contextRequired()
           ? { description, status }
@@ -242,7 +249,13 @@ export class IssueFormComponent implements OnInit {
             page: issue.context?.page ?? null,
             glyph: issue.context?.glyph ?? '',
           });
-          this.contextRequired.set(issue.context != null);
+          // A location that no longer fits the asset's fields is kept as is unless replaced:
+          // status and description edits must not wait for a new one.
+          const fits = issueContextFits(this.contextKind(), issue.context);
+          this.contextRequired.set(fits);
+          this.legacyContextLabel.set(
+            issue.context && !fits ? formatIssueContext(issue.context, this.translate) : ''
+          );
           setIssueContextRequired(this.contextKind(), this.contextForm, this.contextRequired());
           this.assetOptions.set([
             {
