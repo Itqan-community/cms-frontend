@@ -125,13 +125,19 @@ export interface ContentIssue {
   created_at: string;
 }
 
-/** The open issues reported on one ayah, and the grid row they land on. */
+/** The open issues reported at one location, and the grid rows they land on. */
 export interface ContentIssueGroup {
-  surah: number;
-  ayah: number;
-  /** The row's `unit_id` (ayah, surah, first word of the ayah, or page). Null for
+  /** Set for every template but page. */
+  surah: number | null;
+  ayah: number | null;
+  /** The word's position in the ayah, when the report names one (word templates). */
+  word: number | null;
+  /** The asset's own page (page template). */
+  page: number | null;
+  /** The rows' `unit_id`s, by the asset's own row keys: the ayah, the surah, the named word
+   *  (or every word of the ayah when the report names none), or the asset's page. Empty for
    *  group templates, whose rows are matched by range, and for a page past the layout. */
-  unit_id: number | null;
+  unit_ids: number[];
   issues: ContentIssue[];
 }
 
