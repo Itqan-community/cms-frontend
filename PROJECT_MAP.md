@@ -93,8 +93,9 @@ User Browser
    -> refetch GET /cms-api/assets/{id}/ and toast the new access_status
 6. Report issue: modal on asset detail -> POST /portal/issue-reports/ `{ asset_id, description, context? }`
    (login required; reporter from session; no portal permission gate on gallery CTA; required
-   location via `IssueContextFieldsComponent`: surah + ayah for recitation/text, page for mushaf,
-   page and/or glyph (at least one) for font, none for program)
+   location via `IssueContextFieldsComponent`: surah + ayah for recitation/text (plus an optional
+   word for word-based text), page for mushaf and page-based text (the asset's own page), page
+   and/or glyph (at least one) for font, none for program)
 ```
 
 Portal assets (mushafs, fonts, recitations, text assets) expose `is_open_access` and four
