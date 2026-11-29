@@ -1,9 +1,13 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
+  afterRenderEffect,
   computed,
+  inject,
   input,
+  signal,
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -34,22 +38,24 @@ import { AssetCoverCardComponent } from '../asset-cover-card/asset-cover-card.co
           </p>
         </div>
         <div class="shelf__actions">
-          <button
-            type="button"
-            class="shelf__nav"
-            [attr.aria-label]="'GALLERY.SHOWCASE.PREV' | translate"
-            (click)="scroll(-1)"
-          >
-            <ng-icon name="lucideChevronLeft" class="shelf__nav-icon shelf__nav-icon--prev" />
-          </button>
-          <button
-            type="button"
-            class="shelf__nav"
-            [attr.aria-label]="'GALLERY.SHOWCASE.NEXT' | translate"
-            (click)="scroll(1)"
-          >
-            <ng-icon name="lucideChevronRight" class="shelf__nav-icon shelf__nav-icon--next" />
-          </button>
+          @if (scrollable()) {
+            <button
+              type="button"
+              class="shelf__nav"
+              [attr.aria-label]="'GALLERY.SHOWCASE.PREV' | translate"
+              (click)="scroll(-1)"
+            >
+              <ng-icon name="lucideChevronLeft" class="shelf__nav-icon shelf__nav-icon--prev" />
+            </button>
+            <button
+              type="button"
+              class="shelf__nav"
+              [attr.aria-label]="'GALLERY.SHOWCASE.NEXT' | translate"
+              (click)="scroll(1)"
+            >
+              <ng-icon name="lucideChevronRight" class="shelf__nav-icon shelf__nav-icon--next" />
+            </button>
+          }
           <a
             class="shelf__all"
             routerLink="/gallery"
@@ -95,6 +101,26 @@ export class CatalogShelfComponent {
   readonly placeholders = [0, 1, 2, 3];
 
   private readonly track = viewChild.required<ElementRef<HTMLElement>>('track');
+  /** Whether the row holds more than it shows; short shelves get no prev/next buttons. */
+  readonly scrollable = signal(false);
+
+  constructor() {
+    const measure = () => {
+      const el = this.track().nativeElement;
+      this.scrollable.set(el.scrollWidth > el.clientWidth + 1);
+    };
+    // Re-measure once the covers render, and whenever the row is resized.
+    afterRenderEffect(() => {
+      this.assets();
+      this.loading();
+      measure();
+    });
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(measure);
+      afterRenderEffect({ read: () => observer.observe(this.track().nativeElement) });
+      inject(DestroyRef).onDestroy(() => observer.disconnect());
+    }
+  }
 
   /** Moves the row one screenful; `direction` is in reading order, so RTL scrolls the other way. */
   scroll(direction: 1 | -1): void {
