@@ -22,6 +22,10 @@ import {
   type IssueMarkerCellParams,
 } from './issue-marker-cell.component';
 
+function group(partial: Partial<ContentIssueGroup>): ContentIssueGroup {
+  return { surah: 1, ayah: 1, word: null, page: null, unit_ids: [1], issues: [], ...partial };
+}
+
 function issue(id: number, status: ContentIssue['status'] = 'pending'): ContentIssue {
   return { id, description: `Issue ${id}`, status, created_at: '2026-11-20T10:00:00Z' };
 }
@@ -87,7 +91,9 @@ describe('AssetContentGridComponent issue markers', () => {
 
   it('puts an ayah issue on the row the backend names', () => {
     // Arrange
-    groups = [{ surah: 2, ayah: 255, unit_id: 262, issues: [issue(1), issue(2, 'under_review')] }];
+    groups = [
+      group({ surah: 2, ayah: 255, unit_ids: [262], issues: [issue(1), issue(2, 'under_review')] }),
+    ];
     const grid = componentFor('ayah');
 
     // Act
@@ -101,7 +107,7 @@ describe('AssetContentGridComponent issue markers', () => {
 
   it('puts an issue on the group row whose range holds its ayah', () => {
     // Arrange
-    groups = [{ surah: 1, ayah: 3, unit_id: null, issues: [issue(5)] }];
+    groups = [group({ surah: 1, ayah: 3, unit_ids: [], issues: [issue(5)] })];
     const grid = componentFor('ayah_group');
     const covering = row({
       unit_type: 'ayah_group',
@@ -119,9 +125,60 @@ describe('AssetContentGridComponent issue markers', () => {
     expect(grid.issuesFor(before)).toEqual([]);
   });
 
-  it('puts an issue on the word group that holds the first word of its ayah', () => {
+  it('puts a word issue on the word asset row of that word only', () => {
     // Arrange
-    groups = [{ surah: 1, ayah: 2, unit_id: null, issues: [issue(6)] }];
+    groups = [group({ surah: 1, ayah: 2, word: 2, unit_ids: [9], issues: [issue(3)] })];
+    const grid = componentFor('word');
+
+    // Act / Assert
+    expect(grid.issuesFor(row({ unit_type: 'word', unit_id: 9 })).map((i) => i.id)).toEqual([3]);
+    expect(grid.issuesFor(row({ unit_type: 'word', unit_id: 8 }))).toEqual([]);
+  });
+
+  it('puts a whole-ayah issue on every word row of that ayah', () => {
+    // Arrange
+    groups = [group({ surah: 1, ayah: 2, unit_ids: [8, 9], issues: [issue(4)] })];
+    const grid = componentFor('word');
+
+    // Act / Assert
+    expect(grid.issuesFor(row({ unit_type: 'word', unit_id: 8 })).map((i) => i.id)).toEqual([4]);
+    expect(grid.issuesFor(row({ unit_type: 'word', unit_id: 9 })).map((i) => i.id)).toEqual([4]);
+    expect(grid.issuesFor(row({ unit_type: 'word', unit_id: 10 }))).toEqual([]);
+  });
+
+  it('puts a page issue on the asset’s own page row', () => {
+    // Arrange
+    groups = [group({ surah: null, ayah: null, page: 3, unit_ids: [3], issues: [issue(7)] })];
+    const grid = componentFor('page');
+
+    // Act / Assert
+    expect(grid.issuesFor(row({ unit_type: 'page', unit_id: 3 })).map((i) => i.id)).toEqual([7]);
+    expect(grid.issuesFor(row({ unit_type: 'page', unit_id: 2 }))).toEqual([]);
+  });
+
+  it('puts a word issue on the word group that holds that word', () => {
+    // Arrange
+    groups = [group({ surah: 1, ayah: 2, word: 3, unit_ids: [], issues: [issue(6)] })];
+    const grid = componentFor('word_group');
+    const holdsWord = row({
+      unit_type: 'word_group',
+      group_from: { surah: 1, ayah: 2, word: 2 },
+      group_to: { surah: 1, ayah: 2, word: 5 },
+    });
+    const before = row({
+      unit_type: 'word_group',
+      group_from: { surah: 1, ayah: 1, word: 3 },
+      group_to: { surah: 1, ayah: 2, word: 1 },
+    });
+
+    // Act / Assert
+    expect(grid.issuesFor(holdsWord).map((i) => i.id)).toEqual([6]);
+    expect(grid.issuesFor(before)).toEqual([]);
+  });
+
+  it('puts a whole-ayah issue on every word group that overlaps the ayah', () => {
+    // Arrange
+    groups = [group({ surah: 1, ayah: 2, unit_ids: [], issues: [issue(6)] })];
     const grid = componentFor('word_group');
     const endsInAyah = row({
       unit_type: 'word_group',
@@ -133,15 +190,21 @@ describe('AssetContentGridComponent issue markers', () => {
       group_from: { surah: 1, ayah: 2, word: 2 },
       group_to: { surah: 1, ayah: 2, word: 5 },
     });
+    const nextAyah = row({
+      unit_type: 'word_group',
+      group_from: { surah: 1, ayah: 3, word: 1 },
+      group_to: { surah: 1, ayah: 3, word: 4 },
+    });
 
     // Act / Assert
     expect(grid.issuesFor(endsInAyah).map((i) => i.id)).toEqual([6]);
-    expect(grid.issuesFor(restOfAyah)).toEqual([]);
+    expect(grid.issuesFor(restOfAyah).map((i) => i.id)).toEqual([6]);
+    expect(grid.issuesFor(nextAyah)).toEqual([]);
   });
 
   it('adds the issues column only while there are issues and markers are shown', () => {
     // Arrange
-    groups = [{ surah: 1, ayah: 1, unit_id: 1, issues: [issue(1)] }];
+    groups = [group({ issues: [issue(1)] })];
     const grid = componentFor('ayah');
     const ids = () => grid.buildColumnDefs().map((col) => col.colId ?? col.field);
 
@@ -156,7 +219,7 @@ describe('AssetContentGridComponent issue markers', () => {
 
   it('leaves Enter and Space on the issues column to its marker', () => {
     // Arrange
-    groups = [{ surah: 1, ayah: 1, unit_id: 1, issues: [issue(1)] }];
+    groups = [group({ issues: [issue(1)] })];
 
     // Act
     const column = componentFor('ayah')
@@ -169,7 +232,7 @@ describe('AssetContentGridComponent issue markers', () => {
 
   it('remembers hiding the markers per user', () => {
     // Arrange
-    groups = [{ surah: 1, ayah: 1, unit_id: 1, issues: [issue(1)] }];
+    groups = [group({ issues: [issue(1)] })];
     componentFor('ayah').setShowIssues(false);
 
     // Act
