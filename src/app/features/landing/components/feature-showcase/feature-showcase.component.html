@@ -5,7 +5,7 @@
   aria-labelledby="showcase-title"
   (mouseenter)="hold(true)"
   (mouseleave)="hold(false)"
-  (focusin)="hold(true)"
+  (focusin)="onFocusIn()"
   (focusout)="onFocusOut($event, host)"
 >
   <div class="showcase__head">
