@@ -1,6 +1,8 @@
 export enum Categories {
   TEXT = 'text',
   RECITATION = 'recitation',
+  MUSHAF = 'mushaf',
+  TAJWEED = 'tajweed',
   FONT = 'font',
   PROGRAM = 'program',
 }
@@ -12,7 +14,9 @@ export const GALLERY_TEXT_TAGS = ['tafsir', 'translation'] as const;
 export const GALLERY_CATEGORY_ORDER: string[] = [
   ...GALLERY_TEXT_TAGS,
   Categories.RECITATION,
+  Categories.MUSHAF,
   Categories.FONT,
+  Categories.TAJWEED,
   Categories.PROGRAM,
 ];
 
@@ -27,8 +31,12 @@ export function assetKindIcon(category: string, tags: { slug: string }[] = []): 
       return 'lucideLanguages';
     case Categories.RECITATION:
       return 'lucideMic';
+    case Categories.MUSHAF:
+      return 'lucideBookOpen';
     case Categories.FONT:
       return 'lucideType';
+    case Categories.TAJWEED:
+      return 'lucideSparkles';
     case Categories.PROGRAM:
       return 'lucideLayers';
     default:
