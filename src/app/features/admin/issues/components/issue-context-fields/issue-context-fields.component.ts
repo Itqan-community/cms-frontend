@@ -41,6 +41,8 @@ export class IssueContextFieldsComponent implements OnInit {
   /** Whether the fields are required (shows the markers); the validators themselves are set by
    *  the parent with `setIssueContextRequired`. False only for an older report without a location. */
   readonly required = input(true);
+  /** An older report's stored location that does not fit these fields, in words; kept unless replaced. */
+  readonly legacyLabel = input('');
 
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
