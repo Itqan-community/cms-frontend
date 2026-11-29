@@ -1,14 +1,21 @@
 <fieldset class="issue-context" [formGroup]="form()">
   <legend class="issue-context__title">{{ 'ISSUE_CONTEXT.TITLE' | translate }}</legend>
+  @if (legacyLabel()) {
+    <p class="issue-context__legacy">
+      {{ 'ISSUE_CONTEXT.LEGACY_VALUE' | translate: { location: legacyLabel() } }}
+    </p>
+  }
   <p class="issue-context__hint">
     {{
-      (!required()
-        ? 'ISSUE_CONTEXT.HINT_LEGACY'
-        : kind() === 'font'
-          ? 'ISSUE_CONTEXT.HINT_FONT'
-          : kind() === 'word'
-            ? 'ISSUE_CONTEXT.HINT_WORD'
-            : 'ISSUE_CONTEXT.HINT'
+      (legacyLabel()
+        ? 'ISSUE_CONTEXT.HINT_REPLACE'
+        : !required()
+          ? 'ISSUE_CONTEXT.HINT_LEGACY'
+          : kind() === 'font'
+            ? 'ISSUE_CONTEXT.HINT_FONT'
+            : kind() === 'word'
+              ? 'ISSUE_CONTEXT.HINT_WORD'
+              : 'ISSUE_CONTEXT.HINT'
       ) | translate
     }}
   </p>

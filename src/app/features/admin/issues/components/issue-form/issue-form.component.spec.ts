@@ -199,13 +199,14 @@ describe('IssueFormComponent', () => {
     expect(message.error).toHaveBeenCalledOnceWith('Page must be a positive number.');
   }));
 
-  function editForm(context: object | null) {
+  function editForm(context: object | null, asset: { category?: string; template?: string } = {}) {
     const patch = jasmine.createSpy('patch').and.returnValue(of({ id: 9 }));
     const issue = {
       id: 9,
       asset_id: 11,
       asset_name: 'Mushaf',
-      asset_category: 'mushaf',
+      asset_category: asset.category ?? 'mushaf',
+      asset_template: asset.template ?? null,
       description: 'An existing description.',
       status: 'pending',
       context,
@@ -251,5 +252,61 @@ describe('IssueFormComponent', () => {
     // Assert
     expect(component.contextRequired()).toBeTrue();
     expect(patch).not.toHaveBeenCalled();
+  }));
+
+  it('keeps an older surah + ayah location on a page-based asset while status changes', fakeAsync(() => {
+    // Arrange
+    const { component, patch } = editForm(
+      { surah: 2, ayah: 255 },
+      { category: 'text', template: 'page' }
+    );
+
+    // Act
+    component.form.patchValue({ status: 'resolved' });
+    component.onSubmit();
+
+    // Assert
+    expect(component.contextKind()).toBe('page');
+    expect(component.contextRequired()).toBeFalse();
+    expect(component.legacyContextLabel()).toContain('2:255');
+    expect(patch).toHaveBeenCalledWith(9, {
+      description: 'An existing description.',
+      status: 'resolved',
+    });
+  }));
+
+  it('replaces an older location on a page-based asset when a page is entered', fakeAsync(() => {
+    // Arrange
+    const { component, patch } = editForm(
+      { surah: 2, ayah: 255 },
+      { category: 'text', template: 'page' }
+    );
+
+    // Act
+    component.contextForm.patchValue({ page: 7 });
+    component.onSubmit();
+
+    // Assert
+    expect(patch).toHaveBeenCalledWith(9, jasmine.objectContaining({ context: { page: 7 } }));
+  }));
+
+  it('keeps a word asset report without a word required on surah and ayah only', fakeAsync(() => {
+    // Arrange
+    const { component, patch } = editForm(
+      { surah: 1, ayah: 1 },
+      { category: 'text', template: 'word' }
+    );
+
+    // Act
+    component.form.patchValue({ status: 'resolved' });
+    component.onSubmit();
+
+    // Assert
+    expect(component.contextRequired()).toBeTrue();
+    expect(component.legacyContextLabel()).toBe('');
+    expect(patch).toHaveBeenCalledWith(
+      9,
+      jasmine.objectContaining({ context: { surah: 1, ayah: 1 } })
+    );
   }));
 });
