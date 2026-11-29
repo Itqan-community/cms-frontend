@@ -7,7 +7,7 @@ export type JourneyStage = 'discover' | 'try';
 const STAGES = [
   { key: 'DISCOVER', fragment: 'discover', stage: 'discover' },
   { key: 'TRY', fragment: 'try', stage: 'try' },
-  { key: 'INTEGRATE', fragment: 'try', stage: 'try' },
+  { key: 'INTEGRATE', fragment: 'try', stage: null }, // links to #try, but TRY is the current step
   { key: 'SHIP', fragment: 'ship', stage: null },
   { key: 'UPDATE', fragment: 'update', stage: null },
 ] as const;
