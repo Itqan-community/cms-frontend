@@ -3468,6 +3468,7 @@
         "NOTE": "Your request goes to the Fanar team at connect@itqan.dev, and we reply to your email.",
         "REQUIRED": "This field is required.",
         "INVALID_EMAIL": "Enter a valid email address.",
+        "TOO_LONG": "Use at most {{max}} characters.",
         "SENT_TITLE": "We have your request",
         "SENT_BODY": "Thank you. We will write to you at {{email}} soon.",
         "SEND_ANOTHER": "Send another request",
