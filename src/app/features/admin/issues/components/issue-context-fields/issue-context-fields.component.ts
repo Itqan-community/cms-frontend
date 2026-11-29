@@ -15,7 +15,8 @@ import {
 
 /**
  * The "where is the issue" fields of an issue report, by asset category:
- * surah + ayah (recitation, text), page (mushaf), page and/or glyph (font).
+ * surah + ayah (recitation, text; plus an optional word for word-based text), page (mushaf,
+ * page-based text: the asset's own page), page and/or glyph (font).
  * Uses the same surah / ayah pickers as the content editor's group range dialog.
  */
 @Component({
@@ -48,11 +49,26 @@ export class IssueContextFieldsComponent implements OnInit {
   readonly glyphMaxLength = GLYPH_MAX_LENGTH;
 
   ngOnInit(): void {
-    const { surah } = this.form().controls;
+    const { surah, ayah } = this.form().controls;
     this.syncAyah(surah.value);
+    this.syncWord(ayah.value);
     surah.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((value) => this.syncAyah(value));
+    ayah.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((value) => this.syncWord(value));
+  }
+
+  /** The word picker needs an ayah; without one the word is cleared. */
+  private syncWord(ayah: number | null): void {
+    const word = this.form().controls.word;
+    if (ayah == null) {
+      if (word.value != null) word.setValue(null, { emitEvent: false });
+      word.disable({ emitEvent: false });
+    } else {
+      word.enable({ emitEvent: false });
+    }
   }
 
   /** The ayah picker needs a surah; an ayah past the chosen surah's end is cleared. */

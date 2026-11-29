@@ -8,13 +8,24 @@ import {
 import { SURAHS_METADATA } from '../../models/quran-metadata';
 import { IssueReportContext } from '../models/issues.models';
 
-/** Which location fields an asset category takes (mirrors the backend's per-category schemas). */
-export type IssueContextKind = 'ayah' | 'page' | 'font';
+/** Which location fields an asset takes (mirrors the backend's per-category schemas). */
+export type IssueContextKind = 'ayah' | 'word' | 'page' | 'font';
 
-export function issueContextKind(category: string | null | undefined): IssueContextKind | null {
+/**
+ * The location fields for an asset of `category`, narrowed for text assets to the rows of their
+ * `template`, so a report points at the grid row it is about: word-based text adds the word,
+ * page-based text takes the asset's own page (its layout's, not the standard numbering).
+ */
+export function issueContextKind(
+  category: string | null | undefined,
+  template?: string | null
+): IssueContextKind | null {
   switch (category) {
-    case 'recitation':
     case 'text':
+      if (template === 'page') return 'page';
+      if (template === 'word' || template === 'word_group') return 'word';
+      return 'ayah';
+    case 'recitation':
       return 'ayah';
     case 'mushaf':
       return 'page';
@@ -31,6 +42,8 @@ export const GLYPH_MAX_LENGTH = 32;
 export type IssueContextForm = FormGroup<{
   surah: FormControl<number | null>;
   ayah: FormControl<number | null>;
+  /** The word's position in the ayah (word-based text; optional: empty = the whole ayah). */
+  word: FormControl<number | null>;
   page: FormControl<number | null>;
   glyph: FormControl<string>;
 }>;
@@ -39,6 +52,7 @@ export function createIssueContextForm(): IssueContextForm {
   return new FormGroup({
     surah: new FormControl<number | null>(null),
     ayah: new FormControl<number | null>(null),
+    word: new FormControl<number | null>(null),
     page: new FormControl<number | null>(null),
     glyph: new FormControl<string>('', { nonNullable: true }),
   });
@@ -52,7 +66,7 @@ export function pageOrGlyphValidator(group: AbstractControl): ValidationErrors |
 
 /**
  * Make `kind`'s fields required (or, with `required` false, all optional): surah and ayah for
- * recitation / text, page for mushaf, page or glyph for font. Clears the other kinds' rules,
+ * recitation / text (the word stays optional), page for mushaf and page-based text, page or glyph for font. Clears the other kinds' rules,
  * so call it whenever the asset (and so the kind) changes.
  */
 export function setIssueContextRequired(
@@ -63,7 +77,7 @@ export function setIssueContextRequired(
   const { surah, ayah, page } = form.controls;
   [surah, ayah, page].forEach((control) => control.clearValidators());
   form.clearValidators();
-  if (required && kind === 'ayah') {
+  if (required && (kind === 'ayah' || kind === 'word')) {
     surah.setValidators(Validators.required);
     ayah.setValidators(Validators.required);
   }
@@ -89,11 +103,12 @@ export function issueContextFromForm(
   kind: IssueContextKind | null,
   form: IssueContextForm
 ): IssueReportContext | null {
-  const { surah, ayah, page, glyph } = form.getRawValue();
+  const { surah, ayah, word, page, glyph } = form.getRawValue();
   const context: IssueReportContext = {};
-  if (kind === 'ayah' && surah != null) {
+  if ((kind === 'ayah' || kind === 'word') && surah != null) {
     context.surah = surah;
     if (ayah != null) context.ayah = ayah;
+    if (kind === 'word' && ayah != null && word != null) context.word = word;
   }
   if ((kind === 'page' || kind === 'font') && page != null) context.page = page;
   if (kind === 'font' && glyph.trim()) context.glyph = glyph.trim();
@@ -106,7 +121,7 @@ export interface IssueContextTranslator {
 }
 
 /**
- * The context in words — "Al-Baqarah 2:255", "Page 12", "Page 3 · Glyph “ب”" — in the UI
+ * The context in words — "Al-Baqarah 2:255", "Al-Baqarah 2:255 · Word 3", "Page 12", "Page 3 · Glyph “ب”" — in the UI
  * language; empty when there is none. Same wording as the backend's `context_label`.
  */
 export function formatIssueContext(
@@ -121,6 +136,9 @@ export function formatIssueContext(
     parts.push(
       context.ayah != null ? `${name} ${surah.id}:${context.ayah}` : `${name} (${surah.id})`
     );
+  }
+  if (context.word != null) {
+    parts.push(translate.instant('ISSUE_CONTEXT.WORD_VALUE', { word: context.word }));
   }
   if (context.page != null) {
     parts.push(translate.instant('ISSUE_CONTEXT.PAGE_VALUE', { page: context.page }));

@@ -15,6 +15,8 @@ export interface IssueReportReporter {
 export interface IssueReportContext {
   surah?: number;
   ayah?: number;
+  /** The word's position in the ayah (word-based text assets). */
+  word?: number;
   page?: number;
   glyph?: string;
 }
@@ -24,6 +26,8 @@ export interface IssueReportAsset {
   id: number;
   name: string;
   category: string;
+  /** The row template of a text asset; it narrows the location fields. */
+  template?: string | null;
   mushaf_layout: { page_count: number } | null;
 }
 
@@ -38,6 +42,7 @@ export interface IssueReportOut {
   asset_id: number;
   asset_name: string;
   asset_category: string | null;
+  asset_template?: string | null;
   description: string;
   context: IssueReportContext | null;
   /** The backend's wording of `context` in the request language; empty when none. */
