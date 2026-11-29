@@ -73,6 +73,23 @@ describe('FeatureShowcaseComponent', () => {
     fixture.destroy();
   }));
 
+  it('stays paused while focus is inside, even after the mouse leaves', fakeAsync(() => {
+    setReducedMotion(false);
+    const fixture = render();
+    const section: HTMLElement = fixture.nativeElement.querySelector('section');
+
+    section.dispatchEvent(new Event('mouseenter'));
+    section.dispatchEvent(new FocusEvent('focusin'));
+    section.dispatchEvent(new Event('mouseleave'));
+    tick(SHOWCASE_INTERVAL_MS);
+    expect(fixture.componentInstance.page()).toBe(0);
+
+    section.dispatchEvent(new FocusEvent('focusout', { relatedTarget: null }));
+    tick(SHOWCASE_INTERVAL_MS);
+    expect(fixture.componentInstance.page()).toBe(1);
+    fixture.destroy();
+  }));
+
   it('starts stopped when the user prefers reduced motion', fakeAsync(() => {
     setReducedMotion(true);
     const fixture = render();
