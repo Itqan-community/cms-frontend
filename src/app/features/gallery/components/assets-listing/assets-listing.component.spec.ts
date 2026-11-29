@@ -48,4 +48,15 @@ describe('AssetsListingComponent URL state', () => {
     expect(params.get('view')).toBe('all');
     expect(params.has('q')).toBeFalse();
   });
+
+  it('stays on the grid when the last filter is cleared', async () => {
+    const { fixture, router } = await render('/gallery?q=badr');
+
+    fixture.componentInstance.searchQueryChange('');
+    await fixture.whenStable();
+
+    const params = router.parseUrl(router.url).queryParamMap;
+    expect(params.get('view')).toBe('all');
+    expect(params.has('q')).toBeFalse();
+  });
 });

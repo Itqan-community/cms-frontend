@@ -75,7 +75,8 @@ export class AssetsListingComponent {
     const category = this.categoriesSelection();
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { q: q || null, category: category.length ? category : null },
+      // `view` keeps the grid open once the last filter is cleared (else it falls back to the showcase).
+      queryParams: { view: 'all', q: q || null, category: category.length ? category : null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
