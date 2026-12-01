@@ -99,6 +99,30 @@ describe('MarkdownComponent', () => {
     expect(el.querySelector('.markdown strong')?.textContent).toBe('world');
   });
 
+  it('sets headings clearly apart from body text', () => {
+    @Component({
+      standalone: true,
+      imports: [MarkdownComponent],
+      template: `<app-markdown [text]="text" />`,
+    })
+    class HeadingHostComponent {
+      text = 'intro\n\n## Section\n\nbody text\n\n### Sub\n\nmore';
+    }
+    const fixture = TestBed.createComponent(HeadingHostComponent);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    const size = (s: string) =>
+      parseFloat(getComputedStyle(fixture.nativeElement.querySelector(s) as HTMLElement).fontSize);
+    const top = (s: string) =>
+      parseFloat(getComputedStyle(fixture.nativeElement.querySelector(s) as HTMLElement).marginTop);
+
+    expect(size('h2')).toBeGreaterThanOrEqual(size('p') * 1.4);
+    expect(size('h3')).toBeGreaterThanOrEqual(size('p') * 1.2);
+    expect(size('h2')).toBeGreaterThan(size('h3'));
+    expect(top('h2')).toBeGreaterThan(0);
+    fixture.nativeElement.remove();
+  });
+
   it('styles the generated HTML (code blocks read left to right inside RTL text)', () => {
     // A real <app-markdown> element: TestBed's own host is a div, which the scoped styles skip.
     @Component({
