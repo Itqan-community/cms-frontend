@@ -1,0 +1,63 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  SecurityContext,
+  computed,
+  inject,
+  input,
+} from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
+import { Marked } from 'marked';
+
+/** One parser for the app: GitHub-flavoured Markdown, single line breaks kept (people type prose). */
+const markdown = new Marked({ gfm: true, breaks: true, async: false });
+markdown.use({
+  renderer: {
+    // No raw HTML: tags the author typed (block or inline) show as text.
+    html({ text }) {
+      return escapeText(text);
+    },
+    // Links leave the app in a new tab and carry no referrer or opener.
+    link({ href, title, tokens }) {
+      const text = this.parser.parseInline(tokens);
+      // Only web, mail and relative links; anything else (javascript:, data:, ...) stays plain text.
+      if (!/^(https?:|mailto:|\/|#)/i.test(href.trim())) return text;
+      const titleAttr = title ? ` title="${escapeAttr(title)}"` : '';
+      return `<a href="${escapeAttr(href)}"${titleAttr} target="_blank" rel="noopener noreferrer">${text}</a>`;
+    },
+  },
+});
+
+function escapeText(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function escapeAttr(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+}
+
+/** Markdown to safe HTML: raw HTML in the source is escaped, then Angular's sanitizer runs too. */
+export function renderMarkdown(source: string, sanitizer: DomSanitizer): string {
+  if (!source.trim()) return '';
+  const html = markdown.parse(source) as string;
+  return sanitizer.sanitize(SecurityContext.HTML, html) ?? '';
+}
+
+/**
+ * Renders Markdown text (an asset's long description) as sanitized HTML. Each block takes its
+ * direction from its own text, so Arabic paragraphs read RTL inside an English page and back.
+ */
+@Component({
+  selector: 'app-markdown',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: './markdown.component.less',
+  template: `<div class="markdown" dir="auto" [innerHTML]="html()"></div>`,
+})
+export class MarkdownComponent {
+  private readonly sanitizer = inject(DomSanitizer);
+
+  readonly text = input<string | null | undefined>('');
+
+  readonly html = computed(() => renderMarkdown(this.text() ?? '', this.sanitizer));
+}
