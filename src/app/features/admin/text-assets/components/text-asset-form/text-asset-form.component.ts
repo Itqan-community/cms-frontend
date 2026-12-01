@@ -1,3 +1,4 @@
+import { MarkdownPreviewComponent } from '../../../../../shared/components/markdown-preview/markdown-preview.component';
 import { Component, DestroyRef, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
@@ -77,6 +78,7 @@ function uniqueColumnKeys(control: AbstractControl): ValidationErrors | null {
   selector: 'app-text-asset-form',
   standalone: true,
   imports: [
+    MarkdownPreviewComponent,
     AssetChannelsFieldsComponent,
     ReactiveFormsModule,
     RouterLink,
