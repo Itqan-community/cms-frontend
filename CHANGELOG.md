@@ -853,6 +853,26 @@ Release 2.5.0.
 
 ---
 
+## [2.6.0] - 2026-12-01
+
+Release 2.6.0.
+
+## Changes
+
+- fix(landing): describe Tahbeer as serving the ten Qira'at, not only Warsh
+- feat(recitations): delete a quality's ayah timings
+- fix(shared): keep the state of Markdown task-list items
+- fix(shared): decode character references in Markdown links once
+- fix(shared): keep path-relative Markdown links clickable
+- fix(shared): let the Markdown styles reach the rendered HTML
+- feat(admin): preview the Markdown long description while editing
+- feat(admin): render asset long descriptions from Markdown on the detail pages
+- feat(gallery): show the asset's long description, rendered from Markdown
+- feat(shared): add a sanitized Markdown renderer
+- feat: remove the content standards page and send its links to the catalog
+
+---
+
 ## [Unreleased]
 
 ### Added
