@@ -1,0 +1,95 @@
+:host {
+  display: block;
+}
+
+// Prose styles for rendered Markdown; colours follow the surrounding text.
+.markdown {
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+
+  :where(p, ul, ol, blockquote, pre, table, h1, h2, h3, h4) {
+    margin: 0 0 0.8em;
+  }
+
+  // Each paragraph, item and heading reads in its own script's direction (Arabic RTL, Latin LTR).
+  :where(p, li, h1, h2, h3, h4, blockquote, td, th) {
+    unicode-bidi: plaintext;
+    text-align: start;
+  }
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+
+  :where(h1, h2, h3, h4) {
+    color: inherit;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  h1 {
+    font-size: 1.35em;
+  }
+
+  h2 {
+    font-size: 1.2em;
+  }
+
+  :where(h3, h4) {
+    font-size: 1.05em;
+  }
+
+  :where(ul, ol) {
+    padding-inline-start: 1.4em;
+  }
+
+  a {
+    color: var(--color-primary-700, #156375);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  blockquote {
+    padding-inline-start: 0.9em;
+    border-inline-start: 3px solid var(--color-neutral-200, #e5e7eb);
+    color: var(--color-neutral-500, #6b7280);
+  }
+
+  code {
+    padding: 0.1em 0.35em;
+    border-radius: 4px;
+    background: var(--color-neutral-100, #f3f4f6);
+    font-size: 0.9em;
+  }
+
+  pre {
+    padding: 0.8em 1em;
+    overflow-x: auto;
+    border-radius: 8px;
+    background: var(--color-neutral-100, #f3f4f6);
+    direction: ltr;
+
+    code {
+      padding: 0;
+      background: none;
+    }
+  }
+
+  table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+  }
+
+  :where(th, td) {
+    padding: 0.35em 0.7em;
+    border: 1px solid var(--color-neutral-200, #e5e7eb);
+    text-align: start;
+  }
+
+  img {
+    max-width: 100%;
+    height: auto;
+  }
+}
