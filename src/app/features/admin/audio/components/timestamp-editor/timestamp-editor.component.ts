@@ -37,7 +37,9 @@ import {
 } from '../../utils/waveform-geometry.util';
 import {
   LARGE_TRACK_MS,
+  loadPrecomputedWaveformPeaks,
   loadWaveformPeaks,
+  PEAKS_RESOLUTION_PER_SECOND,
   type WaveformPeaks,
 } from '../../utils/waveform-peaks.util';
 import {
@@ -244,12 +246,24 @@ export class TimestampEditorComponent implements OnInit {
   }
 
   /**
-   * Decodes the audio into drawable peaks. Failure is non-fatal by design — a missing
-   * cross-origin header or an over-long track costs the trace, not the editing session.
+   * Loads drawable peaks: the ones the backend precomputed when the track has them, otherwise
+   * a decode of the audio in the tab. Failure is non-fatal by design — a missing cross-origin
+   * header or an over-long track costs the trace, not the editing session.
    */
   private async loadPeaks(force = false): Promise<void> {
-    const url = this.track()?.audio_url;
+    const track = this.track();
+    const url = track?.audio_url;
     if (!url) return;
+
+    // Precomputed on the server: nothing is decoded here, so no length cap and no opt-in.
+    const peaksUrl = track.waveform_peaks_url;
+    if (peaksUrl) {
+      const resolution = track.waveform_peaks_per_second ?? PEAKS_RESOLUTION_PER_SECOND;
+      await this.fetchPeaks((signal) =>
+        loadPrecomputedWaveformPeaks(peaksUrl, resolution, { signal })
+      );
+      return;
+    }
 
     if (!force) {
       // With no length on the row the cap has nothing to test. The element's metadata usually
@@ -269,6 +283,10 @@ export class TimestampEditorComponent implements OnInit {
       }
     }
 
+    await this.fetchPeaks((signal) => loadWaveformPeaks(url, { signal }));
+  }
+
+  private async fetchPeaks(load: (signal: AbortSignal) => Promise<WaveformPeaks>): Promise<void> {
     this.peaksAwaitingDuration = false;
     this.peaksOptInRequired.set(false);
     this.peaksError.set(null);
@@ -276,7 +294,7 @@ export class TimestampEditorComponent implements OnInit {
     this.peaksLoading.set(true);
 
     try {
-      this.peaks.set(await loadWaveformPeaks(url, { signal: this.peaksAbort.signal }));
+      this.peaks.set(await load(this.peaksAbort.signal));
       this.peaksError.set(null);
       this.adoptDiscoveredDuration();
     } catch (error) {
