@@ -114,7 +114,7 @@
             <ng-icon name="lucideAlignRight" />
             {{ 'ADMIN.TEXT_ASSETS.DETAIL.LONG_AR_TITLE' | translate }}
           </h3>
-          <p class="admin-desc-text">{{ textAsset()!.long_description_ar }}</p>
+          <app-markdown class="admin-desc-text" [text]="textAsset()!.long_description_ar" />
         </div>
         <div class="admin-desc-col">
           <h3 class="admin-desc-title" dir="ltr">
@@ -126,7 +126,7 @@
             <ng-icon name="lucideAlignLeft" />
             {{ 'ADMIN.TEXT_ASSETS.DETAIL.LONG_EN_TITLE' | translate }}
           </h3>
-          <p class="admin-desc-text" dir="ltr">{{ textAsset()!.long_description_en }}</p>
+          <app-markdown class="admin-desc-text" [text]="textAsset()!.long_description_en" />
         </div>
       </div>
 
