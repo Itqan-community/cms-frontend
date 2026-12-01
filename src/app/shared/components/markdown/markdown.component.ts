@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   SecurityContext,
+  ViewEncapsulation,
   computed,
   inject,
   input,
@@ -51,6 +52,9 @@ export function renderMarkdown(source: string, sanitizer: DomSanitizer): string 
   selector: 'app-markdown',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // The HTML comes in through innerHTML, which emulated encapsulation never tags, so scoped rules
+  // would not reach it. The stylesheet scopes itself under app-markdown instead.
+  encapsulation: ViewEncapsulation.None,
   styleUrl: './markdown.component.less',
   template: `<div class="markdown" dir="auto" [innerHTML]="html()"></div>`,
 })

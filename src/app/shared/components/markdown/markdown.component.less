@@ -1,9 +1,10 @@
-:host {
+app-markdown {
   display: block;
 }
 
-// Prose styles for rendered Markdown; colours follow the surrounding text.
-.markdown {
+// Prose styles for rendered Markdown; colours follow the surrounding text. Unencapsulated (see the
+// component), so every rule stays under app-markdown.
+app-markdown .markdown {
   line-height: 1.75;
   overflow-wrap: anywhere;
 
