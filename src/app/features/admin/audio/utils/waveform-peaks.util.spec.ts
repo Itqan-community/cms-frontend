@@ -2,8 +2,10 @@ import type { WaveformPeaks } from './waveform-peaks.util';
 import {
   PEAKS_RESOLUTION_PER_SECOND,
   computePeaks,
+  loadPrecomputedWaveformPeaks,
   loadWaveformPeaks,
   peaksForWindow,
+  peaksFromInt8,
 } from './waveform-peaks.util';
 
 /** One second of a sine at `sampleRate`, scaled to `amplitude`. */
@@ -152,6 +154,54 @@ describe('loadWaveformPeaks', () => {
     } catch (error) {
       // Not a decode failure: the 8 bytes above are never handed to decodeAudioData at all.
       expect((error as DOMException).name).toBe('AbortError');
+    }
+  });
+});
+
+describe('peaksFromInt8', () => {
+  it('scales the stored 8-bit pairs onto [-1, 1]', () => {
+    const peaks = peaksFromInt8(new Int8Array([-128, 127, -64, 64, 0, 0]), 100);
+
+    expect(Array.from(peaks.data)).toEqual([-1, 127 / 128, -0.5, 0.5, 0, 0]);
+    expect(peaks.resolution).toBe(100);
+  });
+
+  it('derives the duration from the bucket count', () => {
+    // Two hours at 100 pairs a second: the size the backend stores for a long surah.
+    const peaks = peaksFromInt8(new Int8Array(2 * 7_200 * 100), 100);
+
+    expect(peaks.durationMs).toBe(7_200_000);
+  });
+
+  it('drops a torn trailing byte instead of drawing half a bucket', () => {
+    const peaks = peaksFromInt8(new Int8Array([-10, 10, -20]), 100);
+
+    expect(peaks.data.length).toBe(2);
+    expect(peaks.durationMs).toBe(10);
+  });
+});
+
+describe('loadPrecomputedWaveformPeaks', () => {
+  it('fetches the stored peaks without decoding any audio', async () => {
+    const fetchSpy = spyOn(window, 'fetch').and.returnValue(
+      Promise.resolve(new Response(new Int8Array([-64, 64, -32, 32]).buffer))
+    );
+
+    const peaks = await loadPrecomputedWaveformPeaks('https://example.com/peaks.bin', 100);
+
+    expect(fetchSpy).toHaveBeenCalledWith('https://example.com/peaks.bin', jasmine.any(Object));
+    expect(Array.from(peaks.data)).toEqual([-0.5, 0.5, -0.25, 0.25]);
+    expect(peaks.durationMs).toBe(20);
+  });
+
+  it('reports a failed request as a network error', async () => {
+    spyOn(window, 'fetch').and.returnValue(Promise.resolve(new Response('', { status: 403 })));
+
+    try {
+      await loadPrecomputedWaveformPeaks('https://example.com/peaks.bin', 100);
+      fail('expected the failed request to reject');
+    } catch (error) {
+      expect((error as { kind?: string }).kind).toBe('network');
     }
   });
 });

@@ -143,6 +143,10 @@ export interface RecitationTrackOut extends TimingCoverage {
   filename: string | null;
   /** Direct URL to this track's ayah timing JSON. Null until timings are uploaded for it. */
   available_ayah_timings_url?: string | null;
+  /** Server-computed waveform (signed 8-bit min/max pairs). Null until the backend has computed it. */
+  waveform_peaks_url?: string | null;
+  /** Min/max pairs per second in `waveform_peaks_url`. */
+  waveform_peaks_per_second?: number;
 }
 
 /** Paginated list response for recitation-scoped tracks. */
@@ -162,4 +166,8 @@ export interface RecitationSurahTrackListItem extends TimingCoverage {
   audio_url: string;
   /** Where the timestamp editor reads this track's boundaries from. Null when none exist yet. */
   available_ayah_timings_url: string | null;
+  /** Server-computed waveform the timestamp editor draws. Null until the backend has computed it. */
+  waveform_peaks_url?: string | null;
+  /** Min/max pairs per second in `waveform_peaks_url`. */
+  waveform_peaks_per_second?: number | null;
 }

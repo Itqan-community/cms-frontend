@@ -76,6 +76,37 @@ export async function loadWaveformPeaks(
   };
 }
 
+/**
+ * Fetches the peaks the backend precomputed for a track: interleaved signed 8-bit min/max
+ * pairs, `resolution` pairs per second. Nothing is decoded in the tab, so it works for a
+ * track of any length — a two-hour surah is about 1.4 MB.
+ */
+export async function loadPrecomputedWaveformPeaks(
+  url: string,
+  resolution: number,
+  options: { signal?: AbortSignal } = {}
+): Promise<WaveformPeaks> {
+  const bytes = await fetchAudioBytes(url, options.signal);
+  options.signal?.throwIfAborted();
+
+  return peaksFromInt8(new Int8Array(bytes), resolution);
+}
+
+/** Scales stored 8-bit pairs onto the [-1, 1] range the renderer draws. Pure, so it is testable. */
+export function peaksFromInt8(raw: Int8Array, resolution: number): WaveformPeaks {
+  // A torn trailing byte has no partner; drop it rather than draw half a bucket.
+  const data = new Float32Array(raw.length - (raw.length % 2));
+  for (let i = 0; i < data.length; i++) {
+    data[i] = raw[i] / 128;
+  }
+
+  return {
+    durationMs: Math.round(((data.length / 2) * 1_000) / resolution),
+    resolution,
+    data,
+  };
+}
+
 /** Buckets raw samples into min/max pairs. Pure, so the bucketing maths is testable. */
 export function computePeaks(
   samples: Float32Array,
