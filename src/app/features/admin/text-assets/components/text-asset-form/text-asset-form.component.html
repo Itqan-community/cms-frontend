@@ -166,6 +166,7 @@
                   [placeholder]="'ADMIN.TEXT_ASSETS.FORM.PLACEHOLDER_LONG_AR' | translate"
                   [nzAutosize]="{ minRows: 5, maxRows: 10 }"
                 ></textarea>
+                <app-markdown-preview [text]="form.get('long_description_ar')?.value" />
               </nz-form-control>
             </nz-form-item>
           </div>
@@ -182,6 +183,7 @@
                   dir="ltr"
                   [nzAutosize]="{ minRows: 5, maxRows: 10 }"
                 ></textarea>
+                <app-markdown-preview [text]="form.get('long_description_en')?.value" />
               </nz-form-control>
             </nz-form-item>
           </div>

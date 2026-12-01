@@ -1,3 +1,4 @@
+import { MarkdownPreviewComponent } from '../../../../../shared/components/markdown-preview/markdown-preview.component';
 import { Component, DestroyRef, OnInit, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -38,6 +39,7 @@ import { assetSlugValidators } from '../../../utils/asset-slug.util';
   selector: 'app-font-form',
   standalone: true,
   imports: [
+    MarkdownPreviewComponent,
     AssetChannelsFieldsComponent,
     ReactiveFormsModule,
     RouterLink,

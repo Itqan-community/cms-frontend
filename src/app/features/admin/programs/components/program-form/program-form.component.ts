@@ -1,3 +1,4 @@
+import { MarkdownPreviewComponent } from '../../../../../shared/components/markdown-preview/markdown-preview.component';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -29,6 +30,7 @@ import { ProgramsService } from '../../services/programs.service';
   selector: 'app-program-form',
   standalone: true,
   imports: [
+    MarkdownPreviewComponent,
     ReactiveFormsModule,
     RouterLink,
     NzButtonModule,
