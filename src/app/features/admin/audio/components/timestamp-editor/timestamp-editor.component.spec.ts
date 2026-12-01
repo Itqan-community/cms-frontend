@@ -27,6 +27,8 @@ const TRACK: RecitationSurahTrackListItem = {
   ayahs_count: 7,
 };
 
+const PEAKS_URL = 'https://example.com/001.peaks.bin';
+
 /** Only the fields the editor reads off the recitation: the asset id and the quality ids. */
 const RECITATION = {
   id: 7,
@@ -72,6 +74,7 @@ describe('TimestampEditorComponent', () => {
       trackMissing?: boolean;
       noDuration?: boolean;
       longTrack?: boolean;
+      precomputedPeaks?: boolean;
     } = {}
   ): Promise<void> {
     recitations = jasmine.createSpyObj<RecitationsService>('RecitationsService', [
@@ -85,11 +88,14 @@ describe('TimestampEditorComponent', () => {
     ]);
     modal = jasmine.createSpyObj<NzModalService>('NzModalService', ['confirm']);
 
-    const track = options.noDuration
+    const baseTrack = options.noDuration
       ? { ...TRACK, duration_ms: null }
       : options.longTrack
         ? { ...TRACK, duration_ms: 90 * 60 * 1_000 }
         : TRACK;
+    const track = options.precomputedPeaks
+      ? { ...baseTrack, waveform_peaks_url: PEAKS_URL, waveform_peaks_per_second: 100 }
+      : baseTrack;
     recitations.recitationTracksList.and.returnValue(
       of(options.trackMissing ? { results: [], count: 0 } : { results: [track], count: 1 })
     );
@@ -304,6 +310,49 @@ describe('TimestampEditorComponent', () => {
       expect(component.peaksOptInRequired()).toBeFalse();
       expect(component.peaksError()).toBeNull();
       expect(component.peaksLoading()).toBeTrue();
+    });
+  });
+
+  /** The peaks fetch reads its body through native promises that `whenStable` does not track. */
+  async function peaksSettled(): Promise<void> {
+    for (let tick = 0; tick < 100 && component.peaksLoading(); tick++) {
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+  }
+
+  describe('a long track whose peaks the backend precomputed', () => {
+    let fetchSpy: jasmine.Spy;
+
+    beforeEach(async () => {
+      // 90 minutes at 100 pairs a second, as the backend stores it.
+      const stored = new Int8Array(2 * 90 * 60 * 100).fill(64);
+      fetchSpy = spyOn(window, 'fetch').and.callFake(() =>
+        Promise.resolve(new Response(stored.buffer))
+      );
+      await setup({ recitation: 'sample-recitation' }, { longTrack: true, precomputedPeaks: true });
+      await peaksSettled();
+    });
+
+    it('draws the stored peaks without asking first or downloading the audio', () => {
+      expect(fetchSpy).toHaveBeenCalledOnceWith(PEAKS_URL, jasmine.any(Object));
+      expect(component.peaksOptInRequired()).toBeFalse();
+      expect(component.peaksError()).toBeNull();
+      expect(component.peaks()?.durationMs).toBe(90 * 60 * 1_000);
+      expect(component.peaks()?.data[1]).toBe(0.5);
+    });
+  });
+
+  describe('a track whose precomputed peaks cannot be fetched', () => {
+    beforeEach(async () => {
+      spyOn(window, 'fetch').and.returnValue(Promise.resolve(new Response('', { status: 403 })));
+      await setup({ recitation: 'sample-recitation' }, { precomputedPeaks: true });
+      await peaksSettled();
+    });
+
+    it('shows the waveform error and keeps the editor usable', () => {
+      expect(component.peaks()).toBeNull();
+      expect(component.peaksError()).toBe('ADMIN.AUDIO.TIMESTAMPS.ERRORS.WAVEFORM_FAILED');
+      expect(component.canMoveMarkers()).toBeTrue();
     });
   });
 

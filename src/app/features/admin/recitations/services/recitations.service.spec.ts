@@ -99,6 +99,8 @@ describe('RecitationsService', () => {
         expect(res.results[0].surah_number).toBe(1);
         expect(res.results[0].filename).toBe('001.mp3');
         expect(res.results[0].audio_url).toBe('https://example.com/a.mp3');
+        expect(res.results[0].waveform_peaks_url).toBe('https://example.com/a.peaks.bin');
+        expect(res.results[0].waveform_peaks_per_second).toBe(100);
         done();
       });
 
@@ -119,6 +121,8 @@ describe('RecitationsService', () => {
           duration_ms: 120000,
           size_bytes: 500000,
           filename: '001.mp3',
+          waveform_peaks_url: 'https://example.com/a.peaks.bin',
+          waveform_peaks_per_second: 100,
         },
       ],
     });
