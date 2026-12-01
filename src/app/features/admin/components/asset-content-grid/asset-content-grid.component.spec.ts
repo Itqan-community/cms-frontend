@@ -50,6 +50,32 @@ describe('AssetContentGridComponent column definitions', () => {
     expect(fields).toEqual(['unit_page', 'cell__text']);
   });
 
+  it('offers "only rows with issues" while there are open issues, and reloads the rows when used', () => {
+    // Arrange
+    const fixture = TestBed.createComponent(AssetContentGridComponent);
+    fixture.componentRef.setInput('template', 'ayah');
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const grid = jasmine.createSpyObj('GridApi', ['purgeInfiniteCache', 'refreshCells']);
+    (component as unknown as { gridApi: unknown }).gridApi = grid;
+    const switches = () =>
+      fixture.nativeElement.querySelectorAll('.content-grid__show-issues').length;
+    expect(switches()).toBe(0);
+
+    // Act
+    component.issueGroups.set([
+      { surah: 1, ayah: 2, word: null, page: null, unit_ids: [2], issues: [{ id: 5 }] },
+    ] as never);
+    fixture.detectChanges();
+    component.setIssuesOnly(true);
+    component.setIssuesOnly(true);
+
+    // Assert
+    expect(switches()).toBe(2);
+    expect(component.issuesOnly()).toBeTrue();
+    expect(grid.purgeInfiniteCache).toHaveBeenCalledTimes(1);
+  });
+
   it('shows the reference text column for the ayah template', () => {
     // Arrange / Act
     const fields = componentFor('ayah')
