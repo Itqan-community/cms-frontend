@@ -22,22 +22,39 @@ app-markdown .markdown {
     margin-bottom: 0;
   }
 
-  :where(h1, h2, h3, h4) {
+  // A clear heading scale: each level stands apart from the next and from body text, with room
+  // above so a heading starts a new section rather than reading as a bold paragraph.
+  h1,
+  h2,
+  h3,
+  h4 {
+    margin-top: 1.4em;
     color: inherit;
     font-weight: 700;
-    line-height: 1.4;
+    line-height: 1.35;
+  }
+
+  > h1:first-child,
+  > h2:first-child,
+  > h3:first-child,
+  > h4:first-child {
+    margin-top: 0;
   }
 
   h1 {
-    font-size: 1.35em;
+    font-size: 1.75em;
   }
 
   h2 {
-    font-size: 1.2em;
+    font-size: 1.5em;
   }
 
-  :where(h3, h4) {
-    font-size: 1.05em;
+  h3 {
+    font-size: 1.25em;
+  }
+
+  h4 {
+    font-size: 1.1em;
   }
 
   :where(ul, ol) {
