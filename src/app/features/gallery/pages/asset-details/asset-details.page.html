@@ -62,6 +62,17 @@
           <app-asset-usage-counts [assetId]="asset()!.id" />
         </div>
 
+        <!-- Long description (Markdown) -->
+        @if (asset()!.long_description?.trim()) {
+          <section class="preview-card about-card" aria-labelledby="asset-about-title">
+            <div class="preview-card-header">
+              <ng-icon name="lucideFileText" />
+              <h2 id="asset-about-title">{{ 'GALLERY.ABOUT' | translate }}</h2>
+            </div>
+            <app-markdown class="about-card__body" [text]="asset()!.long_description" />
+          </section>
+        }
+
         <!-- Content Preview Card -->
         @if (images().length > 0) {
           <div class="preview-card">
