@@ -707,7 +707,9 @@
     "VERSION": "Version",
     "LANGUAGE": "Language",
     "VIEWS": "Views",
-    "CREATED": "Created"
+    "CREATED": "Created",
+    "MARKDOWN_SUPPORTED": "Markdown supported: **bold**, _italic_, lists, links and headings.",
+    "MARKDOWN_PREVIEW": "Preview"
   },
   "CATEGORIES": {
     "tafsir": "Tafsir",

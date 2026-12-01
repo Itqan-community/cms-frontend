@@ -707,7 +707,9 @@
     "VERSION": "الإصدار",
     "LANGUAGE": "اللغة",
     "VIEWS": "المشاهدات",
-    "CREATED": "تاريخ الإنشاء"
+    "CREATED": "تاريخ الإنشاء",
+    "MARKDOWN_SUPPORTED": "يدعم تنسيق Markdown: العريض والمائل والقوائم والروابط والعناوين.",
+    "MARKDOWN_PREVIEW": "معاينة"
   },
   "CATEGORIES": {
     "tafsir": "التفسير",
