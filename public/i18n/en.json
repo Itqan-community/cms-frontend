@@ -1781,6 +1781,9 @@
         "CHOOSE_FILES": "Choose JSON files",
         "UPLOAD": "Upload timings",
         "CLEAR": "Clear",
+        "DELETE": "Delete timings",
+        "DELETE_CONFIRM_TITLE": "Delete ayah timings?",
+        "DELETE_CONFIRM_BODY": "This deletes all ayah timings of the quality \"{{name}}\". This can't be undone.",
         "HINT": "One JSON file per surah. All files are sent in a single upload.",
         "BANNER": {
           "TITLE": "Timing upload complete"
@@ -1794,7 +1797,9 @@
         },
         "MESSAGES": {
           "UPLOAD_OK": "Ayah timings uploaded successfully.",
-          "UPLOAD_ERROR": "Could not upload timing files. Try again."
+          "UPLOAD_ERROR": "Could not upload timing files. Try again.",
+          "DELETE_OK": "Deleted {{count}} ayah timings.",
+          "DELETE_ERROR": "Could not delete the ayah timings. Try again."
         }
       },
       "DELETE": {

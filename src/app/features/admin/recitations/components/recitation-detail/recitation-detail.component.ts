@@ -191,6 +191,12 @@ export class RecitationDetailComponent implements OnInit {
     };
   });
 
+  /** Delete is offered only when the selected quality has at least one timed ayah. */
+  readonly canDeleteTimings = computed(
+    () =>
+      this.canUploadTiming() && (this.selectedQualityTimingCoverage()?.timed_ayahs_count ?? 0) > 0
+  );
+
   readonly timingDownloadUrl = computed(() => {
     const quality = this.selectedQuality();
     const rec = this.recitation();
@@ -279,6 +285,7 @@ export class RecitationDetailComponent implements OnInit {
   readonly timingsUploadPercent = signal(0);
   /** Last successful POST /portal/timing/upload/ response — shown in banner (not toast). */
   readonly timingsUploadResult = signal<RecitationTimingUploadOut | null>(null);
+  readonly timingsDeleteLoading = signal(false);
 
   /** Any row currently queued or uploading (may include parallel single-file runs). */
   readonly hasInFlightUploadRows = computed(() =>
@@ -878,6 +885,52 @@ export class RecitationDetailComponent implements OnInit {
           }
         },
       });
+  }
+
+  confirmDeleteTimings(): void {
+    const rec = this.recitation();
+    const quality = this.selectedQuality();
+    if (!rec || !quality || this.timingsDeleteLoading() || this.timingsUploadLoading()) return;
+    this.modal.confirm({
+      nzTitle: this.translate.instant('ADMIN.RECITATIONS.TIMINGS.DELETE_CONFIRM_TITLE'),
+      nzContent: this.translate.instant('ADMIN.RECITATIONS.TIMINGS.DELETE_CONFIRM_BODY', {
+        name: this.qualityLabel(quality),
+      }),
+      nzOkText: this.translate.instant('ADMIN.RECITATIONS.TIMINGS.DELETE'),
+      nzOkType: 'primary',
+      nzOkDanger: true,
+      nzCancelText: this.translate.instant('ADMIN.COMMON.CANCEL'),
+      nzDirection: this.translate.currentLang === 'ar' ? 'rtl' : 'ltr',
+      nzOnOk: () => {
+        this.timingsDeleteLoading.set(true);
+        return firstValueFrom(this.recitationsService.recitationTimingDelete(rec.id, quality.id))
+          .then((res) => {
+            this.sessionTimingDownloadByQualityId.update((map) => {
+              const next = { ...map };
+              delete next[quality.id];
+              return next;
+            });
+            this.timingsUploadResult.set(null);
+            this.message.success(
+              this.translate.instant('ADMIN.RECITATIONS.TIMINGS.MESSAGES.DELETE_OK', {
+                count: res.deleted_total,
+              })
+            );
+            this.load();
+          })
+          .catch((err: unknown) => {
+            this.message.error(
+              resolveApiErrorMessage(
+                err,
+                { fallbackKey: 'ADMIN.RECITATIONS.TIMINGS.MESSAGES.DELETE_ERROR' },
+                this.translate
+              )
+            );
+            return false;
+          })
+          .finally(() => this.timingsDeleteLoading.set(false));
+      },
+    });
   }
 
   clearTimingsUploadBanner(): void {
