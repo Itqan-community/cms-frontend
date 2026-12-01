@@ -63,10 +63,10 @@
 
     @if (kind() === 'word') {
       <nz-form-item class="issue-context__word">
-        <nz-form-label nzFor="issue-context-word">{{
+        <nz-form-label nzFor="issue-context-word" [nzRequired]="required()">{{
           'ISSUE_CONTEXT.WORD' | translate
         }}</nz-form-label>
-        <nz-form-control>
+        <nz-form-control [nzErrorTip]="'ISSUE_CONTEXT.ERR_WORD' | translate">
           <nz-input-number
             nzId="issue-context-word"
             formControlName="word"

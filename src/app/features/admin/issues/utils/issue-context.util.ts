@@ -66,7 +66,7 @@ export function pageOrGlyphValidator(group: AbstractControl): ValidationErrors |
 
 /**
  * Make `kind`'s fields required (or, with `required` false, all optional): surah and ayah for
- * recitation / text (the word stays optional), page for mushaf and page-based text, page or glyph for font. Clears the other kinds' rules,
+ * recitation / text, plus the word for word-level assets, page for mushaf and page-based text, page or glyph for font. Clears the other kinds' rules,
  * so call it whenever the asset (and so the kind) changes.
  */
 export function setIssueContextRequired(
@@ -74,16 +74,19 @@ export function setIssueContextRequired(
   form: IssueContextForm,
   required = true
 ): void {
-  const { surah, ayah, page } = form.controls;
-  [surah, ayah, page].forEach((control) => control.clearValidators());
+  const { surah, ayah, word, page } = form.controls;
+  [surah, ayah, word, page].forEach((control) => control.clearValidators());
   form.clearValidators();
   if (required && (kind === 'ayah' || kind === 'word')) {
     surah.setValidators(Validators.required);
     ayah.setValidators(Validators.required);
   }
+  if (required && kind === 'word') word.setValidators(Validators.required);
   if (required && kind === 'page') page.setValidators(Validators.required);
   if (required && kind === 'font') form.setValidators(pageOrGlyphValidator);
-  [surah, ayah, page].forEach((control) => control.updateValueAndValidity({ emitEvent: false }));
+  [surah, ayah, word, page].forEach((control) =>
+    control.updateValueAndValidity({ emitEvent: false })
+  );
   form.updateValueAndValidity({ emitEvent: false });
 }
 
@@ -98,8 +101,10 @@ export function issueContextFits(
   if (!context) return false;
   switch (kind) {
     case 'ayah':
-    case 'word':
       return context.surah != null && context.ayah != null;
+    // Reports from before the word was required name only the ayah: they no longer fit.
+    case 'word':
+      return context.surah != null && context.ayah != null && context.word != null;
     case 'page':
       return context.page != null;
     case 'font':
