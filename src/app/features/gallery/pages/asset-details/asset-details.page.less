@@ -71,6 +71,21 @@
   overflow-wrap: anywhere;
 }
 
+// Long description: the card header is an h2 here (a section of the page), styled like the span.
+.about-card {
+  .preview-card-header h2 {
+    margin: 0;
+    color: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+  }
+}
+
+.about-card__body {
+  padding: 4px 20px 20px;
+  color: var(--color-neutral-600, #374151);
+}
+
 // Preview Card - original structure
 .preview-card {
   background: transparent;

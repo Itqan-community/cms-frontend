@@ -71,6 +71,22 @@ describe('AssetDetailsPage actions', () => {
     return el.querySelector('.request-access-button');
   }
 
+  it('renders the long description as Markdown in its own card', () => {
+    const el: HTMLElement = render(
+      asset({ long_description: '## Sources\n\n**Jalalayn** tafsir' }),
+      false
+    ).nativeElement;
+
+    expect(el.querySelector('.about-card h2')?.textContent).toContain('GALLERY.ABOUT');
+    expect(el.querySelector('.about-card .markdown strong')?.textContent).toBe('Jalalayn');
+  });
+
+  it('shows no description card when the long description is empty', () => {
+    const el: HTMLElement = render(asset({ long_description: '  ' }), false).nativeElement;
+
+    expect(el.querySelector('.about-card')).toBeNull();
+  });
+
   it('has no download button', () => {
     const el: HTMLElement = render(asset({ access_status: 'approved' }), true).nativeElement;
 
