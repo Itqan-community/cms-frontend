@@ -3,6 +3,7 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { NgIcon } from '@ng-icons/core';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzSegmentedModule, type NzSegmentedOption } from 'ng-zorro-antd/segmented';
 import { catchError, map, of, switchMap } from 'rxjs';
 import { columnLabel } from '../../../admin/utils/column-label.util';
@@ -28,7 +29,7 @@ interface LoadedStructure {
 @Component({
   selector: 'app-asset-file-structure',
   standalone: true,
-  imports: [FormsModule, NgIcon, NzSegmentedModule, TranslateModule],
+  imports: [FormsModule, NgIcon, NzSegmentedModule, NzSelectModule, TranslateModule],
   templateUrl: './asset-file-structure.component.html',
   styleUrl: './asset-file-structure.component.less',
 })
@@ -38,6 +39,8 @@ export class AssetFileStructureComponent {
   /** The asset's downloadable languages; a switch is shown when there are several. */
   readonly languages = input<string[]>([]);
   readonly language = model<string | null>(null);
+  /** Up to this many languages fit as a segmented switch; more get a searchable select. */
+  readonly maxSegmentedLanguages = 4;
 
   private readonly assetsService = inject(AssetsService);
   private readonly translate = inject(TranslateService);
