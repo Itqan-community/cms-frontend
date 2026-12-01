@@ -1,3 +1,4 @@
+import { MarkdownComponent } from '../../../../../shared/components/markdown/markdown.component';
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -24,6 +25,7 @@ import { canDeleteProgram, canUpdateProgram } from '../../utils/program-permissi
   selector: 'app-program-detail',
   standalone: true,
   imports: [
+    MarkdownComponent,
     DatePipe,
     RouterLink,
     NzModalModule,
