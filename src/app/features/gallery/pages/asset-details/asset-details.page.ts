@@ -1,3 +1,4 @@
+import { MarkdownComponent } from '../../../../shared/components/markdown/markdown.component';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -57,6 +58,7 @@ import { itqanAddCommand } from '../../components/itqan-add-command/itqan-add-co
 @Component({
   selector: 'app-asset-details-page',
   imports: [
+    MarkdownComponent,
     AssetFileStructureComponent,
     AssetFontPreviewComponent,
     AssetRecitationPreviewComponent,
