@@ -50,6 +50,12 @@ describe('renderMarkdown', () => {
     expect(html).toContain('click');
   });
 
+  it('keeps path-relative links clickable', () => {
+    for (const href of ['./guide', '../guide', 'guide.html', '/guide', '#section']) {
+      expect(render(`[go](${href})`)).toContain(`href="${href}"`);
+    }
+  });
+
   it('keeps angle brackets inside code as written', () => {
     expect(render('`a<b`')).toContain('<code>a&lt;b</code>');
   });
