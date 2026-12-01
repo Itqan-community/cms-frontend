@@ -140,7 +140,8 @@ export class AssetContentService {
     versionId: number,
     page: number,
     pageSize: number,
-    filterModel?: Record<string, unknown>
+    filterModel?: Record<string, unknown>,
+    withOpenIssues = false
   ): Observable<ContentEntriesResponse> {
     let params = new HttpParams()
       .set('page', page.toString())
@@ -149,6 +150,10 @@ export class AssetContentService {
     // unit by it before paging, so `count` is the filtered total.
     if (filterModel && Object.keys(filterModel).length > 0) {
       params = params.set('filters', JSON.stringify(filterModel));
+    }
+    // Only the rows open issue reports land on (B27), on top of the column filters.
+    if (withOpenIssues) {
+      params = params.set('with_open_issues', 'true');
     }
     return this.http.get<ContentEntriesResponse>(
       `${this.versionBase(kind, slug, versionId)}entries/`,
