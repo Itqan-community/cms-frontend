@@ -171,6 +171,23 @@
             </p>
           }
 
+          @if (canDeleteTimings()) {
+            <div class="recitation-detail__timings-row">
+              <button
+                nz-button
+                nzType="default"
+                nzDanger
+                type="button"
+                [disabled]="timingsDeleteLoading() || timingsUploadLoading()"
+                [nzLoading]="timingsDeleteLoading()"
+                (click)="confirmDeleteTimings()"
+              >
+                <ng-icon name="lucideTrash2" />
+                {{ 'ADMIN.RECITATIONS.TIMINGS.DELETE' | translate }}
+              </button>
+            </div>
+          }
+
           @if (canUploadTiming()) {
             <div class="recitation-detail__timings-upload">
               <input
@@ -186,7 +203,7 @@
                   nz-button
                   nzType="default"
                   type="button"
-                  [disabled]="timingsUploadLoading()"
+                  [disabled]="timingsUploadLoading() || timingsDeleteLoading()"
                   (click)="timingsFileInput.click()"
                 >
                   <ng-icon name="lucideFolderOpen" />
@@ -196,7 +213,9 @@
                   nz-button
                   nzType="primary"
                   type="button"
-                  [disabled]="timingsFiles().length === 0 || timingsUploadLoading()"
+                  [disabled]="
+                    timingsFiles().length === 0 || timingsUploadLoading() || timingsDeleteLoading()
+                  "
                   [nzLoading]="timingsUploadLoading()"
                   (click)="onUploadTimings()"
                 >

@@ -15,6 +15,18 @@ export interface RecitationTimingUploadOut {
   synced_filename: string;
 }
 
+/**
+ * DELETE /portal/timing/?asset_id=&quality_id=
+ * Response: removed ayah timings of one quality.
+ */
+export interface RecitationTimingDeleteOut {
+  asset_id: number;
+  quality_id: number;
+  deleted_total: number;
+  synced_file_url: string | null;
+  synced_filename: string;
+}
+
 /** `upload_failed` error body `extra` — see OpenAPI `ResultDict`. */
 export interface TimingUploadResultDict {
   created_total: number;

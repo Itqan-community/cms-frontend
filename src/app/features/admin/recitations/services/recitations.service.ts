@@ -7,7 +7,10 @@ import type {
   RecitationQualityOut,
   RecitationQualityWriteIn,
 } from '../models/recitation-qualities.models';
-import type { RecitationTimingUploadOut } from '../models/recitation-timings.models';
+import type {
+  RecitationTimingDeleteOut,
+  RecitationTimingUploadOut,
+} from '../models/recitation-timings.models';
 import type {
   RecitationSurahTrackListItem,
   RecitationTrackDeleteTracksIn,
@@ -152,6 +155,18 @@ export class RecitationsService {
         ),
         map((res) => res.body as RecitationTimingUploadOut)
       );
+  }
+
+  /** DELETE /portal/timing/ — removes every ayah timing of one quality of the recitation. */
+  recitationTimingDelete(
+    assetId: number,
+    qualityId: number
+  ): Observable<RecitationTimingDeleteOut> {
+    const params = new HttpParams().set('asset_id', assetId).set('quality_id', qualityId);
+    return this.http.delete<RecitationTimingDeleteOut>(`${this.portalBaseUrl}/timing/`, {
+      params,
+      context: callerShowsErrors(),
+    });
   }
 
   // --- Recitation qualities (portal) ---
