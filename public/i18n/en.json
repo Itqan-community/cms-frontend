@@ -3202,7 +3202,7 @@
       "WHO": "Who are you?",
       "TAB_PUB": "I publish content",
       "TAB_DEV": "I build apps",
-      "LIVE_EX_D": "Tahbeer’s site for the Warsh ʿan Nafiʿ recitations runs on the publisher’s own domain and brand, served entirely from Fanar.",
+      "LIVE_EX_D": "Tahbeer’s site for recitations of the ten Qiraʾat runs on the publisher’s own domain and brand, served entirely from Fanar.",
       "STATS_LABEL": "Fanar in numbers",
       "STAT_ASSETS": "published assets",
       "STAT_PUBLISHERS": "publishers",
@@ -3409,7 +3409,7 @@
           }
         }
       },
-      "LIVE_EX_D": "Tahbeer’s site serves its Warsh ʿan Nafiʿ recitations from Fanar, on the publisher’s own domain and brand.",
+      "LIVE_EX_D": "Tahbeer’s site serves its recitations of the ten Qiraʾat from Fanar, on the publisher’s own domain and brand.",
       "J_EYEBROW": "Your journey on Fanar",
       "J_TITLE": "From first contact to first report",
       "JOURNEY": {
