@@ -109,8 +109,6 @@ export class BreadcrumbComponent implements OnInit {
     switch (segment) {
       case 'gallery':
         return 'NAV.GALLERY';
-      case 'content-standards':
-        return 'NAV.CONTENT_STANDARDS';
       case 'publishers':
         return 'NAVIGATION.PUBLISHERS';
       case 'reciters':
