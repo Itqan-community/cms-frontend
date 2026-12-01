@@ -19,8 +19,11 @@ markdown.use({
       return escapeText(text);
     },
     // Links leave the app in a new tab and carry no referrer or opener.
-    link({ href, title, tokens }) {
+    link({ href: rawHref, title, tokens }) {
       const text = this.parser.parseInline(tokens);
+      // Marked hands over character references as typed (&amp;, &#x61;): decode them first, so the
+      // scheme check sees what the browser will, and the attribute is encoded exactly once below.
+      const href = decodeReferences(rawHref);
       // Web, mail and relative links only; another scheme (javascript:, data:, ...) stays plain text.
       if (!isSafeHref(href)) return text;
       const titleAttr = title ? ` title="${escapeAttr(title)}"` : '';
@@ -28,6 +31,28 @@ markdown.use({
     },
   },
 });
+
+const NAMED_REFERENCES: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+};
+
+/** Decodes numeric and the common named character references. */
+function decodeReferences(value: string): string {
+  return value.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, ref: string) => {
+    if (ref[0] === '#') {
+      const code =
+        ref[1].toLowerCase() === 'x' ? parseInt(ref.slice(2), 16) : parseInt(ref.slice(1), 10);
+      return Number.isFinite(code) && code > 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : match;
+    }
+    return NAMED_REFERENCES[ref.toLowerCase()] ?? match;
+  });
+}
 
 /** A link with a scheme must be http(s) or mailto; one without a scheme is relative and allowed. */
 function isSafeHref(href: string): boolean {

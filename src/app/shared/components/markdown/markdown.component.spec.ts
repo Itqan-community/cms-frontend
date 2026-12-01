@@ -56,6 +56,20 @@ describe('renderMarkdown', () => {
     }
   });
 
+  it('decodes character references in a link once, not twice', () => {
+    expect(render('[q](https://x.dev/?a=1&amp;b=2)')).toContain(
+      'href="https://x.dev/?a=1&amp;b=2"'
+    );
+    expect(render('[q](https://x.dev/?a=1&amp;b=2)')).not.toContain('&amp;amp;');
+  });
+
+  it('sees through an entity-encoded javascript: scheme', () => {
+    const html = render('[x](jav&#x61;script:alert(1))');
+
+    expect(html).not.toContain('<a');
+    expect(html).toContain('x');
+  });
+
   it('keeps angle brackets inside code as written', () => {
     expect(render('`a<b`')).toContain('<code>a&lt;b</code>');
   });
