@@ -192,14 +192,8 @@ export const routes: Routes = [
     canActivate: [authGuard],
     data: { hideHeader: true },
   },
-  {
-    path: 'content-standards',
-    loadComponent: () =>
-      import('./features/content-standards/content-standards.page').then(
-        (m) => m.UsageStandardsPage
-      ),
-    canActivate: [publisherHostGuard], // Restrict access for publisher hosts
-  },
+  // The content standards page was removed (B26); old links land on the catalog.
+  { path: 'content-standards', redirectTo: '/gallery', pathMatch: 'full' },
   {
     path: 'publishers',
     loadComponent: () =>
