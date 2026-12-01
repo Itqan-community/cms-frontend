@@ -18,6 +18,9 @@
 // Main Content
 .main-content {
   flex: 1;
+  // Flex items won't shrink below their content by default, so one wide child (a long tab strip,
+  // a table) pushed the sidebar off the page. Let the column shrink; wide children scroll inside.
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
