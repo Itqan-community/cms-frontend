@@ -666,7 +666,8 @@
       "TOTAL": "{{count}} assets",
       "BROWSE_ALL": "Browse all with filters",
       "BACK": "Back to the showcase"
-    }
+    },
+    "ABOUT": "About this asset"
   },
   "UI": {
     "FILTERS": "Filters",
