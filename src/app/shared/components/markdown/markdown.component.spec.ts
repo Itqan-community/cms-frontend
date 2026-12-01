@@ -70,6 +70,16 @@ describe('renderMarkdown', () => {
     expect(html).toContain('x');
   });
 
+  it('keeps the state of task-list items', () => {
+    const html = render('- [x] done\n- [ ] to do');
+    const shown = document.createElement('div');
+    shown.innerHTML = html;
+
+    expect(shown.textContent).toContain('☑ done');
+    expect(shown.textContent).toContain('☐ to do');
+    expect(html).not.toContain('<input');
+  });
+
   it('keeps angle brackets inside code as written', () => {
     expect(render('`a<b`')).toContain('<code>a&lt;b</code>');
   });
