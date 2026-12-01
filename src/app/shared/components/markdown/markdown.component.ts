@@ -18,6 +18,10 @@ markdown.use({
     html({ text }) {
       return escapeText(text);
     },
+    // GFM task items: the sanitizer drops <input>, so the state is shown as a symbol instead.
+    checkbox({ checked }) {
+      return `<span class="markdown__task">${checked ? '☑' : '☐'}</span>`;
+    },
     // Links leave the app in a new tab and carry no referrer or opener.
     link({ href: rawHref, title, tokens }) {
       const text = this.parser.parseInline(tokens);
