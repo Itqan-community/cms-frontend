@@ -290,8 +290,8 @@ describe('IssueFormComponent', () => {
     expect(patch).toHaveBeenCalledWith(9, jasmine.objectContaining({ context: { page: 7 } }));
   }));
 
-  it('keeps a word asset report without a word required on surah and ayah only', fakeAsync(() => {
-    // Arrange
+  it('keeps an older ayah-only location on a word asset while status changes', fakeAsync(() => {
+    // Arrange: the word is required now; a report from before keeps its ayah untouched
     const { component, patch } = editForm(
       { surah: 1, ayah: 1 },
       { category: 'text', template: 'word' }
@@ -302,11 +302,30 @@ describe('IssueFormComponent', () => {
     component.onSubmit();
 
     // Assert
-    expect(component.contextRequired()).toBeTrue();
-    expect(component.legacyContextLabel()).toBe('');
+    expect(component.contextKind()).toBe('word');
+    expect(component.contextRequired()).toBeFalse();
+    expect(component.legacyContextLabel()).toContain('1:1');
+    expect(patch).toHaveBeenCalledWith(9, {
+      description: 'An existing description.',
+      status: 'resolved',
+    });
+  }));
+
+  it('replaces an older ayah-only location on a word asset when the word is entered', fakeAsync(() => {
+    // Arrange
+    const { component, patch } = editForm(
+      { surah: 1, ayah: 1 },
+      { category: 'text', template: 'word' }
+    );
+
+    // Act
+    component.contextForm.patchValue({ surah: 1, ayah: 1, word: 2 });
+    component.onSubmit();
+
+    // Assert
     expect(patch).toHaveBeenCalledWith(
       9,
-      jasmine.objectContaining({ context: { surah: 1, ayah: 1 } })
+      jasmine.objectContaining({ context: { surah: 1, ayah: 1, word: 2 } })
     );
   }));
 });
