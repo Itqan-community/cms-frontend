@@ -793,6 +793,66 @@ Release 2.4.0.
 
 ---
 
+## [2.5.0] - 2026-12-01
+
+Release 2.5.0.
+
+## Changes
+
+- fix(gallery): keep the grid open when its last filter is cleared
+- fix(gallery): hide a shelf's prev/next buttons when it has nothing to scroll
+- fix(gallery): soften the hero star so the headline leads
+- fix(gallery): shrink the cover's kind chip to its label
+- fix(gallery): clear the sticky header on shelf jumps and show the way back to the showcase
+- fix(gallery): set the showcase hero apart in dark mode and fill its empty side
+- fix(gallery): keep cover titles clear of the badges and badges in one style
+- feat(gallery): open the catalog on a showcase of shelves by kind
+- feat(gallery): add a scrolling catalog shelf for one kind of asset
+- feat(gallery): add a drawn cover card for the catalog shelves
+- feat(gallery): keep the catalog's search and categories in the URL
+- feat(gallery): filter the catalog by mushaf and tajweed too
+- fix(landing): say when a join form field is too long
+- fix(landing): pause the showcase on hover and on focus separately
+- fix(gallery): hide the developer journey strip on publisher hosts
+- fix(gallery): mark only one developer journey step as current
+- fix(theme): use the on-primary colour for the active page number
+- fix(security-settings): keep the danger button's label white in dark mode
+- feat(header): drop the content standards button from the nav
+- feat(landing): present the showcase as samples, without a total
+- feat(theme): move the light theme to the Fanar deck palette
+- fix(theme): finish the navy dark palette on the leftovers the sweep found
+- fix(header): show the light Itqan mark in dark mode
+- fix(landing): keep headings readable on the navy hero in light mode
+- docs: map the landing pages, contact form and navy dark theme
+- feat(gallery): show the developer journey and pin the install command on phones
+- feat(header): show the Fanar lockup and link the publisher and developer pages
+- feat(landing): add the publisher contact-to-join form
+- feat(landing): add the entry, publisher and developer pages (B9 v15)
+- feat(landing): bake the catalogue counts in at build time
+- feat(theme): move the dark theme to the Fanar navy palette
+- feat(brand): add the Fanar deck tokens and brand faces
+- docs(project-map): note the timing level badge
+- feat(admin): show the timing level on the recitation list and detail
+- feat(gallery): show the timing level on asset cards and the asset page
+- feat(shared): add a timing level badge for recitations
+- fix(issues): keep an older location that no longer fits the asset while editing a report
+- fix(content-editor): mark the rows an issue names, by the asset's own row keys
+- feat(issues): ask for the word or the asset's own page on text issue reports
+- fix(content-editor): open a row's issues from the keyboard
+- fix(content-editor): keep an issue description's own text direction
+- docs(project-map): note the editor grid's issue markers
+- feat(content-editor): mark rows with open issue reports in the editor grid
+- docs(project-map): note the linked publisher name and calendar URL param
+- feat(usage): keep the Hijri axis labels in the URL (calendar=hijri)
+- fix(usage): name a linked publisher missing from the picker's first page
+- docs(project-map): note the shareable usage page URL
+- feat(usage): keep the usage page's tab, publisher and view in the URL
+- fix(import-columns): keep the confirmed mapping's flagged rows when a draft is checked
+- feat(asset-create): add translate to English to the first version fields
+- feat(import-columns): preview the chosen mapping and list rows the import will reject
+
+---
+
 ## [Unreleased]
 
 ### Added
