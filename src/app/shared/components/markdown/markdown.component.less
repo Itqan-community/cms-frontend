@@ -93,4 +93,13 @@ app-markdown .markdown {
     max-width: 100%;
     height: auto;
   }
+
+  // Task lists show their state as ☑ / ☐ instead of a bullet.
+  li:has(> .markdown__task) {
+    list-style: none;
+  }
+
+  .markdown__task {
+    margin-inline-start: -1.2em;
+  }
 }
