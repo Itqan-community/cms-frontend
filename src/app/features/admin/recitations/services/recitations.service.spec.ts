@@ -341,4 +341,23 @@ describe('RecitationsService', () => {
       synced_filename: '',
     });
   });
+
+  it('recitationTimingDelete should DELETE with asset_id and quality_id', (done) => {
+    service.recitationTimingDelete(42, 9).subscribe((res) => {
+      expect(res.deleted_total).toBe(114);
+      done();
+    });
+
+    const req = httpMock.expectOne((r) => r.url.includes('/portal/timing/'));
+    expect(req.request.method).toBe('DELETE');
+    expect(req.request.params.get('asset_id')).toBe('42');
+    expect(req.request.params.get('quality_id')).toBe('9');
+    req.flush({
+      asset_id: 42,
+      quality_id: 9,
+      deleted_total: 114,
+      synced_file_url: null,
+      synced_filename: '',
+    });
+  });
 });
