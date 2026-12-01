@@ -1,6 +1,7 @@
 import {
   createIssueContextForm,
   formatIssueContext,
+  issueContextFits,
   issueContextFromForm,
   issueContextKind,
   setIssueContextRequired,
@@ -51,7 +52,7 @@ describe('issue-context.util', () => {
     expect(issueContextFromForm('word', form)).toEqual({ surah: 2, ayah: 255 });
   });
 
-  it('requires surah and ayah but not the word for word-based text', () => {
+  it('requires surah, ayah and the word for word-based text', () => {
     // Arrange
     const form = createIssueContextForm();
 
@@ -61,7 +62,25 @@ describe('issue-context.util', () => {
     // Assert
     expect(form.controls.surah.hasError('required')).toBeTrue();
     expect(form.controls.ayah.hasError('required')).toBeTrue();
+    expect(form.controls.word.hasError('required')).toBeTrue();
+  });
+
+  it('drops the word rule when the asset is no longer word-based', () => {
+    // Arrange
+    const form = createIssueContextForm();
+    setIssueContextRequired('word', form);
+
+    // Act
+    setIssueContextRequired('ayah', form);
+
+    // Assert
     expect(form.controls.word.valid).toBeTrue();
+  });
+
+  it('treats an older ayah-only report on a word asset as not fitting its fields', () => {
+    expect(issueContextFits('word', { surah: 2, ayah: 255 })).toBeFalse();
+    expect(issueContextFits('word', { surah: 2, ayah: 255, word: 3 })).toBeTrue();
+    expect(issueContextFits('ayah', { surah: 2, ayah: 255 })).toBeTrue();
   });
 
   it("keeps only the kind's filled-in fields", () => {
