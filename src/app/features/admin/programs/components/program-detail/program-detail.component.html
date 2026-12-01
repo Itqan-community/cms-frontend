@@ -90,7 +90,7 @@
           <ng-icon name="lucideAlignRight" />
           {{ 'ADMIN.PROGRAMS.DETAIL.LONG_AR_TITLE' | translate }}
         </h3>
-        <p class="admin-desc-text">{{ program()!.long_description_ar }}</p>
+        <app-markdown class="admin-desc-text" [text]="program()!.long_description_ar" />
       </div>
       <div class="admin-desc-col">
         <h3 class="admin-desc-title" dir="ltr">
@@ -100,7 +100,7 @@
         <h3 class="admin-desc-title" dir="ltr">
           <ng-icon name="lucideAlignLeft" /> {{ 'ADMIN.PROGRAMS.DETAIL.LONG_EN_TITLE' | translate }}
         </h3>
-        <p class="admin-desc-text" dir="ltr">{{ program()!.long_description_en }}</p>
+        <app-markdown class="admin-desc-text" [text]="program()!.long_description_en" />
       </div>
     </div>
 
