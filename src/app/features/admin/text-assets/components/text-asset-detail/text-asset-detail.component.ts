@@ -1,3 +1,4 @@
+import { MarkdownComponent } from '../../../../../shared/components/markdown/markdown.component';
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -27,6 +28,7 @@ import { AssetChannelTagsComponent } from '../../../components/asset-channels/as
   selector: 'app-text-asset-detail',
   standalone: true,
   imports: [
+    MarkdownComponent,
     AssetChannelTagsComponent,
     AssetDetailTabsComponent,
     DatePipe,
