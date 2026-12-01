@@ -169,11 +169,10 @@ export class IssueFormComponent implements OnInit {
       const description = this.form.get('description')?.value ?? '';
       const status = this.form.get('status')?.value ?? null;
       const context = issueContextFromForm(this.contextKind(), this.contextForm);
-      // An older report without a (fitting) location keeps the stored one (context omitted).
-      const body =
-        context == null && !this.contextRequired()
-          ? { description, status }
-          : { description, status, context };
+      // An older report without a fitting location keeps the stored one (context omitted) until a
+      // location that fits is entered, e.g. the word on a word asset's ayah-only report.
+      const keepStored = !this.contextRequired() && !issueContextFits(this.contextKind(), context);
+      const body = keepStored ? { description, status } : { description, status, context };
       this.issuesService
         .patch(this.editId, body)
         .pipe(takeUntilDestroyed(this.destroyRef))
