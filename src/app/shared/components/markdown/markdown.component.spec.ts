@@ -1,3 +1,4 @@
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DomSanitizer } from '@angular/platform-browser';
 
@@ -66,5 +67,24 @@ describe('MarkdownComponent', () => {
 
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector('.markdown strong')?.textContent).toBe('world');
+  });
+
+  it('styles the generated HTML (code blocks read left to right inside RTL text)', () => {
+    // A real <app-markdown> element: TestBed's own host is a div, which the scoped styles skip.
+    @Component({
+      standalone: true,
+      imports: [MarkdownComponent],
+      template: `<div dir="rtl"><app-markdown [text]="text" /></div>`,
+    })
+    class HostComponent {
+      text = 'نص\n\n```\ncode\n```';
+    }
+    const fixture = TestBed.createComponent(HostComponent);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+
+    const pre = fixture.nativeElement.querySelector('pre') as HTMLElement;
+    expect(getComputedStyle(pre).direction).toBe('ltr');
+    fixture.nativeElement.remove();
   });
 });
