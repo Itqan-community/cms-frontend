@@ -21,13 +21,21 @@ markdown.use({
     // Links leave the app in a new tab and carry no referrer or opener.
     link({ href, title, tokens }) {
       const text = this.parser.parseInline(tokens);
-      // Only web, mail and relative links; anything else (javascript:, data:, ...) stays plain text.
-      if (!/^(https?:|mailto:|\/|#)/i.test(href.trim())) return text;
+      // Web, mail and relative links only; another scheme (javascript:, data:, ...) stays plain text.
+      if (!isSafeHref(href)) return text;
       const titleAttr = title ? ` title="${escapeAttr(title)}"` : '';
       return `<a href="${escapeAttr(href)}"${titleAttr} target="_blank" rel="noopener noreferrer">${text}</a>`;
     },
   },
 });
+
+/** A link with a scheme must be http(s) or mailto; one without a scheme is relative and allowed. */
+function isSafeHref(href: string): boolean {
+  // Browsers ignore whitespace and control characters inside a scheme ("java\tscript:").
+  const compact = [...href].filter((ch) => ch.charCodeAt(0) > 0x20).join('');
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(compact)?.[1]?.toLowerCase();
+  return scheme === undefined || scheme === 'http' || scheme === 'https' || scheme === 'mailto';
+}
 
 function escapeText(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
