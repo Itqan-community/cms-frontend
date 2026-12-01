@@ -165,3 +165,37 @@ describe('isGroupTemplate', () => {
     expect(isGroupTemplate(null)).toBeFalse();
   });
 });
+
+describe('AssetContentService entries', () => {
+  let service: AssetContentService;
+  let httpMock: HttpTestingController;
+  const url = `${environment.ADMIN_API_BASE_URL}/content/text-assets/ayah-qa/versions/9/entries/`;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [AssetContentService, provideHttpClient(), provideHttpClientTesting()],
+    });
+    service = TestBed.inject(AssetContentService);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+  });
+
+  it('asks for only the rows with open issues when told to', () => {
+    service.getEntries('text', 'ayah-qa', 9, 1, 50, undefined, true).subscribe();
+
+    const req = httpMock.expectOne((r) => r.url === url);
+    expect(req.request.params.get('with_open_issues')).toBe('true');
+    req.flush({ results: [], count: 0 });
+  });
+
+  it('leaves the issue filter off by default', () => {
+    service.getEntries('text', 'ayah-qa', 9, 1, 50).subscribe();
+
+    const req = httpMock.expectOne((r) => r.url === url);
+    expect(req.request.params.has('with_open_issues')).toBeFalse();
+    req.flush({ results: [], count: 0 });
+  });
+});

@@ -346,6 +346,8 @@ export class AssetContentGridComponent implements OnInit {
   );
   /** Show the issue markers column (remembered per user). */
   readonly showIssues = signal(true);
+  /** Show only the rows open issues land on (the server filters, so count and paging follow). */
+  readonly issuesOnly = signal(false);
   /** The issues of the row whose marker was clicked, listed in a dialog. */
   readonly issuesDialog = signal<{ label: string; issues: ContentIssue[] } | null>(null);
   /** Issues by the `unit_id` of the row they land on (every template but groups). */
@@ -703,6 +705,14 @@ export class AssetContentGridComponent implements OnInit {
     this.issuesDialog.set(null);
   }
 
+  /** Narrow the grid to the rows with open issues, or show every row again. */
+  setIssuesOnly(only: boolean): void {
+    if (this.issuesOnly() === only) return;
+    this.issuesOnly.set(only);
+    // Drop the cached blocks so the count and the rows come back from the server for the new set.
+    this.gridApi?.purgeInfiniteCache();
+  }
+
   /** Show or hide the issue markers (remembered per user, on this browser). */
   setShowIssues(show: boolean): void {
     this.showIssues.set(show);
@@ -870,7 +880,15 @@ export class AssetContentGridComponent implements OnInit {
         };
         void this.flushPending().then(() => {
           this.contentService
-            .getEntries(this.kind, this.slug, versionId, page, pageSize, params.filterModel)
+            .getEntries(
+              this.kind,
+              this.slug,
+              versionId,
+              page,
+              pageSize,
+              params.filterModel,
+              this.issuesOnly()
+            )
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
               next: (response) => {

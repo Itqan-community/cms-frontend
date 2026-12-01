@@ -1115,7 +1115,8 @@
         "MARKER": "{{count}} open issue report(s): click to list them",
         "TITLE": "Open issues · {{label}}",
         "OPEN": "Open issue",
-        "LOAD_ERROR": "Could not load the asset's issue reports."
+        "LOAD_ERROR": "Could not load the asset's issue reports.",
+        "ONLY": "Only rows with issues"
       }
     },
     "REVIEW": {

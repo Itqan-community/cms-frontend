@@ -71,6 +71,17 @@
           {{ 'ADMIN.CONTENT_EDITOR.ISSUES.SHOW' | translate }} ({{ issueCount() }})
         </span>
       }
+      @if (issueCount() > 0 || issuesOnly()) {
+        <span class="content-grid__show-issues">
+          <nz-switch
+            [attr.aria-label]="'ADMIN.CONTENT_EDITOR.ISSUES.ONLY' | translate"
+            nzSize="small"
+            [ngModel]="issuesOnly()"
+            (ngModelChange)="setIssuesOnly($event)"
+          ></nz-switch>
+          {{ 'ADMIN.CONTENT_EDITOR.ISSUES.ONLY' | translate }}
+        </span>
+      }
     </div>
 
     @if (!readOnly()) {
