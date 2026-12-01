@@ -514,7 +514,6 @@
     "GALLERY_FULL": "Assets Library",
     "PUBLISHERS": "Publishers",
     "ABOUT": "About",
-    "CONTENT_STANDARDS": "Content Standards",
     "API_DOCS": "API Docs",
     "PUBLISHER_DASHBOARD": "Publisher Dashboard",
     "ADMIN_PORTAL": "Admin Portal",
@@ -699,7 +698,6 @@
     "DOWNLOADS": "downloads",
     "NO_ASSETS_AVAILABLE": "No assets available",
     "RESOURCE_ACTIONS": "Resource Actions",
-    "USAGE_STANDARDS": "Usage Standards",
     "LICENSE_INFO": "License Information",
     "TECHNICAL_DETAILS": "Technical Details",
     "STATISTICS": "Statistics",
@@ -790,58 +788,6 @@
     },
     "ERRORS": {
       "SUBMISSION_FAILED": "Could not submit access request. Please try again."
-    }
-  },
-  "CONTENT_STANDARDS": {
-    "TITLE": "Documents: Data Access Standards",
-    "DESCRIPTION": "This document outlines the standards for accessing data in files. Please follow the guidelines below for each category.",
-    "ON_THIS_PAGE": "On this page",
-    "EXAMPLE": "Example",
-    "GO_BACK": "Go Back",
-    "GUIDELINES": "Guidelines",
-    "VERSION": "Version",
-    "LAST_UPDATED": "Last updated",
-    "FOOTER_COPYRIGHT": "© 2023 Data Standards, All rights reserved",
-    "VERSE_USAGE": {
-      "TITLE": "Verse Usage Standards",
-      "DESCRIPTION": "To access verses, follow these standards:",
-      "POINT_1": "Use the correct verse ID format",
-      "POINT_2": "Ensure proper verse indexing",
-      "POINT_3": "Check for the latest updates in the verse database",
-      "EXAMPLE_TEXT": "To access verse 2:255, use",
-      "EXAMPLE_CODE": "getVerse('2:255')"
-    },
-    "WORD_USAGE": {
-      "TITLE": "Word Usage Standards",
-      "DESCRIPTION": "To access words, adhere to the following:",
-      "POINT_1": "Use the defined word keys",
-      "POINT_2": "Ensure the word list is up to date",
-      "POINT_3": "Maintain consistency in word formatting",
-      "EXAMPLE_TEXT": "To retrieve the word \"الله\", use",
-      "EXAMPLE_CODE": "getWord(\"الله\")"
-    },
-    "TAFSIR_USAGE": {
-      "TITLE": "Tafsir Usage Standards",
-      "DESCRIPTION": "To access tafsir, adhere to the following:",
-      "POINT_1": "Use the defined tafsir keys",
-      "POINT_2": "Ensure the tafsir list is up to date",
-      "POINT_3": "Maintain consistency in tafsir formatting",
-      "EXAMPLE_TEXT": "To retrieve tafsir for verse 2:255, use",
-      "EXAMPLE_CODE": "getTafsir('2:255')"
-    },
-    "ADDITIONAL_GUIDELINES": {
-      "TITLE": "Additional Guidelines",
-      "POINT_1": "Follow UTF-8 encoding standards to ensure proper display of Arabic text",
-      "POINT_2": "Validate data before use in production applications",
-      "POINT_3": "In case of issues or errors, report them to the responsible publisher"
-    },
-    "FILE_FORMATS": {
-      "TITLE": "File Formats",
-      "SUPPORTED": "Supported Formats",
-      "RECOMMENDED": "Recommended Formats",
-      "SPECIFICATIONS": "Format Specifications",
-      "SCHEMA_DOCS": "Schema Documentation",
-      "EXAMPLE_FILE": "Example File"
     }
   },
   "ADMIN": {
