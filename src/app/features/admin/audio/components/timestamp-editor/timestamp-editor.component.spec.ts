@@ -1016,6 +1016,133 @@ describe('TimestampEditorComponent', () => {
     });
   });
 
+  describe('reviewer tools', () => {
+    // TIMINGS: ayah 1 0–9 000, ayah 2 10 000–19 000.
+    const ms = (id: string) => component.activeMarkers().find((m) => m.id === id)?.ms;
+
+    beforeEach(async () => {
+      await setup({ recitation: 'sample-recitation' });
+    });
+
+    it('a double-click opens exact times for the unit under it', () => {
+      component.onEditAt(12_000);
+
+      expect(component.selectedId()).toBe('ayah-2-start');
+      expect(component.editingTimes()).toEqual(
+        jasmine.objectContaining({ unit: 2, start: '00:00:10.000', end: '00:00:19.000' })
+      );
+    });
+
+    it('typed times move both edges as one undo step', () => {
+      component.onEditAt(12_000);
+
+      expect(component.applyEditTimes('10.250', '0:18.5')).toBeTrue();
+
+      expect([ms('ayah-2-start'), ms('ayah-2-end')]).toEqual([10_250, 18_500]);
+      expect(component.editingTimes()).toBeNull();
+      component.undo();
+      expect([ms('ayah-2-start'), ms('ayah-2-end')]).toEqual([10_000, 19_000]);
+    });
+
+    it('OK in the dialog applies what was typed into its fields', () => {
+      component.onEditAt(12_000);
+      component.typeEditTime('start', '10.5');
+      component.typeEditTime('end', '18');
+
+      component.confirmEditTimes();
+
+      expect([ms('ayah-2-start'), ms('ayah-2-end')]).toEqual([10_500, 18_000]);
+    });
+
+    it('typed times that are not times, or end before they start, are refused', () => {
+      component.onEditAt(12_000);
+
+      expect(component.applyEditTimes('abc', '18')).toBeFalse();
+      expect(component.editingTimes()?.error).toBeTruthy();
+      expect(component.applyEditTimes('18', '12')).toBeFalse();
+      expect(ms('ayah-2-start')).toBe(10_000);
+    });
+
+    it('resets one unit to its loaded times', () => {
+      component.selectMarker('ayah-2-start');
+      component.nudge(-100);
+      component.selectMarker('ayah-1-end');
+      component.nudge(100);
+
+      component.resetUnit(2);
+
+      expect(ms('ayah-2-start')).toBe(10_000);
+      expect(ms('ayah-1-end')).toBe(9_100);
+    });
+
+    it('closes tiny gaps after confirming how many', () => {
+      component.selectMarker('ayah-1-end');
+      component.nudge(800); // gap 9 800 → 10 000: 200 ms
+      let ok: () => void = () => undefined;
+      modal.confirm.and.callFake(((options: { nzOnOk: () => void }) => {
+        ok = options.nzOnOk;
+        return {} as never;
+      }) as never);
+
+      component.closeTinyGaps();
+      ok();
+
+      expect(ms('ayah-1-end')).toBe(9_900);
+      expect(ms('ayah-2-start')).toBe(9_900);
+    });
+
+    it('says so when there is no tiny gap to close', () => {
+      const message = TestBed.inject(NzMessageService) as jasmine.SpyObj<NzMessageService>;
+
+      component.closeTinyGaps();
+
+      expect(modal.confirm).not.toHaveBeenCalled();
+      expect(message.info).toHaveBeenCalled();
+    });
+
+    it('centres the view on the playhead (C)', () => {
+      component.onViewChanged({ startMs: 0, endMs: 4_000 });
+      component.seekTo(30_000);
+
+      component.centerOnPlayhead();
+
+      expect(component.view()).toEqual({ startMs: 28_000, endMs: 32_000 });
+    });
+
+    it('the right-click menu plays, zooms to and resets the unit it was opened on', () => {
+      const playRange = spyOn(
+        (
+          component as unknown as {
+            playback: { playRange: (from: number, to: number, opts?: object) => void };
+          }
+        ).playback,
+        'playRange'
+      );
+      component.onContextMenu({ ms: 12_000, event: new MouseEvent('contextmenu') });
+
+      expect(component.menuUnit()).toBe(2);
+      component.playUnit(2);
+      expect(playRange).toHaveBeenCalledWith(10_000, 19_000, { loop: false });
+      component.zoomToUnit(2);
+      expect(component.view().startMs).toBeLessThan(10_000);
+      expect(component.view().endMs).toBeGreaterThan(19_000);
+      expect(component.view().endMs - component.view().startMs).toBeLessThan(20_000);
+    });
+
+    it('the waveform height follows a drag of its bottom edge, within limits', () => {
+      component.setWaveformHeight(240);
+
+      component.onResizeStart(new PointerEvent('pointerdown', { clientY: 500 }));
+      window.dispatchEvent(new PointerEvent('pointermove', { clientY: 560 }));
+      expect(component.waveformHeight()).toBe(300);
+      window.dispatchEvent(new PointerEvent('pointermove', { clientY: 2_000 }));
+      expect(component.waveformHeight()).toBe(500);
+      window.dispatchEvent(new PointerEvent('pointerup', { clientY: 2_000 }));
+      window.dispatchEvent(new PointerEvent('pointermove', { clientY: 500 }));
+      expect(component.waveformHeight()).toBe(500);
+    });
+  });
+
   describe('word and sentence levels', () => {
     function w(ayah: number, order: number, startMs: number, endMs: number, rep = '') {
       return {
