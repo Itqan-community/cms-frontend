@@ -1032,6 +1032,30 @@ describe('TimestampEditorComponent', () => {
       expect(component.markers().find((m) => m.id === 'ayah-2-start')?.ms).toBe(10_010);
     });
 
+    it('works on an Arabic keyboard layout (matched by physical key)', async () => {
+      component.selectAyah(component.reviewRows()[0]);
+      component.selectMarker('ayah-2-start');
+
+      key('و', { code: 'Comma' });
+      expect(component.markers().find((m) => m.id === 'ayah-2-start')?.ms).toBe(9_990);
+      key('ز', { code: 'Period', shiftKey: true });
+      expect(component.markers().find((m) => m.id === 'ayah-2-start')?.ms).toBe(10_090);
+
+      key('ش', { code: 'KeyA' });
+      await fixture.whenStable();
+      expect(timestamps.setReview).toHaveBeenCalledWith(12, ['1:2'], 'approved');
+    });
+
+    it('Caps Lock does not turn A into Shift+A', () => {
+      const approveAndNext = spyOn(component, 'approveAndNext').and.resolveTo();
+      component.selectAyah(component.reviewRows()[0]);
+
+      key('A', { code: 'KeyA' });
+
+      expect(approveAndNext).not.toHaveBeenCalled();
+      expect(timestamps.setReview).toHaveBeenCalledWith(12, ['1:1'], 'approved');
+    });
+
     it('Cmd+Z / Cmd+Shift+Z / Ctrl+Y undo and redo', () => {
       component.selectMarker('ayah-2-start');
       component.nudge(-100);

@@ -1141,13 +1141,15 @@ export class TimestampEditorComponent implements OnInit {
     // since `preventDefault` here cancels the activation the browser would have performed.
     if (ACTIVATION_KEYS.has(event.key) && isActivationTarget(event.target)) return;
 
-    // Letters are matched case-sensitively so Shift+N / Shift+A mean "previous" / "and next".
-    const handler = this.keyBindings[event.key] ?? this.keyBindings[event.key.toLowerCase()];
+    // Shift+N / Shift+A mean "previous" / "and next"; the binding comes from the physical key and
+    // Shift, so an Arabic layout or Caps Lock gives the same shortcuts.
+    const binding = bindingKey(event);
+    const handler = this.keyBindings[binding] ?? this.keyBindings[binding.toLowerCase()];
     if (!handler) return;
 
     // Escape keeps its default so it can still dismiss an open modal or dropdown.
     if (event.key !== 'Escape') event.preventDefault();
-    if (event.repeat && NO_REPEAT_KEYS.has(event.key)) return;
+    if (event.repeat && NO_REPEAT_KEYS.has(binding)) return;
     handler(event);
   }
 
@@ -1176,7 +1178,29 @@ export class TimestampEditorComponent implements OnInit {
 class TrackNotFoundError extends Error {}
 
 function isSaveShortcut(event: KeyboardEvent): boolean {
-  return (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's';
+  return (event.metaKey || event.ctrlKey) && bindingKey(event).toLowerCase() === 's';
+}
+
+/** Punctuation bindings by physical key: [unshifted, shifted] as on a US layout. */
+const PUNCTUATION_BY_CODE: Record<string, readonly [string, string]> = {
+  Comma: [',', '<'],
+  Period: ['.', '>'],
+  BracketLeft: ['[', '{'],
+  BracketRight: [']', '}'],
+  Slash: ['/', '?'],
+};
+
+/**
+ * The key a press stands for in `keyBindings`. Letters and punctuation come from the physical
+ * key (`event.code`), so an Arabic layout (where A types ش) and Caps Lock keep the shortcuts;
+ * everything else (Space, arrows, Enter, Escape) and events without a code use `event.key`.
+ */
+function bindingKey(event: KeyboardEvent): string {
+  const letter = /^Key([A-Z])$/.exec(event.code ?? '');
+  if (letter) return event.shiftKey ? letter[1] : letter[1].toLowerCase();
+  const punctuation = PUNCTUATION_BY_CODE[event.code ?? ''];
+  if (punctuation) return punctuation[event.shiftKey ? 1 : 0];
+  return event.key;
 }
 
 /** Controls the browser activates on Space or Enter without any help from us. */
@@ -1199,7 +1223,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
 
 function undoShortcut(event: KeyboardEvent): 'undo' | 'redo' | null {
   if (!(event.metaKey || event.ctrlKey)) return null;
-  const key = event.key.toLowerCase();
+  const key = bindingKey(event).toLowerCase();
   if (key === 'z') return event.shiftKey ? 'redo' : 'undo';
   if (key === 'y' && event.ctrlKey) return 'redo';
   return null;
