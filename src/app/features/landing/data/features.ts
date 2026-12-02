@@ -20,6 +20,7 @@ export const SHOWCASE_FEATURES: readonly ShowcaseFeature[] = [
   },
   { key: 'F6', icon: 'M3 12V4h8l10 10-8 8L3 12ZM7.5 7.5h.01' },
   { key: 'F7', icon: 'M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4' },
+  { key: 'TIMING_REVIEW', icon: 'M3 10v4M7 7v10M11 9v6M15 11v2M14 18l3 3 5-6' },
   { key: 'F8', icon: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5ZM4 21a2 2 0 0 1 2-2h13' },
   { key: 'F9', icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
   { key: 'F10', icon: 'M4 6h16v14H4V6ZM4 10h16M8 3v4M16 3v4' },

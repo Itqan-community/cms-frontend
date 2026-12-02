@@ -1,6 +1,6 @@
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
-import { SHOWCASE_FEATURES, SHOWCASE_INTERVAL_MS } from '../../data/features';
+import { SHOWCASE_FEATURES, SHOWCASE_INTERVAL_MS, SHOWCASE_PAGE_SIZE } from '../../data/features';
 import { FeatureShowcaseComponent } from './feature-showcase.component';
 
 describe('FeatureShowcaseComponent', () => {
@@ -51,7 +51,9 @@ describe('FeatureShowcaseComponent', () => {
     fixture.detectChanges();
     expect(shownKeys(fixture.nativeElement)[0]).toBe('F6');
 
-    tick(SHOWCASE_INTERVAL_MS * 3);
+    // Through the remaining pages and back to the first, however many features there are.
+    const pages = Math.ceil(SHOWCASE_FEATURES.length / SHOWCASE_PAGE_SIZE);
+    tick(SHOWCASE_INTERVAL_MS * (pages - 1));
     fixture.detectChanges();
     expect(shownKeys(fixture.nativeElement)[0]).toBe('F1');
     fixture.destroy();
