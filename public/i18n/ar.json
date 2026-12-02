@@ -2837,7 +2837,8 @@
           "APPROVE_NON_SUSPECTS": "اعتماد {{count}} آية لم تُراجَع وتبدو سليمة",
           "APPROVE_NON_SUSPECTS_TITLE": "اعتماد {{count}} آية؟",
           "APPROVE_NON_SUSPECTS_CONTENT": "ستُعتمد كل آية لم تُراجَع ولا تلميح عليها.",
-          "APPROVE_NON_SUSPECTS_WAIT": "يتاح بعد تحميل الموجة الصوتية، لأن فحص الصوت يجري عليها."
+          "APPROVE_NON_SUSPECTS_WAIT": "يتاح بعد تحميل الموجة الصوتية، لأن فحص الصوت يجري عليها.",
+          "SELECT_FIRST": "اختر آية أولاً: انقر عليها أو انتقل إليها بـ ↑ ↓."
         },
         "SHORTCUTS": {
           "TITLE": "اختصارات لوحة المفاتيح",
