@@ -2878,7 +2878,16 @@
           "DUPLICATE_AYAH": "sent twice",
           "START_NOT_BEFORE_END": "ends before it starts",
           "END_AFTER_TRACK": "ends after the audio",
-          "OVERLAP": "overlaps the ayah before it"
+          "OVERLAP": "overlaps the ayah before it",
+          "WORD_NOT_FOUND": "word not found",
+          "WORD_START_NOT_BEFORE_END": "word ends before it starts",
+          "WORD_END_AFTER_TRACK": "word ends after the audio",
+          "WORD_OVERLAP": "word overlaps its neighbour",
+          "WORD_OUTSIDE_AYAH": "word outside its ayah",
+          "SENTENCE_START_NOT_BEFORE_END": "sentence ends before it starts",
+          "SENTENCE_END_AFTER_TRACK": "sentence ends after the audio",
+          "SENTENCE_OVERLAP": "sentence overlaps its neighbour",
+          "SENTENCE_AYAHS_INVALID": "sentence ayahs are not valid"
         },
         "LEVELS": {
           "LABEL": "Timing level",
