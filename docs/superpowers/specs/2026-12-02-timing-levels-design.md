@@ -86,7 +86,9 @@ row). Update the description text ("Only `ayah` is produced today" goes).
 
 Words sorted by (ayah number, order); sentences by index. `revision` covers all three levels (ayahs
 as before, then `w:{ayah_key}:{order}:{start}:{end};` then
-`s:{index}:{start_ayah}:{end_ayah}:{start}:{end};`). Query budget stays constant (two more queries).
+`s:{index}:{start_ayah}:{end_ayah}:{start}:{end}:{text};` — sentence text is part of it, since a
+save sends the whole sentence list and could otherwise restore old text without a 409). Query budget
+stays constant (two more queries).
 
 `PUT` body adds optional:
 
