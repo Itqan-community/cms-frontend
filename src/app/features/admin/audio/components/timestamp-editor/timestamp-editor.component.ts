@@ -1908,7 +1908,9 @@ function bindingKey(event: KeyboardEvent): string {
 function isActivationTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
 
-  return !!target.closest('button, summary, a[href], [role="button"], [role="link"]');
+  return !!target.closest(
+    'button, summary, a[href], [role="button"], [role="link"], [role="menuitem"], .ant-dropdown-menu-item'
+  );
 }
 
 function isTypingTarget(target: EventTarget | null): boolean {

@@ -558,6 +558,23 @@ describe('TimestampEditorComponent', () => {
       expect(document.activeElement).toBe(button);
     });
 
+    it('leaves Enter and Space to a focused menu item', async () => {
+      await setup({ recitation: 'sample-recitation' });
+      const item = document.createElement('li');
+      item.className = 'ant-dropdown-menu-item';
+      item.tabIndex = 0;
+      document.body.appendChild(item);
+      const snap = spyOn(component, 'snapToPlayhead');
+
+      try {
+        expect(press('Enter', item).defaultPrevented).toBeFalse();
+        expect(press(' ', item).defaultPrevented).toBeFalse();
+        expect(snap).not.toHaveBeenCalled();
+      } finally {
+        item.remove();
+      }
+    });
+
     it('keeps the seek and nudge keys working while a button has focus', async () => {
       await setup({ recitation: 'sample-recitation' });
       const button = document.createElement('button');
