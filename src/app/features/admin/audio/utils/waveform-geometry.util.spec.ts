@@ -12,6 +12,7 @@ import {
   xToMs,
   zoomView,
   type WaveformView,
+  rulerTicks,
 } from './waveform-geometry.util';
 
 const WIDTH = 1_000;
@@ -267,5 +268,26 @@ describe('markerAtX', () => {
 
   it('grabs nothing when there are no markers', () => {
     expect(markerAtX([], 100, FULL, WIDTH)).toBeNull();
+  });
+});
+
+describe('rulerTicks', () => {
+  it('picks a step that leaves at least 60 px between ticks', () => {
+    const ticks = rulerTicks({ startMs: 0, endMs: 10_000 }, 1_000);
+
+    expect(ticks.stepMs).toBe(1_000);
+    expect(ticks.ms[0]).toBe(0);
+    expect(ticks.ms.at(-1)).toBe(10_000);
+  });
+
+  it('starts at the first step inside the view', () => {
+    const ticks = rulerTicks({ startMs: 1_250, endMs: 2_250 }, 1_000);
+
+    expect(ticks.stepMs).toBe(100);
+    expect(ticks.ms[0]).toBe(1_300);
+  });
+
+  it('uses minutes on a whole long surah', () => {
+    expect(rulerTicks({ startMs: 0, endMs: 7_200_000 }, 1_200).stepMs).toBe(600_000);
   });
 });
