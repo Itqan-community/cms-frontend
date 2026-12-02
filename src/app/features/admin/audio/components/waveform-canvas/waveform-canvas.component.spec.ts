@@ -105,6 +105,26 @@ describe('WaveformCanvasComponent', () => {
     expect(seeks).toEqual([11_000, 12_500]);
   });
 
+  it('a double-click asks to edit the unit under the pointer', () => {
+    const asked: number[] = [];
+    component.editAt.subscribe((ms) => asked.push(ms));
+
+    component.onDblClick(new MouseEvent('dblclick', { clientX: 250 }));
+
+    expect(asked).toEqual([12_500]);
+  });
+
+  it('a right-click opens the menu for that time instead of the browser menu', () => {
+    const asked: { ms: number; event: MouseEvent }[] = [];
+    component.contextMenu.subscribe((request) => asked.push(request));
+    const event = new MouseEvent('contextmenu', { clientX: 400, cancelable: true });
+
+    component.onContextMenu(event);
+
+    expect(asked[0].ms).toBe(14_000);
+    expect(event.defaultPrevented).toBeTrue();
+  });
+
   it('shift-drag emits unlink true', () => {
     const drags: { markerId: string; ms: number; unlink: boolean }[] = [];
     component.markerDragged.subscribe((e) => drags.push(e));

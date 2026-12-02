@@ -1,8 +1,13 @@
 import type { EditorMarker } from '../../models/audio-timestamps.models';
-import { msToX, visibleMarkers, type WaveformView } from '../../utils/waveform-geometry.util';
+import {
+  msToX,
+  visibleMarkers,
+  type WaveformView,
+  rulerTicks,
+} from '../../utils/waveform-geometry.util';
 import { groupByAyah } from '../../utils/timestamp-markers.util';
 import { peaksForWindow, type WaveformPeaks } from '../../utils/waveform-peaks.util';
-import { formatTimestamp } from '../../utils/timestamp-format.util';
+import { formatTimestamp, formatRulerLabel } from '../../utils/timestamp-format.util';
 
 /**
  * Turns a scene into pixels. Framework-free on purpose: it takes a 2D context and plain data,
@@ -34,10 +39,12 @@ export interface WaveformTheme {
   flagged: string;
   /** Trace colour left of the playhead (already heard). */
   played: string;
+  /** A repeated stretch: the reciter went back over words already recited. */
+  repetition: string;
 }
 
 /** How an ayah region is tinted: its review state, or a suspect hint while unreviewed. */
-export type RegionTint = 'neutral' | 'approved' | 'suspect' | 'flagged';
+export type RegionTint = 'neutral' | 'approved' | 'suspect' | 'flagged' | 'repetition';
 
 export interface AyahRegion {
   /** Ayah number, so its handle can say when the ayah may need a look. */
@@ -59,6 +66,8 @@ export interface WaveformScene {
   regions?: readonly AyahRegion[];
   /** Time readout over the handle being dragged. */
   dragBadge?: { ms: number; unlinked: boolean } | null;
+  /** Draw `m:ss` ticks along the bottom edge. */
+  ruler?: boolean;
 }
 
 /** Below this spacing, ayah labels would overlap, so they are dropped rather than stacked. */
@@ -107,6 +116,8 @@ const PLAYHEAD_WIDTH_PX = 2;
 const PLAYHEAD_FOOT_WIDTH_PX = 8;
 
 const LABEL_FONT = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+const RULER_FONT = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
+const RULER_TICK_PX = 6;
 
 const REGION_ALPHA = 0.14;
 const REGION_SELECTED_BORDER_PX = 2;
@@ -152,8 +163,26 @@ export class WaveformRenderer {
     this.drawPauseBands(scene);
     this.drawTrace(scene);
     this.drawMarkers(scene);
+    this.drawRuler(scene);
     this.drawPlayhead(scene);
     this.drawDragBadge(scene);
+  }
+
+  /** `m:ss` ticks along the bottom edge, spaced so labels never crowd. */
+  private drawRuler({ ruler, view }: WaveformScene): void {
+    if (!ruler) return;
+    const { stepMs, ms } = rulerTicks(view, this.width);
+    this.ctx.save();
+    this.ctx.font = RULER_FONT;
+    this.ctx.textBaseline = 'bottom';
+    for (const t of ms) {
+      const x = Math.round(msToX(t, view, this.width));
+      this.ctx.fillStyle = this.theme.baseline;
+      this.ctx.fillRect(x, this.height - RULER_TICK_PX, 1, RULER_TICK_PX);
+      this.ctx.fillStyle = this.theme.selectedLabel;
+      this.ctx.fillText(formatRulerLabel(t, stepMs), x + 3, this.height - 1);
+    }
+    this.ctx.restore();
   }
 
   /** A light wash per ayah in its review colour, and a frame around the selected ayah. */
@@ -195,6 +224,8 @@ export class WaveformRenderer {
         return this.theme.suspect;
       case 'flagged':
         return this.theme.flagged;
+      case 'repetition':
+        return this.theme.repetition;
       default:
         return null;
     }

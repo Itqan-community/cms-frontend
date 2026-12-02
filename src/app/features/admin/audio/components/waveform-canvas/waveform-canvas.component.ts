@@ -63,6 +63,7 @@ const THEME_PROPERTIES: Record<keyof WaveformTheme, string> = {
   suspect: '--timing-suspect',
   flagged: '--timing-flagged',
   played: '--timing-played',
+  repetition: '--timing-repetition',
 };
 
 const ZOOM_IN_FACTOR = 0.85;
@@ -98,6 +99,8 @@ type Gesture =
     '(pointerup)': 'onPointerUp($event)',
     '(pointercancel)': 'onPointerUp($event)',
     '(wheel)': 'onWheel($event)',
+    '(dblclick)': 'onDblClick($event)',
+    '(contextmenu)': 'onContextMenu($event)',
     '[class.waveform-canvas--panning]': 'panning()',
   },
 })
@@ -118,6 +121,7 @@ export class WaveformCanvasComponent {
   readonly ariaLabel = input('Waveform');
   readonly regions = input<readonly AyahRegion[]>([]);
   readonly dragBadge = input<{ ms: number; unlinked: boolean } | null>(null);
+  readonly ruler = input(false);
 
   /** The pointer asked to move playback to this timestamp. */
   readonly seek = output<number>();
@@ -125,6 +129,10 @@ export class WaveformCanvasComponent {
   readonly markerDragged = output<MarkerDragEvent>();
   readonly markerReleased = output<void>();
   readonly viewChanged = output<WaveformView>();
+  /** Double-click: edit the times of whatever unit sits at this timestamp. */
+  readonly editAt = output<number>();
+  /** Right-click: the editor opens its menu for this timestamp. */
+  readonly contextMenu = output<{ ms: number; event: MouseEvent }>();
 
   /** True while a hand-tool pan is in progress (grabbing cursor). */
   readonly panning = signal(false);
@@ -196,6 +204,7 @@ export class WaveformCanvasComponent {
       view: this.view(),
       regions: this.regions(),
       dragBadge: this.dragBadge(),
+      ruler: this.ruler(),
     };
   }
 
@@ -327,11 +336,20 @@ export class WaveformCanvasComponent {
     return delta;
   }
 
+  onDblClick(event: MouseEvent): void {
+    this.editAt.emit(this.msAt(this.offsetX(event)));
+  }
+
+  onContextMenu(event: MouseEvent): void {
+    event.preventDefault();
+    this.contextMenu.emit({ ms: this.msAt(this.offsetX(event)), event });
+  }
+
   private msAt(x: number): number {
     return Math.round(xToMs(x, this.view(), this.widthPx()));
   }
 
-  private offsetX(event: PointerEvent | WheelEvent): number {
+  private offsetX(event: MouseEvent): number {
     return event.clientX - this.host.nativeElement.getBoundingClientRect().left;
   }
 
