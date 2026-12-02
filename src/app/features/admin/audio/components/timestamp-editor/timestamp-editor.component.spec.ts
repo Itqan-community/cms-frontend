@@ -730,6 +730,31 @@ describe('TimestampEditorComponent', () => {
         expect(component.reviewRows()[1].ayah.reviewStatus).toBe('unreviewed');
       });
 
+      it('keeps the times approved, not ones moved while the approval was on its way', async () => {
+        const answer = new Subject<
+          ReturnType<typeof timestamps.setReview> extends import('rxjs').Observable<infer T>
+            ? T
+            : never
+        >();
+        timestamps.setReview.and.returnValue(answer);
+        component.selectMarker('ayah-2-start');
+        component.nudge(-200);
+        const approving = component.approve(component.reviewRows()[1]);
+        component.selectMarker('ayah-2-start');
+        component.nudge(100);
+        answer.next({
+          ayahs: [{ ayahKey: '1:2', reviewStatus: 'approved', reviewedBy: 'Me', reviewedAt: 't' }],
+          reviewedCount: 1,
+          timedCount: 2,
+        });
+        answer.complete();
+        await approving;
+
+        await component.save();
+
+        expect(timestamps.setReview).toHaveBeenCalledTimes(1);
+      });
+
       it('drops the approval when the ayah is edited again before saving', async () => {
         component.selectMarker('ayah-2-start');
         component.nudge(-200);
@@ -813,6 +838,29 @@ describe('TimestampEditorComponent', () => {
       const text = message.error.calls.mostRecent().args[0] as string;
       expect(text).toContain('1:2 · 3');
       expect(text).toContain('#4');
+    });
+
+    it('a failed reload after a conflict keeps the draft', async () => {
+      await setup({ recitation: 'sample-recitation' });
+      const message = TestBed.inject(NzMessageService) as jasmine.SpyObj<NzMessageService>;
+      timestamps.saveTrackTimings.and.returnValue(
+        throwError(() => new TimingsConflictError('rev-9'))
+      );
+      let reload: () => Promise<void> | void = () => undefined;
+      modal.confirm.and.callFake(((options: { nzOnOk: () => Promise<void> | void }) => {
+        reload = options.nzOnOk;
+        return {} as never;
+      }) as never);
+      component.selectMarker('ayah-2-start');
+      component.nudge(-100);
+      await component.save();
+      timestamps.loadTrackTimings.and.returnValue(throwError(() => new Error('offline')));
+
+      await reload();
+
+      expect(component.dirty()).toBeTrue();
+      expect(component.markers().find((m) => m.id === 'ayah-2-start')?.ms).toBe(9_900);
+      expect(message.error).toHaveBeenCalled();
     });
 
     it('does not call the API when nothing has changed', async () => {
@@ -908,6 +956,25 @@ describe('TimestampEditorComponent', () => {
 
       expect(component.reviewRows()[0].ayah.reviewStatus).toBe('unreviewed');
       expect(component.reviewRows()[1].ayah.reviewStatus).toBe('approved');
+    });
+
+    it('a review answered late does not undo a later one on the same ayah', async () => {
+      const approval = new Subject<never>();
+      const flag = new Subject<
+        ReturnType<typeof reviewOk> extends import('rxjs').Observable<infer T> ? T : never
+      >();
+      timestamps.setReview.and.returnValues(approval, flag);
+      const row = component.reviewRows()[0];
+
+      const approving = component.approve(row);
+      component.toggleFlag(row);
+      reviewOk(['1:1'], 'flagged').subscribe((r) => flag.next(r));
+      flag.complete();
+      await fixture.whenStable();
+      approval.error(new Error('down'));
+      await approving;
+
+      expect(component.reviewRows()[0].ayah.reviewStatus).toBe('flagged');
     });
 
     it('an approved suspect no longer counts', async () => {
@@ -1697,6 +1764,16 @@ describe('TimestampEditorComponent', () => {
 
       expect(component.selectedAyahKey()).toBeNull();
       expect(component.selectedId()).toBeNull();
+    });
+
+    it('selecting an untimed ayah leaves no handle selected', () => {
+      component.selectMarker('ayah-2-start');
+
+      component.selectAyah(component.reviewRows().find((r) => r.ayah.ayahKey === '1:3')!);
+
+      expect(component.selectedId()).toBeNull();
+      component.nudge(-100);
+      expect(component.dirty()).toBeFalse();
     });
 
     it('↓ selects the next ayah', () => {
