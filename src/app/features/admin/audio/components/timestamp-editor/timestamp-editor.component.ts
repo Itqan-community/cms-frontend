@@ -18,6 +18,12 @@ import { NzAlertModule } from 'ng-zorro-antd/alert';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
+import {
+  NzContextMenuService,
+  NzDropDownModule,
+  type NzDropdownMenuComponent,
+} from 'ng-zorro-antd/dropdown';
+import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzPopoverModule } from 'ng-zorro-antd/popover';
 import { NzProgressModule } from 'ng-zorro-antd/progress';
 import { NzSkeletonModule } from 'ng-zorro-antd/skeleton';
@@ -88,6 +94,8 @@ import {
   sentencesFromMarkers,
   sortWords,
   splitSentence as splitSentenceAt,
+  GAP_CLOSE_MS,
+  closeGaps,
   unitAt,
   wordMarkers,
   wordsFromMarkers,
@@ -96,7 +104,12 @@ import { TimingAyahListComponent } from '../timing-ayah-list/timing-ayah-list.co
 import { TimingAyahPanelComponent } from '../timing-ayah-panel/timing-ayah-panel.component';
 import { TimingReviewDrawerComponent } from '../timing-review-drawer/timing-review-drawer.component';
 import type { AyahRegion, RegionTint } from '../waveform-canvas/waveform-renderer';
-import { formatDrift, formatNudgeStep, formatTimestamp } from '../../utils/timestamp-format.util';
+import {
+  formatDrift,
+  formatNudgeStep,
+  formatTimestamp,
+  parseTimestamp,
+} from '../../utils/timestamp-format.util';
 import {
   NUDGE_STEPS_MS,
   buildMarkers,
@@ -136,6 +149,7 @@ const NO_REPEAT_KEYS = new Set([
   'B',
   's',
   'S',
+  'e',
   '?',
   'Enter',
 ]);
@@ -148,7 +162,9 @@ export const POSTROLL_MS = 1_500;
 const REVIEW_BATCH = 300;
 
 export const WAVEFORM_HEIGHTS = [160, 240, 360] as const;
-type WaveformHeight = (typeof WAVEFORM_HEIGHTS)[number];
+/** Dragging the waveform's bottom edge stays within these heights. */
+export const WAVEFORM_MIN_HEIGHT = 120;
+export const WAVEFORM_MAX_HEIGHT = 500;
 
 const LIST_FILTERS: readonly AyahListFilter[] = ['all', 'suspects', 'unreviewed', 'flagged'];
 
@@ -195,6 +211,8 @@ interface EditSnapshot {
     NzAlertModule,
     NzButtonModule,
     NzModalModule,
+    NzDropDownModule,
+    NzInputModule,
     NzPopoverModule,
     NzProgressModule,
     NzSkeletonModule,
@@ -296,9 +314,7 @@ export class TimestampEditorComponent implements OnInit {
     readPref(PREF_KEYS.sensitivity, ['low', 'medium', 'high'], 'medium')
   );
   readonly follow = signal<boolean>(readPref(PREF_KEYS.follow, ['on', 'off'], 'on') === 'on');
-  readonly waveformHeight = signal<WaveformHeight>(
-    Number(readPref(PREF_KEYS.height, WAVEFORM_HEIGHTS.map(String), '240')) as WaveformHeight
-  );
+  readonly waveformHeight = signal<number>(readHeightPref());
   /** Below this aligner confidence (percent) an ayah or word is hinted. */
   readonly confidenceThreshold = signal<ConfidenceThreshold>(
     Number(
@@ -814,9 +830,33 @@ export class TimestampEditorComponent implements OnInit {
     writePref(PREF_KEYS.follow, this.follow() ? 'on' : 'off');
   }
 
-  setWaveformHeight(height: WaveformHeight): void {
-    this.waveformHeight.set(height);
-    writePref(PREF_KEYS.height, String(height));
+  setWaveformHeight(height: number): void {
+    this.waveformHeight.set(clampHeight(height));
+    writePref(PREF_KEYS.height, String(this.waveformHeight()));
+  }
+
+  /** Drag on the waveform's bottom edge: the height follows the pointer until it is let go. */
+  onResizeStart(event: PointerEvent): void {
+    event.preventDefault?.();
+    const startY = event.clientY;
+    const startHeight = this.waveformHeight();
+    const move = (e: PointerEvent) =>
+      this.waveformHeight.set(clampHeight(startHeight + e.clientY - startY));
+    const end = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      writePref(PREF_KEYS.height, String(this.waveformHeight()));
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    this.destroyRef.onDestroy(end);
+  }
+
+  /** Brings the playhead to the middle of the view at the same zoom (C). */
+  centerOnPlayhead(): void {
+    this.view.update((view) => viewAround(view, this.durationMs(), this.playheadMs()));
   }
 
   /** Plays the selected (or playing) ayah from its start to its end. */
@@ -950,6 +990,169 @@ export class TimestampEditorComponent implements OnInit {
     this.dragRecorded = false;
     this.gesture = null;
     this.dragBadge.set(null);
+  }
+
+  // --- exact times, reset, gaps, context menu ---
+
+  /** The "exact times" dialog: the unit being edited and the text in its two fields. */
+  readonly editingTimes = signal<{
+    unit: number;
+    start: string;
+    end: string;
+    error: string | null;
+  } | null>(null);
+
+  /** Start and end of a unit at the current level, or null. */
+  unitTimes(unit: number): { startMs: number; endMs: number } | null {
+    const markers = this.activeMarkers();
+    const start = markers.find((m) => m.id === `ayah-${unit}-start`);
+    const end = markers.find((m) => m.id === `ayah-${unit}-end`);
+    return start && end ? { startMs: start.ms, endMs: end.ms } : null;
+  }
+
+  /** Double-click on the waveform: edit the unit there. */
+  onEditAt(ms: number): void {
+    const unit = unitAt(this.activeMarkers(), ms);
+    if (unit == null) return;
+    this.selectMarker(`ayah-${unit}-start`);
+    this.openEditTimes(unit);
+  }
+
+  openEditTimes(unit = this.selectedUnit()): void {
+    if (unit == null || !this.canMoveMarkers()) return;
+    const times = this.unitTimes(unit);
+    if (!times) return;
+    this.editingTimes.set({
+      unit,
+      start: formatTimestamp(times.startMs),
+      end: formatTimestamp(times.endMs),
+      error: null,
+    });
+  }
+
+  typeEditTime(field: 'start' | 'end', value: string): void {
+    this.editingTimes.update((editing) => (editing ? { ...editing, [field]: value } : editing));
+  }
+
+  /** OK in the dialog (or Enter in a field). */
+  confirmEditTimes(): void {
+    const editing = this.editingTimes();
+    if (editing) this.applyEditTimes(editing.start, editing.end);
+  }
+
+  cancelEditTimes(): void {
+    this.editingTimes.set(null);
+  }
+
+  /** Applies typed times as one undo step; false (with the reason shown) when refused. */
+  applyEditTimes(startText: string, endText: string): boolean {
+    const editing = this.editingTimes();
+    if (!editing) return false;
+    const startMs = parseTimestamp(startText);
+    const endMs = parseTimestamp(endText);
+    const fail = (key: string) => {
+      this.editingTimes.set({
+        ...editing,
+        start: startText,
+        end: endText,
+        error: this.translate.instant(`ADMIN.AUDIO.TIMESTAMPS.EDIT_TIMES.${key}`),
+      });
+      return false;
+    };
+    if (startMs == null || endMs == null) return fail('NOT_A_TIME');
+    if (startMs >= endMs) return fail('END_BEFORE_START');
+    if (this.durationMs() > 0 && endMs > this.durationMs()) return fail('AFTER_TRACK');
+
+    this.gesture = null;
+    this.edit((markers) => setUnitTimes(markers, editing.unit, startMs, endMs, this.durationMs()));
+    this.editingTimes.set(null);
+    return true;
+  }
+
+  /** Puts one unit back to its loaded times (one undo step). */
+  resetUnit(unit = this.selectedUnit()): void {
+    if (unit == null || !this.canMoveMarkers()) return;
+    if (this.level() === 'sentence') {
+      const loaded = this.loadedSentences();
+      if (loaded.length !== this.sentences().length) {
+        this.message.info(
+          this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.LEVELS.RESET_AFTER_SPLIT')
+        );
+        return;
+      }
+      const original = loaded[unit - 1];
+      if (!original) return;
+      this.edit((markers) =>
+        setUnitTimes(markers, unit, original.startMs, original.endMs, this.durationMs())
+      );
+      return;
+    }
+    this.gesture = null;
+    this.edit((markers) =>
+      markers.map((m) =>
+        m.ayah === unit && m.ms !== m.originalMs ? { ...m, ms: m.originalMs } : m
+      )
+    );
+  }
+
+  /** Closes every gap under 250 ms at the current level, after saying how many. */
+  closeTinyGaps(): void {
+    if (!this.canMoveMarkers()) return;
+    const words = this.words();
+    const mayMeet =
+      this.level() === 'word'
+        ? (unit: number) => words[unit - 1]?.ayahNumber === words[unit]?.ayahNumber
+        : () => true;
+    const result = closeGaps(this.activeMarkers(), GAP_CLOSE_MS, mayMeet);
+    if (result.count === 0) {
+      this.message.info(this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.GAPS.NONE'));
+      return;
+    }
+    this.modal.confirm({
+      nzTitle: this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.GAPS.TITLE', { count: result.count }),
+      nzContent: this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.GAPS.CONTENT'),
+      nzOkText: this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.GAPS.OK'),
+      nzDirection: this.isRtl() ? 'rtl' : 'ltr',
+      nzOnOk: () => {
+        this.gesture = null;
+        this.edit(() => result.markers);
+      },
+    });
+  }
+
+  /** Where the waveform was right-clicked, and the unit there (null in a pause). */
+  readonly menuMs = signal(0);
+  readonly menuUnit = signal<number | null>(null);
+  private readonly unitMenu = viewChild<NzDropdownMenuComponent>('unitMenu');
+  private readonly contextMenuService = inject(NzContextMenuService);
+
+  onContextMenu({ ms, event }: { ms: number; event: MouseEvent }): void {
+    this.menuMs.set(ms);
+    const unit = unitAt(this.activeMarkers(), ms);
+    this.menuUnit.set(unit);
+    if (unit != null) this.selectMarker(`ayah-${unit}-start`);
+    const menu = this.unitMenu();
+    if (menu) this.contextMenuService.create(event, menu);
+  }
+
+  playUnit(unit: number | null, loop = false): void {
+    const times = unit != null ? this.unitTimes(unit) : null;
+    if (times) this.playback.playRange(times.startMs, times.endMs, { loop });
+  }
+
+  playFrom(ms: number): void {
+    this.seekTo(ms);
+    if (!this.isPlaying()) this.togglePlay();
+  }
+
+  /** Zooms so the unit fills most of the view. */
+  zoomToUnit(unit: number | null): void {
+    const times = unit != null ? this.unitTimes(unit) : null;
+    if (!times) return;
+    const pad = Math.max(300, (times.endMs - times.startMs) * 0.2);
+    this.view.set(
+      clampView({ startMs: times.startMs - pad, endMs: times.endMs + pad }, this.durationMs())
+    );
   }
 
   /** The unit (1-based) of the selected handle at the current level. */
@@ -1367,6 +1570,8 @@ export class TimestampEditorComponent implements OnInit {
     f: () => this.withSelectedRow((row) => this.toggleFlag(row)),
     s: () => this.splitSentence(),
     S: () => this.mergeSentence(),
+    c: () => this.centerOnPlayhead(),
+    e: () => this.openEditTimes(),
     '?': () => this.shortcutsOpen.update((open) => !open),
     Escape: () => {
       if (this.looping()) this.playback.pause();
@@ -1393,6 +1598,8 @@ export class TimestampEditorComponent implements OnInit {
     { keys: 'A / ⇧A', label: 'APPROVE' },
     { keys: 'F', label: 'FLAG' },
     { keys: 'S / ⇧S', label: 'SPLIT_MERGE' },
+    { keys: 'E', label: 'EDIT_TIMES' },
+    { keys: 'C', label: 'CENTER' },
     { keys: '⌘Z / ⌘⇧Z', label: 'UNDO' },
     { keys: '⌘S', label: 'SAVE' },
     { keys: 'Esc', label: 'ESCAPE' },
@@ -1573,6 +1780,41 @@ function regionTint(row: AyahReviewRow): RegionTint {
   if (row.ayah.reviewStatus === 'flagged') return 'flagged';
   if (row.ayah.reviewStatus === 'approved') return 'approved';
   return row.suspect ? 'suspect' : 'neutral';
+}
+
+/**
+ * Sets a unit's start and end (markers `ayah-{unit}-start/end`), moving whichever edge first
+ * keeps the two apart, each through the usual rules (joints follow, neighbours fence).
+ */
+function setUnitTimes(
+  markers: EditorMarker[],
+  unit: number,
+  startMs: number,
+  endMs: number,
+  durationMs: number
+): EditorMarker[] {
+  const startId = `ayah-${unit}-start`;
+  const endId = `ayah-${unit}-end`;
+  const currentEnd = markers.find((m) => m.id === endId)?.ms ?? endMs;
+  const moveStart = (list: EditorMarker[]) =>
+    moveHandle(list, startId, startMs, durationMs, { unlink: false });
+  const moveEnd = (list: EditorMarker[]) =>
+    moveHandle(list, endId, endMs, durationMs, { unlink: false });
+  return startMs >= currentEnd ? moveStart(moveEnd(markers)) : moveEnd(moveStart(markers));
+}
+
+function clampHeight(height: number): number {
+  return Math.round(Math.min(WAVEFORM_MAX_HEIGHT, Math.max(WAVEFORM_MIN_HEIGHT, height)));
+}
+
+/** The remembered waveform height, 240 px when none or not a number. */
+function readHeightPref(): number {
+  try {
+    const value = Number(localStorage.getItem(PREF_KEYS.height));
+    return Number.isFinite(value) && value > 0 ? clampHeight(value) : 240;
+  } catch {
+    return 240;
+  }
 }
 
 /** A stored preference, or the fallback when storage is unavailable or holds something else. */
