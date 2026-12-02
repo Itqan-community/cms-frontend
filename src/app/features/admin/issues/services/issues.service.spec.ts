@@ -64,4 +64,24 @@ describe('IssuesService', () => {
     expect(gallery.request.context.get(SKIP_TENANT_HEADER)).toBeTrue();
     http.verify();
   });
+
+  it('list sends the source filter only when one is picked', () => {
+    // Arrange
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const service = TestBed.inject(IssuesService);
+    const url = `${environment.ADMIN_API_BASE_URL}/issue-reports/`;
+
+    // Act
+    service.list({ page: 1, page_size: 10, source: 'app' }).subscribe();
+    service.list({ page: 2, page_size: 10, source: null }).subscribe();
+
+    // Assert
+    const [apps, all] = http.match((r) => r.url === url);
+    expect(apps.request.params.get('source')).toBe('app');
+    expect(all.request.params.has('source')).toBeFalse();
+    http.verify();
+  });
 });
