@@ -2701,7 +2701,17 @@
         "SAVE": "Save timestamps",
         "DISCARD": "Discard changes",
         "READ_ONLY": "You can review these timestamps but not change them.",
-        "ISSUES": "{{count}} boundary issue(s) found in the loaded data.",
+        "ISSUES": "{{count}} boundary issue(s). Click one to select that boundary on the waveform.",
+        "ISSUE": {
+          "WHERE_AYAH": "Ayah {{surah}}:{{ayah}}",
+          "WHERE_SURAH_START": "Surah {{surah}} start",
+          "WHERE_SURAH_END": "Surah {{surah}} end",
+          "PAST_END": "Outside the audio: at {{at}}, after the track ends at {{other}}.",
+          "BEFORE_START": "Outside the audio: set before the track starts.",
+          "END_BEFORE_START": "Ends at {{at}}, before it starts at {{other}}.",
+          "ZERO_LENGTH": "No length: starts at {{other}} and ends at {{at}}.",
+          "OVERLAP": "Overlaps ayah {{surah}}:{{previous}}: starts at {{at}}, before that ayah ends at {{other}}."
+        },
         "PLAY": "Play",
         "PAUSE": "Pause",
         "PREVIOUS_MARKER": "Previous boundary",
