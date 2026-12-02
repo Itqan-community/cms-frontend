@@ -42,6 +42,23 @@ describe('TimingAyahPanelComponent', () => {
     expect(el.querySelector('.ayah-panel__times')?.textContent).toContain('00:01:19.800');
   });
 
+  it('says who reviewed the ayah and when', () => {
+    fixture.componentRef.setInput('row', {
+      ...ROW,
+      ayah: {
+        ...ROW.ayah,
+        reviewStatus: 'approved',
+        reviewedBy: 'Reviewer',
+        reviewedAt: '2026-12-02T10:00:00Z',
+      },
+    });
+    fixture.detectChanges();
+
+    const review = (fixture.nativeElement as HTMLElement).querySelector('.ayah-panel__reviewed');
+    expect(review?.textContent).toContain('REVIEWED_BY');
+    expect(fixture.componentInstance.reviewedWhen()).toContain('2026');
+  });
+
   it('approve emits', () => {
     const approved = jasmine.createSpy('approve');
     fixture.componentInstance.approve.subscribe(approved);
