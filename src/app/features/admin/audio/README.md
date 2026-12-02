@@ -18,6 +18,23 @@ tapped ayah, and to repeat one ayah. If they drift, the highlight lags the voice
 The closest analogy is a subtitle timing editor: you do not re-cut the film, you drag the caption
 until it lines up with the mouth.
 
+**It is a review tool (B32).** Timings arrive from a file someone produced elsewhere; this page is
+where a publisher checks them and fixes small mistakes. Besides moving boundaries it:
+
+- hints at ayahs that **may** need a look (`utils/timing-suspects.util.ts`: a boundary on sound
+  rather than a pause, an ayah unusually long or short for its letter count, very short ayahs, long
+  silences, overlaps) — hints, never verdicts, with a Low / Medium / High sensitivity;
+- records a review state per ayah (unreviewed / approved / flagged), saved straight away and shown
+  as "Reviewed x/y" here and on the recitation page;
+- plays one ayah, loops it, or plays 1.5 s either side of a boundary, at 0.75–1.5×;
+- moves an ayah's end and the next ayah's start together when they touch (≤ 30 ms, a "joint");
+  `Shift` + drag moves one side only;
+- keeps an undo/redo history of boundary edits.
+
+Layout: the waveform on top (regions tinted by review state), then the ayah panel (Uthmani text,
+times, reasons, actions) beside a virtual list of every ayah, and a side drawer listing the ayahs
+that may need a look.
+
 ---
 
 ## Where it lives
@@ -97,16 +114,23 @@ so a correct boundary lands _inside_ a shaded band, and one sitting outside is v
 
 ## Keyboard
 
-| Key              | Action                                 |
-| ---------------- | -------------------------------------- |
-| `Space`          | Play / pause                           |
-| `←` `→`          | Seek ∓1 s (`Shift` for 5 s)            |
-| `[` `]`          | Previous / next boundary               |
-| `,` `.`          | Nudge selected boundary ∓10 ms         |
-| `<` `>`          | Nudge ∓100 ms                          |
-| `Enter`          | Snap selected boundary to the playhead |
-| `⌘`/`Ctrl` + `S` | Save                                   |
-| `Esc`            | Deselect                               |
+| Key                         | Action                                       |
+| --------------------------- | -------------------------------------------- |
+| `Space`                     | Play / pause                                 |
+| `←` `→`                     | Seek ∓1 s (`Shift` for 5 s)                  |
+| `↑` `↓`                     | Previous / next ayah                         |
+| `[` `]`                     | Previous / next boundary                     |
+| `,` `.`                     | Nudge selected boundary ∓10 ms               |
+| `<` `>`                     | Nudge ∓100 ms                                |
+| `Enter`                     | Snap selected boundary to the playhead       |
+| `M`                         | Move the nearest boundary to the playhead    |
+| `P` / `L` / `B`             | Play ayah / loop ayah / play around boundary |
+| `N` / `Shift+N`             | Next / previous ayah that may need a look    |
+| `A` / `Shift+A` / `F`       | Approve / approve and go to next / flag      |
+| `⌘`/`Ctrl` + `Z` (`+Shift`) | Undo (redo); `Ctrl+Y` also redoes            |
+| `⌘`/`Ctrl` + `S`            | Save                                         |
+| `Esc`                       | Stop a loop and deselect                     |
+| `?`                         | Shortcut help                                |
 
 **Arrow keys map to earlier/later in time, never to visual direction.** The admin panel runs RTL in
 Arabic; flipping them with the layout would invert their meaning mid-session. For the same reason
@@ -164,75 +188,18 @@ end), not by time: fenced by time, an overlapping or reversed pair would trap ea
 
 ## Backend contract
 
-Timings are stored as a **file**, so reads and writes go to different places:
+One track at a time, through the portal (`AudioTimestampsService`):
 
-| Direction | Where                                                                   |
-| --------- | ----------------------------------------------------------------------- |
-| Load      | `GET track.available_ayah_timings_url` — the timing JSON, read directly |
-| Save      | `POST /portal/timing/upload/` — the same ingest the bulk upload uses    |
+| Call                                                  | What                                                                                                                                                                         |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /portal/recitation-tracks/{id}/timings/`         | Every ayah of the surah with its Uthmani text, timing (null when untimed), review state and a `revision`                                                                     |
+| `PUT /portal/recitation-tracks/{id}/timings/`         | `{revision, ayahs: [{ayah_key, start_ms, end_ms}]}` — only the changed ayahs are sent. 409 `timings_conflict` when someone saved in between; 400 `validation_error` per ayah |
+| `POST /portal/recitation-tracks/{id}/timings/review/` | `{ayah_keys, status}` (≤ 300 keys) — approved / flagged / unreviewed                                                                                                         |
 
-There is no per-track write endpoint. A save re-uploads the track's timing file as multipart
-`asset_id` + `files`, and answers with `RecitationTimingUploadOut`.
-
-Three consequences worth knowing before changing any of it:
-
-- **The timings URL is absolute and off-origin**, so no interceptor touches it — no tenant header,
-  no credentials, no global error toast. It needs CORS on the bucket, like the audio.
-- **The body carries the match, not the filename.** The ingest pairs a file with a track by its
-  `surah_id`, which is a _surah number_ — `001.json` carrying `surah_id: 522` came back as
-  `missing_tracks: [522]`, echoing the body and ignoring the name. Put a track id in there and the
-  track is never found. A save still names the file after the audio stem (`114.mp3` → `114.json`),
-  for legibility in the bucket rather than for the pairing.
-- **A 200 is not a success.** The ingest reports per-file outcomes in the body, so a file it could
-  not place returns `missing_tracks` or `file_errors` with an otherwise healthy response.
-  `AudioTimestampsService` throws `TimingUploadRejectedError` on those, and the editor shows the
-  report rather than "try again".
-
-The body of the timing file is **partly confirmed**, one rejection at a time. Two key names are now
-known, and both differ from what the editor calls them internally:
-
-| In the file                         | Internally     | How it was established                    |
-| ----------------------------------- | -------------- | ----------------------------------------- |
-| `surah_id`                          | `surah_number` | `Missing surah_id in uploaded JSON`       |
-| ↳ its value: a surah number (1–114) |                | `surah_id: 522` → `missing_tracks: [522]` |
-| `ayah_number`                       | `ayah`         | bare `'ayah_number'` KeyError             |
-| `start`                             | `start_ms`     | bare `'start'` KeyError                   |
-| `end`                               | `end_ms`       | pairs with `start`                        |
-| ↳ their unit: **seconds**           |                | `start: 400` → stored `start_ms: 400000`  |
-
-Not one of those names matches the internal one, so `toWireAyah` translates and nothing above the
-codec ever sees the wire vocabulary.
-
-Sending milliseconds is not an error — it is a **silent wrong answer**. Every boundary lands 1000×
-past the end of the track, and the ingest reports that as `skipped_total`, not in `file_errors`.
-That is what `toSeconds` at the codec edge exists to prevent.
-
-### The file you read is not the file you wrote
-
-A save uploads one surah. The ingest merges it into a **recitation-wide array** and serves that back
-from `available_ayah_timings_url`, in a third vocabulary again:
-
-```json
-[
-  {
-    "surah_number": 114,
-    "ayahs_count": 6,
-    "ayahs_timings": [{ "ayah_key": "114:1", "start_ms": 400, "end_ms": 6703 }]
-  }
-]
-```
-
-So `parseTimingFile` accepts three layouts — that array, an object keyed by surah number, and a
-single-surah file — and `readMilliseconds` treats the `_ms` suffix as the unit marker: `start_ms` is
-already milliseconds, a bare `start` is seconds. That asymmetry is the ingest's, not ours.
-
-The `surah` bounds object remains unverified: the stored file carries no surah bounds at all, so it
-looks ignored.
-
-`parseTimingFile` and `serializeTimingFile` in `audio-timestamps.service.ts` are the only code that
-depends on it, and they sit together so a correction is one edit and a save always writes what a
-load can read. The reader accepts a single-surah file and a recitation-wide file keyed by surah
-number.
+Times are milliseconds both ways. Reading by track id means every quality opens with its own
+timings. A save re-slices only the changed ayahs on the server and rebuilds the quality's export, so
+the public API stays in step. A changed approved ayah goes back to unreviewed. The bulk timing-file
+upload on the recitation page (`POST /portal/timing/upload/`) is separate and unchanged.
 
 ---
 
@@ -283,8 +250,4 @@ tint, and labels positioned by padding instead of centred.
 - **Word-level boundaries.** Deferred deliberately: a mushaf has ~77,400 word boundaries against
   6,236 ayah boundaries, so hand-editing is coherent at ayah level and not at word level. Word
   markers belong here as _spot_ correction, needing a virtualized overlay and ayah-scoped zoom.
-- **Suspect-boundary triage.** The peak data already computed can score each boundary by the audio
-  energy around it — a boundary sitting in loud audio is probably drift. That turns a two-hour scrub
-  into a twenty-marker review, and rolls up into a per-recitation quality score.
-- **Undo.** `markerReleased` is emitted by the canvas and currently unused; it is the natural hook
-  for committing a drag as a single undo step.
+- **Adding or deleting an ayah's timing** in the editor (it reviews existing timings).
