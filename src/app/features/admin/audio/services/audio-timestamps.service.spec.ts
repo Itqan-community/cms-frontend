@@ -29,6 +29,7 @@ const OUT = {
       review_status: 'approved',
       reviewed_by: 'Ahmad',
       reviewed_at: '2026-12-03T10:00:00Z',
+      confidence: 0.98,
     },
     {
       ayah_key: '2:2',
@@ -76,8 +77,87 @@ describe('AudioTimestampsService', () => {
       reviewStatus: 'approved',
       reviewedBy: 'Ahmad',
       reviewedAt: '2026-12-03T10:00:00Z',
+      confidence: 0.98,
     });
     expect(timings.ayahs[1].startMs).toBeNull();
+    expect(timings.ayahs[1].confidence).toBeNull();
+    expect(timings.levels).toEqual(['ayah']);
+    expect(timings.words).toEqual([]);
+    expect(timings.sentences).toEqual([]);
+  });
+
+  it('loadTrackTimings maps word and sentence timings', async () => {
+    const result = firstValueFrom(service.loadTrackTimings(12));
+    http.expectOne(URL).flush({
+      ...OUT,
+      levels: ['ayah', 'sentence', 'word'],
+      words: [
+        {
+          ayah_key: '2:1',
+          order: 2,
+          position: 1,
+          text: 'الٓمٓ',
+          start_ms: 1_200,
+          end_ms: 2_000,
+          confidence: 0.7,
+          repetition_type: 'waqf_ibtida',
+        },
+      ],
+      sentences: [
+        {
+          index: 1,
+          start_ayah: 1,
+          end_ayah: 1,
+          text: 'الٓمٓ',
+          start_ms: 0,
+          end_ms: 9_500,
+          confidence: null,
+          repetition_type: '',
+        },
+      ],
+    });
+
+    const timings = await result;
+    expect(timings.levels).toEqual(['ayah', 'sentence', 'word']);
+    expect(timings.words![0]).toEqual({
+      ayahKey: '2:1',
+      ayahNumber: 1,
+      order: 2,
+      position: 1,
+      text: 'الٓمٓ',
+      startMs: 1_200,
+      endMs: 2_000,
+      confidence: 0.7,
+      repetitionType: 'waqf_ibtida',
+    });
+    expect(timings.sentences![0]).toEqual({
+      index: 1,
+      startAyah: 1,
+      endAyah: 1,
+      text: 'الٓمٓ',
+      startMs: 0,
+      endMs: 9_500,
+      confidence: null,
+      repetitionType: '',
+    });
+  });
+
+  it('saveTrackTimings sends changed words and the full sentence list when given', async () => {
+    const result = firstValueFrom(
+      service.saveTrackTimings(12, 'abc', [], {
+        words: [{ ayahKey: '2:1', order: 2, startMs: 1_250, endMs: 2_000 }],
+        sentences: [{ startAyah: 1, endAyah: 1, startMs: 0, endMs: 9_500, text: 'الٓمٓ' }],
+      })
+    );
+    const req = http.expectOne(URL);
+    expect(req.request.body).toEqual({
+      revision: 'abc',
+      ayahs: [],
+      words: [{ ayah_key: '2:1', order: 2, start_ms: 1_250, end_ms: 2_000 }],
+      sentences: [{ start_ayah: 1, end_ayah: 1, start_ms: 0, end_ms: 9_500, text: 'الٓمٓ' }],
+    });
+    req.flush({ ...OUT, changed: ['2:1'] });
+    await result;
   });
 
   it('saveTrackTimings PUTs revision and ms rows', async () => {
@@ -129,6 +209,28 @@ describe('AudioTimestampsService', () => {
       expect(error.issues).toEqual([
         { ayahKey: '1:2', code: 'overlap' },
         { ayahKey: '1:5', code: 'end_after_track' },
+      ])
+    );
+  });
+
+  it('saveTrackTimings keeps the level and unit of word and sentence validation errors', async () => {
+    const result = firstValueFrom(service.saveTrackTimings(12, 'abc', []));
+    http.expectOne(URL).flush(
+      {
+        error_name: 'validation_error',
+        message: 'x',
+        extra: [
+          { ayah_key: '2:1', code: 'word_overlap', level: 'word', order: 3 },
+          { ayah_key: '2:1', code: 'sentence_overlap', level: 'sentence', index: 2 },
+        ],
+      },
+      { status: 400, statusText: 'Bad' }
+    );
+
+    await result.catch((error: TimingsInvalidError) =>
+      expect(error.issues).toEqual([
+        { ayahKey: '2:1', code: 'word_overlap', level: 'word', order: 3 },
+        { ayahKey: '2:1', code: 'sentence_overlap', level: 'sentence', index: 2 },
       ])
     );
   });
