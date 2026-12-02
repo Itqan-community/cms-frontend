@@ -2888,7 +2888,8 @@
           "SENTENCE_START_NOT_BEFORE_END": "sentence ends before it starts",
           "SENTENCE_END_AFTER_TRACK": "sentence ends after the audio",
           "SENTENCE_OVERLAP": "sentence overlaps its neighbour",
-          "SENTENCE_AYAHS_INVALID": "sentence ayahs are not valid"
+          "SENTENCE_AYAHS_INVALID": "sentence ayahs are not valid",
+          "DUPLICATE_WORD": "word sent twice"
         },
         "LEVELS": {
           "LABEL": "Timing level",
