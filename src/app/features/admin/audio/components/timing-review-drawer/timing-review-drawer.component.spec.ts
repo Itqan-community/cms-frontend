@@ -80,6 +80,50 @@ describe('TimingReviewDrawerComponent', () => {
     expect(bar?.getAttribute('aria-label')).toContain('SEVERITY');
   });
 
+  it('lists repetitions on their own tab and goes to one', async () => {
+    const fixture = create();
+    fixture.componentRef.setInput('visible', true);
+    fixture.componentRef.setInput('repetitions', [
+      {
+        ayahKey: '2:74',
+        text: 'مِنْهُ ٱلْمَآءُ',
+        type: 'waqf_ibtida',
+        startMs: 1_450_020,
+        endMs: 1_451_420,
+      },
+    ]);
+    const opened = jasmine.createSpy('openRepetition');
+    fixture.componentInstance.openRepetition.subscribe(opened);
+    fixture.componentInstance.tab.set('repetitions');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const cards = document.querySelectorAll('.review-drawer__repetition');
+    expect(cards.length).toBe(1);
+    cards[0].querySelector<HTMLButtonElement>('button')!.click();
+    expect(opened).toHaveBeenCalledWith(jasmine.objectContaining({ ayahKey: '2:74' }));
+  });
+
+  it('offers the confidence threshold only when the timings carry confidence', async () => {
+    const fixture = create();
+    fixture.componentRef.setInput('visible', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.querySelector('.review-drawer__confidence')).toBeNull();
+
+    fixture.componentRef.setInput('hasConfidence', true);
+    fixture.componentRef.setInput('confidenceThreshold', 90);
+    const changed = jasmine.createSpy('confidenceChange');
+    fixture.componentInstance.confidenceChange.subscribe(changed);
+    fixture.detectChanges();
+    const buttons = document.querySelectorAll<HTMLButtonElement>(
+      '.review-drawer__confidence button'
+    );
+    expect(buttons.length).toBe(5);
+    buttons[0].click();
+    expect(changed).toHaveBeenCalledWith(80);
+  });
+
   it('sensitivity change emits', () => {
     const fixture = create();
     const changed = jasmine.createSpy('sensitivityChange');

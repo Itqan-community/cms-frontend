@@ -3,10 +3,12 @@ import { NgIcon } from '@ng-icons/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzDrawerModule } from 'ng-zorro-antd/drawer';
-import type { AyahReviewRow } from '../../models/audio-timestamps.models';
+import type { AyahReviewRow, RepetitionRow } from '../../models/audio-timestamps.models';
+import { formatTimestamp } from '../../utils/timestamp-format.util';
 import type { Sensitivity } from '../../utils/timing-suspects.util';
 
 type SortOrder = 'severity' | 'time';
+type DrawerTab = 'hints' | 'repetitions';
 
 /**
  * Side panel listing every ayah that may need a look. A drawer rather than a modal, so the
@@ -30,6 +32,10 @@ export class TimingReviewDrawerComponent {
   /** False until the waveform is decoded: without it the sound check has not run on any ayah. */
   readonly soundChecked = input(true);
   readonly rtl = input(false);
+  readonly repetitions = input<readonly RepetitionRow[]>([]);
+  /** Whether the timings carry aligner confidence (the threshold only shows then). */
+  readonly hasConfidence = input(false);
+  readonly confidenceThreshold = input(90);
 
   readonly closed = output<void>();
   readonly goTo = output<AyahReviewRow>();
@@ -38,6 +44,13 @@ export class TimingReviewDrawerComponent {
   readonly flag = output<AyahReviewRow>();
   readonly sensitivityChange = output<Sensitivity>();
   readonly approveNonSuspects = output<void>();
+  readonly openRepetition = output<RepetitionRow>();
+  readonly confidenceChange = output<number>();
+
+  readonly tab = signal<DrawerTab>('hints');
+  readonly tabs: DrawerTab[] = ['hints', 'repetitions'];
+  readonly confidenceThresholds = [80, 85, 90, 95, 98];
+  readonly formatMs = formatTimestamp;
 
   readonly sort = signal<SortOrder>('severity');
   readonly sensitivities: Sensitivity[] = ['low', 'medium', 'high'];

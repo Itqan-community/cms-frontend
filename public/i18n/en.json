@@ -2790,7 +2790,9 @@
           "PLAY_AYAH": "Play ayah",
           "LOOP": "Loop",
           "PLAY_START_EDGE": "Around the start",
-          "PLAY_END_EDGE": "Around the end"
+          "PLAY_END_EDGE": "Around the end",
+          "WORDS": "Words of this ayah",
+          "CONFIDENCE": "Confidence {{percent}}%"
         },
         "LIST": {
           "all": "All",
@@ -2808,7 +2810,8 @@
           "too-short": "Shorter than 0.4 s",
           "long-gap": "Long silence before it (over 3 s)",
           "EDGE_start": "start",
-          "EDGE_end": "end"
+          "EDGE_end": "end",
+          "low-confidence": "The aligner was not sure of this timing"
         },
         "REVIEW": {
           "CAPSULE": "May need a look: {{count}}",
@@ -2841,7 +2844,10 @@
           "APPROVE_NON_SUSPECTS_CONTENT": "Every unreviewed ayah without a hint will be marked approved.",
           "APPROVE_NON_SUSPECTS_WAIT": "Available once the waveform has loaded, since the sound check runs on it.",
           "SELECT_FIRST": "Select an ayah first: click it, or move to it with ↑ ↓.",
-          "SEVERITY": "How likely it needs a fix: {{percent}}%"
+          "SEVERITY": "How likely it needs a fix: {{percent}}%",
+          "TAB_HINTS": "May need a look",
+          "TAB_REPETITIONS": "Repetitions",
+          "CONFIDENCE": "Confidence under"
         },
         "SHORTCUTS": {
           "TITLE": "Keyboard shortcuts",
@@ -2864,7 +2870,8 @@
           "ESCAPE": "Stop loop and deselect",
           "SPLIT_MERGE": "Split / merge sentence",
           "EDIT_TIMES": "Type exact times",
-          "CENTER": "Centre on playhead"
+          "CENTER": "Centre on playhead",
+          "REPETITION": "Next / previous repetition"
         },
         "INVALID": {
           "AYAH_NOT_IN_SURAH": "not an ayah of this surah",
@@ -2913,7 +2920,17 @@
           "AFTER_TRACK": "The end is after the end of the audio.",
           "BUTTON": "Edit times"
         },
-        "RESET_UNIT": "Reset"
+        "RESET_UNIT": "Reset",
+        "REPETITION": {
+          "waqf_ibtida": "Repeated after a stop",
+          "verse_retake": "Ayah recited again",
+          "TAB": "Repetitions",
+          "NONE": "No repetitions in this surah.",
+          "PREVIOUS": "Previous repetition (Shift+R)",
+          "NEXT": "Next repetition (R)",
+          "GO_TO": "Go to",
+          "COUNT": "Repetitions: {{count}}"
+        }
       }
     },
     "CSV_TEMPLATE": {

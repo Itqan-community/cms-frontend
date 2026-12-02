@@ -83,4 +83,45 @@
       opacity: 0.7;
     }
   }
+
+  &__words {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  &__word {
+    padding: 2px 8px;
+    border: 1px solid var(--admin-border-300);
+    border-radius: 6px;
+    background: var(--admin-surface-white);
+    color: var(--admin-text-900);
+    font-size: 16px;
+    cursor: pointer;
+
+    &--current {
+      background: var(--color-primary-400);
+      border-color: var(--color-primary-400);
+      color: var(--admin-surface-white);
+    }
+
+    &--low {
+      border-color: var(--timing-suspect);
+      border-style: dashed;
+    }
+
+    &--repetition {
+      border-color: var(--timing-repetition);
+      color: var(--timing-repetition);
+    }
+  }
+
+  &__confidence {
+    margin-inline-start: 8px;
+    color: var(--admin-text-500);
+
+    &--low {
+      color: var(--timing-suspect);
+    }
+  }
 }

@@ -12,115 +12,181 @@
         {{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.DRAWER_INTRO' | translate }}
       </p>
 
-      <div class="review-drawer__controls">
-        <span>{{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.SENSITIVITY' | translate }}</span>
-        <span class="review-drawer__segmented" role="group">
-          @for (s of sensitivities; track s) {
-            <button
-              nz-button
-              nzSize="small"
-              type="button"
-              [nzType]="sensitivity() === s ? 'primary' : 'default'"
-              [attr.aria-pressed]="sensitivity() === s"
-              (click)="sensitivityChange.emit(s)"
-            >
-              {{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.SENSITIVITY_' + s | translate }}
-            </button>
-          }
-        </span>
-      </div>
+      <span class="review-drawer__segmented review-drawer__tabs" role="tablist">
+        @for (t of tabs; track t) {
+          <button
+            nz-button
+            nzSize="small"
+            type="button"
+            role="tab"
+            [nzType]="tab() === t ? 'primary' : 'default'"
+            [attr.aria-selected]="tab() === t"
+            (click)="tab.set(t)"
+          >
+            {{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.TAB_' + t.toUpperCase() | translate }}
+            @if (t === 'repetitions') {
+              ({{ repetitions().length }})
+            }
+          </button>
+        }
+      </span>
 
-      <div class="review-drawer__controls">
-        <span>{{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.SORT' | translate }}</span>
-        <span class="review-drawer__segmented" role="group">
-          @for (o of sortOrders; track o) {
-            <button
-              nz-button
-              nzSize="small"
-              type="button"
-              [nzType]="sort() === o ? 'primary' : 'default'"
-              [attr.aria-pressed]="sort() === o"
-              (click)="sort.set(o)"
-            >
-              {{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.SORT_' + o.toUpperCase() | translate }}
-            </button>
-          }
-        </span>
-      </div>
+      @if (tab() === 'hints') {
+        <div class="review-drawer__controls">
+          <span>{{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.SENSITIVITY' | translate }}</span>
+          <span class="review-drawer__segmented" role="group">
+            @for (s of sensitivities; track s) {
+              <button
+                nz-button
+                nzSize="small"
+                type="button"
+                [nzType]="sensitivity() === s ? 'primary' : 'default'"
+                [attr.aria-pressed]="sensitivity() === s"
+                (click)="sensitivityChange.emit(s)"
+              >
+                {{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.SENSITIVITY_' + s | translate }}
+              </button>
+            }
+          </span>
+        </div>
 
-      @if (canEdit() && nonSuspectCount() > 0) {
-        <button
-          nz-button
-          type="button"
-          nzBlock
-          class="review-drawer__approve-all"
-          [disabled]="!soundChecked()"
-          (click)="approveNonSuspects.emit()"
-        >
-          <ng-icon name="lucideCheck" />
-          {{
-            'ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE_NON_SUSPECTS'
-              | translate: { count: nonSuspectCount() }
-          }}
-        </button>
-        @if (!soundChecked()) {
-          <p class="review-drawer__approve-all-wait">
-            {{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE_NON_SUSPECTS_WAIT' | translate }}
+        @if (hasConfidence()) {
+          <div class="review-drawer__controls review-drawer__confidence">
+            <span>{{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.CONFIDENCE' | translate }}</span>
+            <span class="review-drawer__segmented" role="group">
+              @for (t of confidenceThresholds; track t) {
+                <button
+                  nz-button
+                  nzSize="small"
+                  type="button"
+                  [nzType]="confidenceThreshold() === t ? 'primary' : 'default'"
+                  [attr.aria-pressed]="confidenceThreshold() === t"
+                  (click)="confidenceChange.emit(t)"
+                >
+                  {{ t }}%
+                </button>
+              }
+            </span>
+          </div>
+        }
+
+        <div class="review-drawer__controls">
+          <span>{{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.SORT' | translate }}</span>
+          <span class="review-drawer__segmented" role="group">
+            @for (o of sortOrders; track o) {
+              <button
+                nz-button
+                nzSize="small"
+                type="button"
+                [nzType]="sort() === o ? 'primary' : 'default'"
+                [attr.aria-pressed]="sort() === o"
+                (click)="sort.set(o)"
+              >
+                {{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.SORT_' + o.toUpperCase() | translate }}
+              </button>
+            }
+          </span>
+        </div>
+
+        @if (canEdit() && nonSuspectCount() > 0) {
+          <button
+            nz-button
+            type="button"
+            nzBlock
+            class="review-drawer__approve-all"
+            [disabled]="!soundChecked()"
+            (click)="approveNonSuspects.emit()"
+          >
+            <ng-icon name="lucideCheck" />
+            {{
+              'ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE_NON_SUSPECTS'
+                | translate: { count: nonSuspectCount() }
+            }}
+          </button>
+          @if (!soundChecked()) {
+            <p class="review-drawer__approve-all-wait">
+              {{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE_NON_SUSPECTS_WAIT' | translate }}
+            </p>
+          }
+        }
+
+        @if (sorted().length === 0) {
+          <p class="review-drawer__empty">{{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.NONE' | translate }}</p>
+        }
+
+        <ul class="review-drawer__cards">
+          @for (row of sorted(); track row.ayah.ayahKey) {
+            <li class="review-drawer__card">
+              <div class="review-drawer__card-head">
+                <span class="admin-mono review-drawer__key">{{ row.ayah.ayahKey }}</span>
+                <span
+                  class="review-drawer__bar"
+                  role="img"
+                  [attr.aria-label]="
+                    'ADMIN.AUDIO.TIMESTAMPS.REVIEW.SEVERITY'
+                      | translate: { percent: severityPercent(row) }
+                  "
+                  [style.--sev]="severityPercent(row) + '%'"
+                ></span>
+              </div>
+              <ul class="review-drawer__reasons">
+                @for (reason of row.reasons; track $index) {
+                  <li>
+                    {{ 'ADMIN.AUDIO.TIMESTAMPS.SUSPECT.' + reason.reason | translate }}
+                    @if (reason.edge) {
+                      ({{ 'ADMIN.AUDIO.TIMESTAMPS.SUSPECT.EDGE_' + reason.edge | translate }})
+                    }
+                  </li>
+                }
+              </ul>
+              <div class="review-drawer__actions">
+                <button nz-button nzSize="small" type="button" (click)="listen.emit(row)">
+                  <ng-icon name="lucidePlay" />
+                  {{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.LISTEN' | translate }}
+                </button>
+                <button nz-button nzSize="small" type="button" (click)="goTo.emit(row)">
+                  {{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.GO_TO' | translate }}
+                </button>
+                @if (canEdit()) {
+                  <button nz-button nzSize="small" type="button" (click)="approve.emit(row)">
+                    <ng-icon name="lucideCheck" />
+                    {{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE' | translate }}
+                  </button>
+                  <button nz-button nzSize="small" type="button" (click)="flag.emit(row)">
+                    <ng-icon name="lucideFlag" />
+                    {{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.FLAG' | translate }}
+                  </button>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      } @else {
+        @if (repetitions().length === 0) {
+          <p class="review-drawer__empty">
+            {{ 'ADMIN.AUDIO.TIMESTAMPS.REPETITION.NONE' | translate }}
           </p>
         }
-      }
-
-      @if (sorted().length === 0) {
-        <p class="review-drawer__empty">{{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.NONE' | translate }}</p>
-      }
-
-      <ul class="review-drawer__cards">
-        @for (row of sorted(); track row.ayah.ayahKey) {
-          <li class="review-drawer__card">
-            <div class="review-drawer__card-head">
-              <span class="admin-mono review-drawer__key">{{ row.ayah.ayahKey }}</span>
-              <span
-                class="review-drawer__bar"
-                role="img"
-                [attr.aria-label]="
-                  'ADMIN.AUDIO.TIMESTAMPS.REVIEW.SEVERITY'
-                    | translate: { percent: severityPercent(row) }
-                "
-                [style.--sev]="severityPercent(row) + '%'"
-              ></span>
-            </div>
-            <ul class="review-drawer__reasons">
-              @for (reason of row.reasons; track $index) {
-                <li>
-                  {{ 'ADMIN.AUDIO.TIMESTAMPS.SUSPECT.' + reason.reason | translate }}
-                  @if (reason.edge) {
-                    ({{ 'ADMIN.AUDIO.TIMESTAMPS.SUSPECT.EDGE_' + reason.edge | translate }})
-                  }
-                </li>
-              }
-            </ul>
-            <div class="review-drawer__actions">
-              <button nz-button nzSize="small" type="button" (click)="listen.emit(row)">
-                <ng-icon name="lucidePlay" />
-                {{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.LISTEN' | translate }}
-              </button>
-              <button nz-button nzSize="small" type="button" (click)="goTo.emit(row)">
-                {{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.GO_TO' | translate }}
-              </button>
-              @if (canEdit()) {
-                <button nz-button nzSize="small" type="button" (click)="approve.emit(row)">
-                  <ng-icon name="lucideCheck" />
-                  {{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE' | translate }}
+        <ul class="review-drawer__cards">
+          @for (rep of repetitions(); track rep.startMs) {
+            <li class="review-drawer__card review-drawer__repetition">
+              <div class="review-drawer__card-head">
+                <span class="admin-mono review-drawer__key">{{ rep.ayahKey }}</span>
+                <span class="admin-mono">{{ formatMs(rep.startMs) }}</span>
+              </div>
+              <p class="review-drawer__repetition-text" dir="rtl" lang="ar">{{ rep.text }}</p>
+              <p class="review-drawer__intro">
+                {{ 'ADMIN.AUDIO.TIMESTAMPS.REPETITION.' + rep.type | translate }}
+              </p>
+              <div class="review-drawer__actions">
+                <button nz-button nzSize="small" type="button" (click)="openRepetition.emit(rep)">
+                  {{ 'ADMIN.AUDIO.TIMESTAMPS.REPETITION.GO_TO' | translate }}
                 </button>
-                <button nz-button nzSize="small" type="button" (click)="flag.emit(row)">
-                  <ng-icon name="lucideFlag" />
-                  {{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.FLAG' | translate }}
-                </button>
-              }
-            </div>
-          </li>
-        }
-      </ul>
+              </div>
+            </li>
+          }
+        </ul>
+      }
     </div>
   </ng-container>
 </nz-drawer>

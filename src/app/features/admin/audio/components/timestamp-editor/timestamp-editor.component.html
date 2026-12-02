@@ -64,6 +64,38 @@
               <ng-icon name="lucideChevronDown" />
             </button>
           </span>
+          @if (repetitions().length > 0) {
+            <span class="timestamp-editor__capsule-nav timestamp-editor__repetitions">
+              <span class="timestamp-editor__hint">
+                {{
+                  'ADMIN.AUDIO.TIMESTAMPS.REPETITION.COUNT'
+                    | translate: { count: repetitions().length }
+                }}
+              </span>
+              <button
+                nz-button
+                type="button"
+                class="btn__icon"
+                [attr.aria-label]="'ADMIN.AUDIO.TIMESTAMPS.REPETITION.PREVIOUS' | translate"
+                nz-tooltip
+                [nzTooltipTitle]="'ADMIN.AUDIO.TIMESTAMPS.REPETITION.PREVIOUS' | translate"
+                (click)="goToRepetition(-1)"
+              >
+                <ng-icon name="lucideChevronUp" />
+              </button>
+              <button
+                nz-button
+                type="button"
+                class="btn__icon"
+                [attr.aria-label]="'ADMIN.AUDIO.TIMESTAMPS.REPETITION.NEXT' | translate"
+                nz-tooltip
+                [nzTooltipTitle]="'ADMIN.AUDIO.TIMESTAMPS.REPETITION.NEXT' | translate"
+                (click)="goToRepetition(1)"
+              >
+                <ng-icon name="lucideChevronDown" />
+              </button>
+            </span>
+          }
           <span class="timestamp-editor__progress">
             <span>
               {{
@@ -609,6 +641,12 @@
           [canEdit]="canEdit()"
           [looping]="looping()"
           [following]="!selectedAyahKey()"
+          [words]="panelWords()"
+          [playheadMs]="playheadMs()"
+          [confidenceThreshold]="confidenceThreshold()"
+          (playWord)="playWord($event)"
+          (editTimes)="editPanelTimes()"
+          (resetTimes)="resetPanelTimes()"
           (playAyah)="playAyah()"
           (loop)="toggleLoop()"
           (playEdge)="playEdge($event)"
@@ -636,6 +674,11 @@
       [canEdit]="canEdit()"
       [soundChecked]="!!peaks()"
       [rtl]="isRtl()"
+      [repetitions]="repetitions()"
+      [hasConfidence]="hasConfidence()"
+      [confidenceThreshold]="confidenceThreshold()"
+      (openRepetition)="openRepetition($event)"
+      (confidenceChange)="setConfidenceThreshold($event)"
       (closed)="reviewDrawerOpen.set(false)"
       (goTo)="selectAyah($event)"
       (listen)="playAyah($event)"
