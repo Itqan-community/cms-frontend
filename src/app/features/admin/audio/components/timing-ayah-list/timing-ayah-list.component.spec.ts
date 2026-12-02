@@ -42,6 +42,21 @@ describe('TimingAyahListComponent', () => {
   const renderedRows = () =>
     (fixture.nativeElement as HTMLElement).querySelectorAll('.ayah-list__row');
 
+  it('search finds an ayah by number, key or text without diacritics', async () => {
+    const rows = [row(1), row(2), row(3)];
+    rows[1] = { ...rows[1], ayah: { ...rows[1].ayah, text: 'ٱلْحَمْدُ لِلَّهِ' } };
+    await render(rows);
+
+    fixture.componentInstance.query.set('3');
+    expect(fixture.componentInstance.visibleRows().map((r) => r.ayah.ayahKey)).toEqual(['2:3']);
+    fixture.componentInstance.query.set('2:1');
+    expect(fixture.componentInstance.visibleRows().map((r) => r.ayah.ayahKey)).toEqual(['2:1']);
+    fixture.componentInstance.query.set('الحمد');
+    expect(fixture.componentInstance.visibleRows().map((r) => r.ayah.ayahKey)).toEqual(['2:2']);
+    fixture.componentInstance.query.set('٣');
+    expect(fixture.componentInstance.visibleRows().map((r) => r.ayah.ayahKey)).toEqual(['2:3']);
+  });
+
   it('filter suspects shows only suspects', async () => {
     await render([row(1), row(2, true), row(3)], 'suspects');
 

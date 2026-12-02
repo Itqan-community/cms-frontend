@@ -2798,7 +2798,8 @@
           "unreviewed": "Unreviewed",
           "flagged": "Flagged",
           "EMPTY": "No ayahs match this filter.",
-          "UNTIMED": "untimed"
+          "UNTIMED": "untimed",
+          "SEARCH": "Search: ayah number or words"
         },
         "SUSPECT": {
           "invalid": "Overlaps or crosses a neighbouring boundary",
