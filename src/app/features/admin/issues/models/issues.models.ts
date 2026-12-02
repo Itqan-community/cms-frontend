@@ -104,9 +104,13 @@ export interface IssueReportUpdateIn {
 }
 
 /** Filters persisted in URL query (see {@link IssuesListComponent}). */
+/** `fanar`: made on Fanar by a signed-in user; `app`: sent by an app through the public API. */
+export type IssueReportSource = 'fanar' | 'app';
+
 export interface IssueReportUrlFilters {
   status?: string;
   reporter_id?: string | number;
+  source?: string;
 }
 
 export interface IssueReportListFilters {
@@ -115,4 +119,5 @@ export interface IssueReportListFilters {
   ordering?: string | null;
   status?: IssueReportStatus[];
   reporter_id?: number | null;
+  source?: IssueReportSource | null;
 }

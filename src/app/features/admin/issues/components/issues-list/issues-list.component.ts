@@ -19,6 +19,7 @@ import {
 } from '../issue-filters/issue-filters.component';
 import {
   IssueReportOut,
+  IssueReportSource,
   IssueReportStatus,
   IssueReportUrlFilters,
 } from '../../models/issues.models';
@@ -85,6 +86,7 @@ export class IssuesListComponent extends AdminListBase<IssueReportOut, IssueRepo
         page: null,
         status: statusParam,
         reporter_id: rid,
+        source: filters.source ?? null,
         page_size: this.pageSize() !== 10 ? this.pageSize() : null,
         ordering: this.ordering || null,
       },
@@ -108,6 +110,7 @@ export class IssuesListComponent extends AdminListBase<IssueReportOut, IssueRepo
         ordering: this.ordering ?? undefined,
         status: status,
         reporter_id,
+        source: this.parseSourceFromActiveFilters(),
       })
       .subscribe({
         next: (res) => {
@@ -122,6 +125,11 @@ export class IssuesListComponent extends AdminListBase<IssueReportOut, IssueRepo
           this.loadFailed.set(true);
         },
       });
+  }
+
+  private parseSourceFromActiveFilters(): IssueReportSource | null {
+    const raw = this.activeFilters['source'];
+    return raw === 'fanar' || raw === 'app' ? raw : null;
   }
 
   statusTagColor(status: IssueReportStatus): string {

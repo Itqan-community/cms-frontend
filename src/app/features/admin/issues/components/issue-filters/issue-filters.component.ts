@@ -4,11 +4,12 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 // import { NzInputNumberModule } from 'ng-zorro-antd/input-number'; // Re-enable with reporter ID filter UI
 import { NzSelectModule } from 'ng-zorro-antd/select';
-import { IssueReportStatus } from '../../models/issues.models';
+import { IssueReportSource, IssueReportStatus } from '../../models/issues.models';
 
 export interface IssueFiltersPayload {
   status?: IssueReportStatus[];
   reporter_id?: number | null;
+  source?: IssueReportSource | null;
 }
 
 @Component({
@@ -36,6 +37,21 @@ export interface IssueFiltersPayload {
         >
           @for (s of statusOptions; track s) {
             <nz-option [nzValue]="s" [nzLabel]="statusLabel(s)"></nz-option>
+          }
+        </nz-select>
+
+        <nz-select
+          class="issue-filters__select issue-filters__select--source"
+          nzAllowClear
+          [nzPlaceHolder]="'ADMIN.ISSUES.FILTERS.SOURCE' | translate"
+          [(ngModel)]="selectedSource"
+          (ngModelChange)="onSourceChange($event)"
+        >
+          @for (source of sourceOptions; track source) {
+            <nz-option
+              [nzValue]="source"
+              [nzLabel]="'ADMIN.ISSUES.FILTERS.SOURCES.' + source.toUpperCase() | translate"
+            ></nz-option>
           }
         </nz-select>
 
@@ -74,7 +90,10 @@ export class IssueFiltersComponent {
     'dismissed',
   ];
 
+  readonly sourceOptions: IssueReportSource[] = ['fanar', 'app'];
+
   selectedStatuses: IssueReportStatus[] = [];
+  selectedSource: IssueReportSource | null = null;
   // reporterId: number | null = null;
 
   constructor() {
@@ -98,6 +117,9 @@ export class IssueFiltersComponent {
       this.selectedStatuses = String(st).split(',').filter(Boolean) as IssueReportStatus[];
     }
 
+    const source = raw['source'];
+    this.selectedSource = this.sourceOptions.find((option) => option === source) ?? null;
+
     // Reporter ID filter (hidden): restore when uncommenting UI
     // const rid = raw['reporter_id'];
     // if (rid == null || rid === '') {
@@ -113,12 +135,18 @@ export class IssueFiltersComponent {
     this.emit();
   }
 
+  onSourceChange(value: IssueReportSource | null): void {
+    this.selectedSource = value ?? null;
+    this.emit();
+  }
+
   // onReporterChange(): void {
   //   this.emit();
   // }
 
   clearFilters(): void {
     this.selectedStatuses = [];
+    this.selectedSource = null;
     // this.reporterId = null;
     this.emit();
   }
@@ -126,6 +154,7 @@ export class IssueFiltersComponent {
   private emit(): void {
     this.filtersChange.emit({
       status: this.selectedStatuses.length ? this.selectedStatuses : undefined,
+      source: this.selectedSource,
       // reporter_id: this.reporterId,
     });
   }
