@@ -118,6 +118,11 @@ export interface TimingSentence {
   endMs: number;
   confidence: number | null;
   repetitionType: string;
+  /**
+   * Client-only: the `index` of the loaded sentence this one still is; null once it was split
+   * or merged (it then has no loaded times to drift from or reset to).
+   */
+  origin?: number | null;
 }
 
 /** `GET /portal/recitation-tracks/{id}/timings/`, mapped. */
