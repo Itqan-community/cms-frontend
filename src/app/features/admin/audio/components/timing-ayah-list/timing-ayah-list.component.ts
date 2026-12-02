@@ -6,14 +6,17 @@ import {
   effect,
   input,
   output,
+  signal,
   untracked,
   viewChild,
 } from '@angular/core';
 import { NgIcon } from '@ng-icons/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { NzButtonModule } from 'ng-zorro-antd/button';
+import { NzInputModule } from 'ng-zorro-antd/input';
 import type { AyahListFilter, AyahReviewRow } from '../../models/audio-timestamps.models';
 import { formatTimestamp } from '../../utils/timestamp-format.util';
+import { normalizeArabic } from '../../utils/timing-levels.util';
 
 export const AYAH_ROW_HEIGHT_PX = 56;
 const PREVIEW_CHARS = 48;
@@ -22,7 +25,7 @@ const PREVIEW_CHARS = 48;
 @Component({
   selector: 'app-timing-ayah-list',
   standalone: true,
-  imports: [ScrollingModule, NgIcon, TranslateModule, NzButtonModule],
+  imports: [ScrollingModule, NgIcon, TranslateModule, NzButtonModule, NzInputModule],
   templateUrl: './timing-ayah-list.component.html',
   styleUrl: './timing-ayah-list.component.less',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,9 +46,13 @@ export class TimingAyahListComponent {
 
   private readonly viewport = viewChild(CdkVirtualScrollViewport);
 
+  /** Search by ayah number (`7`), key (`2:7`) or words of the text, marks ignored. */
+  readonly query = signal('');
+
   readonly visibleRows = computed(() => {
     const filter = this.filter();
-    return this.rows().filter((row) => matches(row, filter));
+    const search = searchOf(this.query());
+    return this.rows().filter((row) => matches(row, filter) && search(row));
   });
 
   constructor() {
@@ -98,6 +105,16 @@ export function rowNeedsScroll(
   const first = Math.floor(scrollOffsetPx / itemSizePx);
   const last = Math.floor((scrollOffsetPx + viewportPx) / itemSizePx) - 1;
   return index < first + 1 || index > last - 1;
+}
+
+/** A row test for the search box: everything passes while it is empty. */
+function searchOf(query: string): (row: AyahReviewRow) => boolean {
+  const text = query.trim().replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+  if (!text) return () => true;
+  if (/^\d+$/.test(text)) return (row) => row.ayah.number === Number(text);
+  if (/^\d+:\d+$/.test(text)) return (row) => row.ayah.ayahKey === text;
+  const needle = normalizeArabic(text);
+  return (row) => normalizeArabic(row.ayah.text).includes(needle);
 }
 
 function matches(row: AyahReviewRow, filter: AyahListFilter): boolean {

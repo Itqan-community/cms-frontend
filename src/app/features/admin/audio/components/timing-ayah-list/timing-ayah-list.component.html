@@ -15,6 +15,16 @@
         </button>
       }
     </span>
+    <input
+      nz-input
+      nzSize="small"
+      type="search"
+      class="ayah-list__search"
+      [value]="query()"
+      [placeholder]="'ADMIN.AUDIO.TIMESTAMPS.LIST.SEARCH' | translate"
+      [attr.aria-label]="'ADMIN.AUDIO.TIMESTAMPS.LIST.SEARCH' | translate"
+      (input)="query.set($any($event.target).value)"
+    />
   </header>
 
   @if (visibleRows().length === 0) {
