@@ -15,6 +15,8 @@ export interface PlayableMedia {
   currentTime: number;
   /** Seconds. `NaN` until metadata has loaded, `Infinity` for a stream. */
   readonly duration?: number;
+  /** True once playback reached the end of the media. */
+  readonly ended?: boolean;
   play(): Promise<void>;
   pause(): void;
   playbackRate?: number;
@@ -79,6 +81,9 @@ export class AudioPlayback {
    * every animation frame, so playback stops within one frame of the boundary.
    */
   playRange(fromMs: number, toMs: number, opts: { loop?: boolean } = {}): void {
+    // A saved end may sit a little past the real media end; the media stops there anyway.
+    const mediaEnd = this.mediaDurationMs();
+    if (mediaEnd != null) toMs = Math.min(toMs, mediaEnd);
     if (!this.media || toMs <= fromMs) return;
     this.range = { fromMs, toMs, loop: !!opts.loop };
     this.rangeActive.set(true);
@@ -138,7 +143,20 @@ export class AudioPlayback {
     this.startFrames();
   }
 
+  /**
+   * The element paused. A loop that ran into the end of the media starts over; any other pause
+   * (media keys, the element's own controls, the end of the track) ends the range, so the next
+   * L or P starts afresh instead of finding a stale loop.
+   */
   onPause(): void {
+    const range = this.range;
+    if (range?.loop && this.media?.ended) {
+      this.media.currentTime = range.fromMs / MS_PER_SECOND;
+      this.positionMs.set(range.fromMs);
+      void this.media.play().catch(() => this.isPlaying.set(false));
+      return;
+    }
+    this.cancelRange();
     this.isPlaying.set(false);
     this.stopFrames();
   }
