@@ -58,7 +58,12 @@ import {
   TimingsConflictError,
 } from '../../services/audio-timestamps.service';
 import { AudioPlayback, PLAYBACK_RATES, type PlaybackRate } from '../../utils/audio-playback';
-import { jointPartner, moveHandle, nearestHandle } from '../../utils/timestamp-joints.util';
+import {
+  drawnHandle,
+  jointPartner,
+  moveHandle,
+  nearestHandle,
+} from '../../utils/timestamp-joints.util';
 import {
   SENSITIVITY,
   detectSuspects,
@@ -674,8 +679,10 @@ export class TimestampEditorComponent implements OnInit {
 
   // --- markers ---
 
+  /** Selects a handle; a joint's hidden closing edge selects the start drawn in its place. */
   selectMarker(markerId: string): void {
     this.gesture = null;
+    markerId = drawnHandle(this.markers(), markerId);
     this.selectedId.set(markerId);
     const ayah = this.markers().find((m) => m.id === markerId)?.ayah;
     if (ayah != null) this.selectedAyahKey.set(this.keyOf(ayah));
