@@ -3784,6 +3784,10 @@
           "H": "Ayah timings",
           "D": "Recitations with a timing for every ayah and several quality levels."
         },
+        "TIMING_REVIEW": {
+          "H": "Review ayah timings",
+          "D": "Check each ayah on its waveform, fix a boundary in milliseconds and approve it; Fanar points out the ones that may need a look."
+        },
         "F8": {
           "H": "Mushafs and fonts",
           "D": "Mushaf page layouts and versioned fonts, with a preview."
