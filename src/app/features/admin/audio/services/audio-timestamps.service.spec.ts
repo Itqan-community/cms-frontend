@@ -4,7 +4,11 @@ import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import { CALLER_SHOWS_ERRORS } from '../../../../core/interceptors/caller-shows-errors.context';
-import { AudioTimestampsService, TimingsConflictError } from './audio-timestamps.service';
+import {
+  AudioTimestampsService,
+  TimingsConflictError,
+  TimingsInvalidError,
+} from './audio-timestamps.service';
 
 const URL = `${environment.ADMIN_API_BASE_URL}/recitation-tracks/12/timings/`;
 
@@ -104,6 +108,41 @@ describe('AudioTimestampsService', () => {
 
     await expectAsync(result).toBeRejectedWith(jasmine.any(TimingsConflictError));
     await result.catch((error: TimingsConflictError) => expect(error.revision).toBe('new'));
+  });
+
+  it('saveTrackTimings maps per-ayah validation errors to TimingsInvalidError', async () => {
+    const result = firstValueFrom(service.saveTrackTimings(12, 'abc', []));
+    http.expectOne(URL).flush(
+      {
+        error_name: 'validation_error',
+        message: 'Some ayah timings are not valid.',
+        extra: [
+          { ayah_key: '1:2', code: 'overlap' },
+          { ayah_key: '1:5', code: 'end_after_track' },
+        ],
+      },
+      { status: 400, statusText: 'Bad' }
+    );
+
+    await expectAsync(result).toBeRejectedWith(jasmine.any(TimingsInvalidError));
+    await result.catch((error: TimingsInvalidError) =>
+      expect(error.issues).toEqual([
+        { ayahKey: '1:2', code: 'overlap' },
+        { ayahKey: '1:5', code: 'end_after_track' },
+      ])
+    );
+  });
+
+  it('saveTrackTimings leaves schema-level validation errors (no ayah list) untouched', async () => {
+    const result = firstValueFrom(service.saveTrackTimings(12, 'abc', []));
+    http
+      .expectOne(URL)
+      .flush(
+        { error_name: 'validation_error', message: 'x', extra: [{ loc: ['body'], msg: 'bad' }] },
+        { status: 400, statusText: 'Bad' }
+      );
+
+    await expectAsync(result).toBeRejectedWith(jasmine.objectContaining({ status: 400 }));
   });
 
   it('saveTrackTimings passes other errors through untouched', async () => {
