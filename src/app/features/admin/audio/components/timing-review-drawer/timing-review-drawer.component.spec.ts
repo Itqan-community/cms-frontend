@@ -69,6 +69,17 @@ describe('TimingReviewDrawerComponent', () => {
     expect(document.querySelector('.review-drawer__approve-all-wait')).toBeNull();
   });
 
+  it('the severity bar has a text alternative', async () => {
+    const fixture = create();
+    fixture.componentRef.setInput('visible', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const bar = document.querySelector('.review-drawer__bar');
+    expect(bar?.getAttribute('role')).toBe('img');
+    expect(bar?.getAttribute('aria-label')).toContain('SEVERITY');
+  });
+
   it('sensitivity change emits', () => {
     const fixture = create();
     const changed = jasmine.createSpy('sensitivityChange');

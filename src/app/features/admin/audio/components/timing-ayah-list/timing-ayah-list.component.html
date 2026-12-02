@@ -34,10 +34,16 @@
         <span class="ayah-list__status ayah-list__status--{{ row.ayah.reviewStatus ?? 'none' }}">
           @switch (row.ayah.reviewStatus) {
             @case ('approved') {
-              <ng-icon name="lucideCheck" />
+              <ng-icon name="lucideCheck" aria-hidden="true" />
+              <span class="sr-only">{{
+                'ADMIN.AUDIO.TIMESTAMPS.REVIEW.STATUS.approved' | translate
+              }}</span>
             }
             @case ('flagged') {
-              <ng-icon name="lucideFlag" />
+              <ng-icon name="lucideFlag" aria-hidden="true" />
+              <span class="sr-only">{{
+                'ADMIN.AUDIO.TIMESTAMPS.REVIEW.STATUS.flagged' | translate
+              }}</span>
             }
           }
         </span>
@@ -59,7 +65,10 @@
             class="ayah-list__suspect"
             [title]="'ADMIN.AUDIO.TIMESTAMPS.SUSPECT.' + row.reasons[0].reason | translate"
           >
-            <ng-icon name="lucideAlertTriangle" />
+            <ng-icon name="lucideAlertTriangle" aria-hidden="true" />
+            <span class="sr-only">{{
+              'ADMIN.AUDIO.TIMESTAMPS.SUSPECT.' + row.reasons[0].reason | translate
+            }}</span>
           </span>
         }
       </button>
