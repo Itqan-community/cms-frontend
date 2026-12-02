@@ -161,3 +161,123 @@ describe('AudioPlayback', () => {
     expect(playback.isPlaying()).toBeFalse();
   });
 });
+
+describe('AudioPlayback frame loop and ranges', () => {
+  /** A manual frame scheduler: `step()` runs the pending frame. */
+  function manualFrames() {
+    let pending: (() => void) | null = null;
+    let cancelled = 0;
+    return {
+      scheduler: {
+        request: (cb: () => void) => {
+          pending = cb;
+          return 1;
+        },
+        cancel: () => {
+          pending = null;
+          cancelled++;
+        },
+      },
+      step() {
+        const cb = pending;
+        pending = null;
+        cb?.();
+      },
+      get pending() {
+        return pending !== null;
+      },
+      get cancelled() {
+        return cancelled;
+      },
+    };
+  }
+
+  function playing(frames: ReturnType<typeof manualFrames>) {
+    const media = fakeMedia();
+    const playback = new AudioPlayback(frames.scheduler);
+    playback.attach(media);
+    return { media, playback };
+  }
+
+  it('positionMs follows currentTime each frame while playing', () => {
+    const frames = manualFrames();
+    const { media, playback } = playing(frames);
+    media.paused = false;
+    playback.onPlay();
+
+    media.currentTime = 1.234;
+    frames.step();
+    expect(playback.positionMs()).toBe(1_234);
+
+    media.currentTime = 1.25;
+    frames.step();
+    expect(playback.positionMs()).toBe(1_250);
+  });
+
+  it('playRange pauses at toMs', () => {
+    const frames = manualFrames();
+    const { media, playback } = playing(frames);
+
+    playback.playRange(1_000, 2_000);
+    playback.onPlay();
+    expect(media.currentTime).toBe(1);
+    expect(playback.rangeActive()).toBeTrue();
+
+    media.currentTime = 2.01;
+    frames.step();
+
+    expect(media.paused).toBeTrue();
+    expect(playback.positionMs()).toBe(2_000);
+    expect(playback.rangeActive()).toBeFalse();
+  });
+
+  it('loop seeks back to fromMs', () => {
+    const frames = manualFrames();
+    const { media, playback } = playing(frames);
+
+    playback.playRange(1_000, 2_000, { loop: true });
+    playback.onPlay();
+    media.currentTime = 2.05;
+    frames.step();
+
+    expect(media.paused).toBeFalse();
+    expect(media.currentTime).toBe(1);
+    expect(playback.looping()).toBeTrue();
+  });
+
+  it('seek outside range cancels it', () => {
+    const frames = manualFrames();
+    const { playback } = playing(frames);
+    playback.playRange(1_000, 2_000, { loop: true });
+
+    playback.seekTo(5_000, DURATION_MS);
+
+    expect(playback.rangeActive()).toBeFalse();
+    expect(playback.looping()).toBeFalse();
+  });
+
+  it('setRate sets playbackRate and preservesPitch', () => {
+    const { media, playback } = playing(manualFrames());
+
+    playback.setRate(0.75);
+
+    expect(media.playbackRate).toBe(0.75);
+    expect(media.preservesPitch).toBeTrue();
+    expect(playback.rate()).toBe(0.75);
+  });
+
+  it('rAF loop stops on pause and destroy', () => {
+    const frames = manualFrames();
+    const { media, playback } = playing(frames);
+    media.paused = false;
+    playback.onPlay();
+    expect(frames.pending).toBeTrue();
+
+    playback.onPause();
+    expect(frames.pending).toBeFalse();
+
+    playback.onPlay();
+    playback.dispose();
+    expect(frames.pending).toBeFalse();
+  });
+});
