@@ -100,6 +100,17 @@ describe('nearestHandle', () => {
   });
 });
 
+describe('a joint rule', () => {
+  // Unit 1 and 2 touch, but the rule says unit 1 may not join the next (another ayah's word).
+  const apart = (endUnit: number) => endUnit !== 1;
+
+  it('keeps forbidden neighbours as two handles', () => {
+    expect(jointPartner(JOINED, 'ayah-1-end', apart)).toBeNull();
+    expect(hiddenJointEnds(JOINED, apart).size).toBe(0);
+    expect(nearestHandle(JOINED, 9_995, apart)).toBe('ayah-1-end');
+  });
+});
+
 describe('hiddenJointEnds', () => {
   it('lists the closing edge of every joint, and nothing else', () => {
     expect([...hiddenJointEnds(JOINED)]).toEqual(['ayah-1-end']);
