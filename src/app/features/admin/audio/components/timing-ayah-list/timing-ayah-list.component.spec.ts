@@ -48,6 +48,14 @@ describe('TimingAyahListComponent', () => {
     expect(fixture.componentInstance.visibleRows().map((r) => r.ayah.ayahKey)).toEqual(['2:2']);
   });
 
+  it('a row shows where the ayah starts and ends', async () => {
+    await render([row(2)]);
+
+    const meta = renderedRows()[0].querySelector('.ayah-list__meta')?.textContent ?? '';
+    expect(meta).toContain('00:02.000');
+    expect(meta).toContain('00:02.900');
+  });
+
   it('renders fewer than 50 rows for 286 ayahs', async () => {
     await render(Array.from({ length: 286 }, (_, i) => row(i + 1)));
 

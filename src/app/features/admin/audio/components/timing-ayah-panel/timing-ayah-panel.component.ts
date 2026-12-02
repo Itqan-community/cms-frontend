@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { NgIcon } from '@ng-icons/core';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { map } from 'rxjs';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import type { AyahReviewRow } from '../../models/audio-timestamps.models';
 import { formatTimestamp } from '../../utils/timestamp-format.util';
@@ -35,6 +37,23 @@ export class TimingAyahPanelComponent {
   readonly durationMs = computed(() => {
     const ayah = this.row()?.ayah;
     return ayah?.startMs != null && ayah.endMs != null ? ayah.endMs - ayah.startMs : null;
+  });
+
+  private readonly translate = inject(TranslateService);
+  private readonly uiLang = toSignal(this.translate.onLangChange.pipe(map((event) => event.lang)), {
+    initialValue: this.translate.currentLang,
+  });
+
+  /** When the ayah was reviewed, in the interface language (empty when it never was). */
+  readonly reviewedWhen = computed(() => {
+    const at = this.row()?.ayah.reviewedAt;
+    if (!at) return '';
+    const date = new Date(at);
+    if (Number.isNaN(date.getTime())) return '';
+    return date.toLocaleString(this.uiLang() === 'ar' ? 'ar' : 'en', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
   });
 
   readonly formatMs = formatTimestamp;

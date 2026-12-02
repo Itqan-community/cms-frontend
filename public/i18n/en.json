@@ -2785,7 +2785,7 @@
         "PANEL": {
           "PLAYING": "Now playing",
           "UNTIMED": "This ayah has no timing yet.",
-          "REVIEWED_BY": "Reviewed by {{name}}",
+          "REVIEWED_BY": "Reviewed by {{name}}, {{when}}",
           "EMPTY": "Select an ayah, or play the track.",
           "PLAY_AYAH": "Play ayah",
           "LOOP": "Loop",
