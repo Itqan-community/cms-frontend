@@ -1116,6 +1116,18 @@ export class TimestampEditorComponent implements OnInit {
     if (next) this.selectAyah(next);
   }
 
+  /**
+   * A button clicked with the mouse lets go of focus, so Space plays and pauses again instead of
+   * pressing that button a second time (a list row would seek back to its ayah start). Keyboard
+   * presses (`detail` 0) keep focus, so tabbing through the controls still works.
+   */
+  @HostListener('click', ['$event'])
+  onClick(event: MouseEvent): void {
+    if (event.detail === 0 || !(event.target instanceof HTMLElement)) return;
+    const control = event.target.closest('button, [role="button"]');
+    if (control instanceof HTMLElement && control === document.activeElement) control.blur();
+  }
+
   @HostListener('document:keydown', ['$event'])
   onKeydown(event: KeyboardEvent): void {
     if (this.loadError() || isTypingTarget(event.target)) return;

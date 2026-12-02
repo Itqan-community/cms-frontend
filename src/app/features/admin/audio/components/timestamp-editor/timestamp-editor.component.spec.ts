@@ -521,6 +521,28 @@ describe('TimestampEditorComponent', () => {
       }
     });
 
+    it('a button clicked with the mouse gives Space back to playback', async () => {
+      await setup({ recitation: 'sample-recitation' });
+      const button = document.createElement('button');
+      fixture.nativeElement.appendChild(button);
+      button.focus();
+
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+
+      expect(document.activeElement).not.toBe(button);
+    });
+
+    it('a button pressed from the keyboard keeps its focus', async () => {
+      await setup({ recitation: 'sample-recitation' });
+      const button = document.createElement('button');
+      fixture.nativeElement.appendChild(button);
+      button.focus();
+
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+
+      expect(document.activeElement).toBe(button);
+    });
+
     it('keeps the seek and nudge keys working while a button has focus', async () => {
       await setup({ recitation: 'sample-recitation' });
       const button = document.createElement('button');
