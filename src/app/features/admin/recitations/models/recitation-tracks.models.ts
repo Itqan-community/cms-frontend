@@ -147,6 +147,8 @@ export interface RecitationTrackOut extends TimingCoverage {
   waveform_peaks_url?: string | null;
   /** Min/max pairs per second in `waveform_peaks_url`. */
   waveform_peaks_per_second?: number;
+  /** Ayah timings approved in the timing review editor. */
+  reviewed_ayahs_count?: number;
 }
 
 /** Paginated list response for recitation-scoped tracks. */
@@ -170,4 +172,6 @@ export interface RecitationSurahTrackListItem extends TimingCoverage {
   waveform_peaks_url?: string | null;
   /** Min/max pairs per second in `waveform_peaks_url`. */
   waveform_peaks_per_second?: number | null;
+  /** Ayah timings approved in the timing review editor. */
+  reviewed_ayahs_count?: number;
 }

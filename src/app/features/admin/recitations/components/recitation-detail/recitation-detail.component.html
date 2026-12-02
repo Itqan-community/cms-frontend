@@ -580,7 +580,10 @@
                   </td>
                   <td>{{ formatDurationMs(track.duration_ms) }}</td>
                   <td>{{ formatBytes(track.size_bytes) }}</td>
-                  <td><app-timing-coverage-tag [coverage]="track" /></td>
+                  <td>
+                    <app-timing-coverage-tag [coverage]="track" />
+                    <app-timing-review-tag [track]="track" />
+                  </td>
                   <td>
                     @if (track.audio_url) {
                       <audio controls preload="none" class="recitation-detail__audio">
