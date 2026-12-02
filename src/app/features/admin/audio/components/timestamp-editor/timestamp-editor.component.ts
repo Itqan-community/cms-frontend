@@ -875,7 +875,9 @@ export class TimestampEditorComponent implements OnInit {
     const words = sortWords(timings.words ?? []);
     this.words.set(words);
     this.wordMarkerList.set(wordMarkers(words));
-    const sentences = [...(timings.sentences ?? [])].sort((a, b) => a.index - b.index);
+    const sentences = [...(timings.sentences ?? [])]
+      .sort((a, b) => a.index - b.index)
+      .map((sentence) => ({ ...sentence, origin: sentence.index }));
     this.loadedSentences.set(sentences);
     this.sentences.set(sentences);
     const levels = (['ayah', 'sentence', 'word'] as const).filter(
@@ -1220,15 +1222,15 @@ export class TimestampEditorComponent implements OnInit {
   resetUnit(unit = this.selectedUnit()): void {
     if (unit == null || !this.canMoveMarkers()) return;
     if (this.level() === 'sentence') {
-      const loaded = this.loadedSentences();
-      if (loaded.length !== this.sentences().length) {
+      const origin = this.sentences()[unit - 1]?.origin;
+      const original =
+        origin != null ? this.loadedSentences().find((x) => x.index === origin) : null;
+      if (!original) {
         this.message.info(
           this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.LEVELS.RESET_AFTER_SPLIT')
         );
         return;
       }
-      const original = loaded[unit - 1];
-      if (!original) return;
       this.edit((markers) =>
         setUnitTimes(
           markers,
@@ -1309,16 +1311,27 @@ export class TimestampEditorComponent implements OnInit {
     );
   }
 
+  /** The ayah number whose (live) times hold `ms`, or null in a pause. */
+  private ayahAt(ms: number): number | null {
+    const ayah = this.liveAyahs().find(
+      (a) => a.startMs != null && a.endMs != null && ms >= a.startMs && ms <= a.endMs
+    );
+    return ayah?.number ?? null;
+  }
+
   /** The unit (1-based) of the selected handle at the current level. */
   readonly selectedUnit = computed(() => this.selectedMarker()?.ayah ?? null);
 
   /** Splits the selected sentence (or the one under the playhead) at the playhead (S). */
   splitSentence(atMs = this.playheadMs()): void {
     if (this.level() !== 'sentence' || !this.canMoveMarkers()) return;
-    const unit = this.selectedUnit() ?? unitAt(this.activeMarkers(), atMs);
-    if (unit == null) return;
-    const next = splitSentenceAt(this.sentences(), unit, atMs, this.liveWords());
-    if (!next) {
+    // The sentence under the cut, not whatever was selected earlier.
+    const unit = unitAt(this.activeMarkers(), atMs);
+    const next =
+      unit == null
+        ? null
+        : splitSentenceAt(this.sentences(), unit, atMs, this.liveWords(), (ms) => this.ayahAt(ms));
+    if (unit == null || !next) {
       this.message.info(this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.LEVELS.SPLIT_OUTSIDE'));
       return;
     }
@@ -1330,7 +1343,10 @@ export class TimestampEditorComponent implements OnInit {
   mergeSentence(unit = this.selectedUnit()): void {
     if (this.level() !== 'sentence' || !this.canMoveMarkers() || unit == null) return;
     const next = mergeSentences(this.sentences(), unit);
-    if (!next) return;
+    if (!next) {
+      this.message.info(this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.LEVELS.MERGE_LAST'));
+      return;
+    }
     this.editSentences(next);
     this.selectedId.set(`ayah-${unit}-start`);
   }

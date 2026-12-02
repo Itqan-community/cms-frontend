@@ -65,21 +65,22 @@ export function wordsFromMarkers(
 }
 
 /**
- * Markers for the current sentences. A sentence keeps its loaded times as `originalMs` while
- * the list has the loaded shape; after a split or merge the drift is measured from itself.
+ * Markers for the current sentences. A sentence still matching a loaded one (`origin`) keeps
+ * that one's times as `originalMs`; a split or merged sentence measures drift from itself.
  */
 export function sentenceMarkers(
   units: readonly TimingSentence[],
   loaded: readonly TimingSentence[]
 ): EditorMarker[] {
-  const sameShape = units.length === loaded.length;
+  const loadedByIndex = new Map(loaded.map((s) => [s.index, s]));
   const markers = buildMarkers({
     track_id: 0,
     surah_number: 0,
     surah: null,
     ayahs: units.map((s, i) => ({ ayah: i + 1, start_ms: s.startMs, end_ms: s.endMs })),
   }).map((m) => {
-    const original = sameShape && m.ayah != null ? loaded[m.ayah - 1] : null;
+    const origin = m.ayah != null ? units[m.ayah - 1]?.origin : null;
+    const original = origin != null ? loadedByIndex.get(origin) : null;
     if (!original) return m;
     return { ...m, originalMs: m.kind === 'ayah-start' ? original.startMs : original.endMs };
   });
@@ -131,7 +132,8 @@ export function splitSentence(
   units: readonly TimingSentence[],
   index: number,
   atMs: number,
-  words: readonly TimingWord[]
+  words: readonly TimingWord[],
+  ayahAt: (ms: number) => number | null = () => null
 ): TimingSentence[] | null {
   const target = units[index - 1];
   if (!target) return null;
@@ -141,24 +143,38 @@ export function splitSentence(
   }
 
   const inside = words.filter((w) => w.startMs >= target.startMs && w.endMs <= target.endMs);
-  const before = inside.filter((w) => (w.startMs + w.endMs) / 2 < at).map((w) => w.text);
-  const after = inside.filter((w) => (w.startMs + w.endMs) / 2 >= at).map((w) => w.text);
-  const firstText = inside.length > 0 ? before.join(' ') : target.text;
-  const secondText = inside.length > 0 ? after.join(' ') : '';
+  const beforeWords = inside.filter((w) => (w.startMs + w.endMs) / 2 < at);
+  const afterWords = inside.filter((w) => (w.startMs + w.endMs) / 2 >= at);
+  const firstText = inside.length > 0 ? beforeWords.map((w) => w.text).join(' ') : target.text;
+  const secondText = inside.length > 0 ? afterWords.map((w) => w.text).join(' ') : '';
+
+  // Each half covers the ayahs of its own words, or of its side of the cut.
+  const within = (ayah: number | null | undefined, fallback: number) =>
+    ayah == null ? fallback : Math.min(target.endAyah, Math.max(target.startAyah, ayah));
+  const firstEndAyah = within(
+    beforeWords.length > 0 ? beforeWords[beforeWords.length - 1].ayahNumber : ayahAt(at - 1),
+    target.endAyah
+  );
+  const secondStartAyah = within(
+    afterWords.length > 0 ? afterWords[0].ayahNumber : ayahAt(at),
+    target.startAyah
+  );
 
   const first: TimingSentence = {
     ...target,
+    endAyah: Math.max(target.startAyah, firstEndAyah),
     endMs: at,
     text: firstText,
     confidence: null,
-    repetitionType: target.repetitionType,
+    origin: null,
   };
   const second: TimingSentence = {
     ...target,
+    startAyah: Math.min(target.endAyah, secondStartAyah),
     startMs: at,
     text: secondText,
     confidence: null,
-    repetitionType: target.repetitionType,
+    origin: null,
   };
   return renumber([...units.slice(0, index - 1), first, second, ...units.slice(index)]);
 }
@@ -179,6 +195,7 @@ export function mergeSentences(
     text: [a.text, b.text].filter(Boolean).join(' '),
     confidence: null,
     repetitionType: a.repetitionType || b.repetitionType,
+    origin: null,
   };
   return renumber([...units.slice(0, index - 1), merged, ...units.slice(index + 1)]);
 }
