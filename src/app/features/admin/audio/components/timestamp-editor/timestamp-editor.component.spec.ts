@@ -1232,6 +1232,23 @@ describe('TimestampEditorComponent', () => {
       expect(component.regions()[3].tint).toBe('repetition');
     });
 
+    it('an ayah’s last word and the next ayah’s first never move as one', () => {
+      const touching: TrackTimings = {
+        ...LEVELED,
+        words: [w(1, 1, 0, 9_000), w(2, 1, 9_010, 19_000)],
+      };
+      TestBed.resetTestingModule();
+      return setup({ recitation: 'sample-recitation' }, { timings: touching }).then(() => {
+        component.setLevel('word');
+        expect(component.canvasMarkers().map((m) => m.id)).toContain('ayah-1-end');
+
+        component.onMarkerDragged({ markerId: 'ayah-2-start', ms: 9_500, unlink: false });
+
+        expect(ms('ayah-2-start')).toBe(9_500);
+        expect(ms('ayah-1-end')).toBe(9_000);
+      });
+    });
+
     it('selecting a word selects its ayah', () => {
       component.setLevel('word');
 
