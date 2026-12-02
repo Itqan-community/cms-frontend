@@ -1295,6 +1295,43 @@ describe('TimestampEditorComponent', () => {
       expect(component.dirty()).toBeFalse();
     });
 
+    it('S splits the sentence under the playhead, not an older selection', () => {
+      component.setLevel('sentence');
+      component.selectMarker('ayah-1-start');
+      component.seekTo(16_000);
+
+      component.splitSentence();
+
+      expect(component.sentences().map((x) => [x.startMs, x.endMs])).toEqual([
+        [0, 9_000],
+        [10_000, 14_000],
+        [14_200, 16_000],
+        [16_000, 19_000],
+      ]);
+    });
+
+    it('merging the last sentence says there is nothing after it', () => {
+      const message = TestBed.inject(NzMessageService) as jasmine.SpyObj<NzMessageService>;
+      component.setLevel('sentence');
+
+      component.mergeSentence(3);
+
+      expect(component.sentences().length).toBe(3);
+      expect(message.info).toHaveBeenCalled();
+    });
+
+    it('after a split elsewhere, an untouched sentence still resets to its own loaded times', () => {
+      component.setLevel('sentence');
+      component.selectMarker('ayah-3-end');
+      component.nudge(-100);
+      component.seekTo(4_000);
+      component.splitSentence();
+
+      component.resetUnit(4);
+
+      expect(component.sentences()[3].endMs).toBe(19_000);
+    });
+
     it('a changed sentence list is saved whole', async () => {
       timestamps.saveTrackTimings.and.returnValue(of({ ...LEVELED, changed: ['1:2'] }));
       component.setLevel('sentence');

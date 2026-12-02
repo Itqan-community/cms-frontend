@@ -2898,7 +2898,8 @@
           "MERGE": "Merge with next",
           "SPLIT_OUTSIDE": "Put the playhead inside the sentence, away from its edges, to split it.",
           "SPLIT_HERE": "Split here",
-          "RESET_AFTER_SPLIT": "After a split or merge, a sentence has no loaded times to go back to; use undo instead."
+          "RESET_AFTER_SPLIT": "This sentence was split or merged, so it has no loaded times to go back to; use undo instead.",
+          "MERGE_LAST": "There is no sentence after this one to merge with."
         },
         "CENTER": "Centre",
         "CENTER_HINT": "Bring the playhead to the middle of the view",
