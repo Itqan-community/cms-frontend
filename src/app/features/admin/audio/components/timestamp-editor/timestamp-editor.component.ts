@@ -393,6 +393,7 @@ export class TimestampEditorComponent implements OnInit {
     return this.reviewRows()
       .filter((row) => row.ayah.startMs != null && row.ayah.endMs != null)
       .map((row) => ({
+        ayah: row.ayah.number,
         startMs: row.ayah.startMs!,
         endMs: row.ayah.endMs!,
         tint: regionTint(row),
