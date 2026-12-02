@@ -63,15 +63,18 @@ describe('dashboardProfile', () => {
       'updates',
       'public_api_calls',
       'views',
+      'integrating_apps',
       'latest_version_share',
     ]);
     expect(profile.metrics).not.toContain('plays');
     const surah = profile.panels.find((panel) => panel.by === 'surah');
     expect(surah?.metric).toBe('public_api_calls');
     expect(surah?.limit).toBe(114);
+    expect(profile.splits).toContain('app');
     expect(profile.panels.map((panel) => panel.by)).toEqual([
       'surah',
       'version',
+      'app',
       'channel',
       'country',
     ]);
@@ -82,9 +85,12 @@ describe('dashboardProfile', () => {
     expect(profile.text).toBeTrue();
     expect(profile.recitation).toBeFalse();
     expect(profile.splits).toContain('asset');
+    expect(profile.splits).toContain('app');
+    expect(profile.headline).toContain('integrating_apps');
     expect(profile.panels.map((panel) => panel.by)).toEqual([
       'asset',
       'surah',
+      'app',
       'language',
       'country',
     ]);
@@ -96,9 +102,12 @@ describe('dashboardProfile', () => {
     expect(profile.text).toBeFalse();
     expect(profile.defaultMetric).toBe('downloads');
     expect(profile.headline).toContain('updates');
+    expect(profile.headline).toContain('integrating_apps');
+    expect(profile.splits).toContain('app');
     expect(profile.panels.map((panel) => panel.by)).toEqual([
       'version',
       'language',
+      'app',
       'channel',
       'country',
     ]);
