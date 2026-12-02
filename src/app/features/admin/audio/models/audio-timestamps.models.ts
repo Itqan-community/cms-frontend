@@ -183,3 +183,13 @@ export interface AyahReviewRow {
 }
 
 export type AyahListFilter = 'all' | 'suspects' | 'unreviewed' | 'flagged';
+
+/** A stretch the reciter went back over, as the review drawer and R / Shift+R list it. */
+export interface RepetitionRow {
+  ayahKey: string;
+  text: string;
+  /** `waqf_ibtida`, `verse_retake`, … */
+  type: string;
+  startMs: number;
+  endMs: number;
+}

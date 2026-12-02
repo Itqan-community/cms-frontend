@@ -1284,6 +1284,41 @@ describe('TimestampEditorComponent', () => {
       expect(ms('ayah-2-start')).toBe(4_500);
     });
 
+    it('the panel gets the selected ayah’s words with their live times', () => {
+      component.selectAyah(component.reviewRows()[1]);
+
+      expect(component.panelWords().map((x) => x.order)).toEqual([1, 2, 3]);
+    });
+
+    it('lists repetitions and steps through them (R / Shift+R)', () => {
+      expect(component.repetitions()).toEqual([
+        jasmine.objectContaining({ ayahKey: '1:2', startMs: 14_200, endMs: 15_000 }),
+      ]);
+      component.seekTo(0);
+
+      component.goToRepetition(1);
+
+      expect(component.playheadMs()).toBe(14_200);
+      expect(component.selectedAyahKey()).toBe('1:2');
+    });
+
+    it('a word below the confidence threshold makes its ayah a hint', () => {
+      const low: TrackTimings = {
+        ...LEVELED,
+        words: LEVELED.words!.map((x, i) => (i === 0 ? { ...x, confidence: 0.85 } : x)),
+      };
+      TestBed.resetTestingModule();
+      return setup({ recitation: 'sample-recitation' }, { timings: low }).then(() => {
+        component.setConfidenceThreshold(90);
+        expect(component.reviewRows()[0].reasons.map((r) => r.reason)).toContain('low-confidence');
+
+        component.setConfidenceThreshold(80);
+        expect(component.reviewRows()[0].reasons.map((r) => r.reason)).not.toContain(
+          'low-confidence'
+        );
+      });
+    });
+
     it('discarding resets every level', () => {
       component.setLevel('word');
       component.selectMarker('ayah-2-start');

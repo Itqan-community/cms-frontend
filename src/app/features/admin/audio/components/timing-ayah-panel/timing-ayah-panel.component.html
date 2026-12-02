@@ -16,10 +16,50 @@
 
     <p class="ayah-panel__text" dir="rtl" lang="ar">{{ r.ayah.text || '—' }}</p>
 
+    @if (words().length > 0) {
+      <div
+        class="ayah-panel__words"
+        dir="rtl"
+        lang="ar"
+        role="group"
+        [attr.aria-label]="'ADMIN.AUDIO.TIMESTAMPS.PANEL.WORDS' | translate"
+      >
+        @for (w of words(); track w.order; let i = $index) {
+          <button
+            type="button"
+            class="ayah-panel__word"
+            [class.ayah-panel__word--current]="i === currentWord()"
+            [class.ayah-panel__word--low]="isLow(w)"
+            [class.ayah-panel__word--repetition]="!!w.repetitionType"
+            [title]="
+              formatMs(w.startMs) +
+              ' → ' +
+              formatMs(w.endMs) +
+              (w.confidence !== null ? ' · ' + (w.confidence * 100).toFixed(0) + '%' : '') +
+              (w.repetitionType
+                ? ' · ' + ('ADMIN.AUDIO.TIMESTAMPS.REPETITION.' + w.repetitionType | translate)
+                : '')
+            "
+            (click)="playWord.emit(w)"
+          >
+            {{ w.text }}
+          </button>
+        }
+      </div>
+    }
+
     @if (timed()) {
       <p class="ayah-panel__times admin-mono">
         {{ formatMs(r.ayah.startMs) }} → {{ formatMs(r.ayah.endMs) }}
         <span class="ayah-panel__duration">({{ ((durationMs() ?? 0) / 1000).toFixed(2) }} s)</span>
+        @if (confidencePercent(); as percent) {
+          <span
+            class="ayah-panel__confidence"
+            [class.ayah-panel__confidence--low]="percent < confidenceThreshold()"
+          >
+            {{ 'ADMIN.AUDIO.TIMESTAMPS.PANEL.CONFIDENCE' | translate: { percent } }}
+          </span>
+        }
       </p>
     } @else {
       <p class="ayah-panel__hint">{{ 'ADMIN.AUDIO.TIMESTAMPS.PANEL.UNTIMED' | translate }}</p>
@@ -71,6 +111,14 @@
         <button nz-button type="button" (click)="playEdge.emit('end')">
           {{ 'ADMIN.AUDIO.TIMESTAMPS.PANEL.PLAY_END_EDGE' | translate }}
         </button>
+        @if (canEdit()) {
+          <button nz-button type="button" class="ayah-panel__edit" (click)="editTimes.emit()">
+            {{ 'ADMIN.AUDIO.TIMESTAMPS.EDIT_TIMES.BUTTON' | translate }} <kbd>E</kbd>
+          </button>
+          <button nz-button type="button" class="ayah-panel__reset" (click)="resetTimes.emit()">
+            {{ 'ADMIN.AUDIO.TIMESTAMPS.RESET_UNIT' | translate }}
+          </button>
+        }
       </div>
 
       @if (canEdit()) {
