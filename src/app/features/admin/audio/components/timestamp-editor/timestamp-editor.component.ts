@@ -1769,7 +1769,9 @@ export class TimestampEditorComponent implements OnInit {
       )
     );
     try {
-      const result = await firstValueFrom(this.timestamps.setReview(track.id, keys, status));
+      const result = await firstValueFrom(
+        this.timestamps.setReview(track.id, keys, status, this.revision)
+      );
       const updates = new Map(
         result.ayahs.filter((a) => owned(a.ayahKey)).map((a) => [a.ayahKey, a])
       );
@@ -1784,7 +1786,8 @@ export class TimestampEditorComponent implements OnInit {
       this.ayahs.update((ayahs) =>
         ayahs.map((a) => (owned(a.ayahKey) ? (before.get(a.ayahKey) ?? a) : a))
       );
-      this.message.error(this.errorMessage(error, 'MESSAGES.REVIEW_ERROR'));
+      if (error instanceof TimingsConflictError) this.confirmReloadAfterConflict();
+      else this.message.error(this.errorMessage(error, 'MESSAGES.REVIEW_ERROR'));
       return false;
     }
   }
