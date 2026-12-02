@@ -96,4 +96,26 @@ describe('IssueDetailComponent', () => {
       (fixture.nativeElement as HTMLElement).querySelector('.issue-detail__contact')
     ).toBeNull();
   });
+
+  it('tells the comment box who a reply reaches', () => {
+    // Arrange
+    const fixture = TestBed.createComponent(IssueDetailComponent);
+    const component = fixture.componentInstance;
+    const app = { name: 'Quran Player', slug: 'quran-player' };
+
+    // Act
+    const reaches = [
+      component.replyReach(issue),
+      component.replyReach({ ...issue, reporter: null, source_app: app, can_reply_by_email: true }),
+      component.replyReach({
+        ...issue,
+        reporter: null,
+        source_app: app,
+        can_reply_by_email: false,
+      }),
+    ];
+
+    // Assert
+    expect(reaches).toEqual(['reporter', 'app_user', 'none']);
+  });
 });
