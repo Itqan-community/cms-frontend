@@ -496,5 +496,6 @@ function labelFor(marker: EditorMarker, suspects: ReadonlySet<number>): string {
   if (marker.kind === 'surah-end') return '⟧';
   if (marker.ayah == null) return '';
 
-  return suspects.has(marker.ayah) ? `⚠ ${marker.ayah}` : String(marker.ayah);
+  const text = marker.label ?? String(marker.ayah);
+  return suspects.has(marker.ayah) ? `⚠ ${text}` : text;
 }
