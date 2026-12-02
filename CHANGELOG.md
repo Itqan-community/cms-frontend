@@ -873,6 +873,24 @@ Release 2.6.0.
 
 ---
 
+## [2.7.0] - 2026-12-02
+
+Release 2.7.0.
+
+## Changes
+
+- feat(timing): pan and scrub the zoomed waveform
+- feat(usage): show which apps use text assets
+- fix(usage): drop gallery downloads from the unseen-traffic guide
+- fix(gallery): keep the asset page's sidebar on screen whatever the main column holds
+- fix(gallery): pick among many file-structure languages from a select
+- fix(shared): give Markdown headings a clear size scale
+- feat(issues): require the word on reports for word-level assets
+- feat(content-editor): show only the rows with open issues
+- feat(audio): draw the server-computed waveform in the timestamp editor
+
+---
+
 ## [Unreleased]
 
 ### Added
