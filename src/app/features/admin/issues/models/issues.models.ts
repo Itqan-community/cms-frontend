@@ -36,9 +36,22 @@ export interface PagedIssueReportAssets {
   count: number;
 }
 
+/** The app that sent a report through the public API on behalf of one of its users. */
+export interface IssueReportSourceApp {
+  name: string;
+  slug: string;
+}
+
 export interface IssueReportOut {
   id: number;
-  reporter: IssueReportReporter;
+  /** Null for a report an app sent; see {@link source_app}. */
+  reporter: IssueReportReporter | null;
+  /** The app that sent the report; null for reports made on Fanar. */
+  source_app?: IssueReportSourceApp | null;
+  /** Staff only: the address an app's user left for replies ('' when none); null for members. */
+  contact_email?: string | null;
+  /** Whether a comment reaches the reporter by email (their account, or an app user's address). */
+  can_reply_by_email?: boolean;
   asset_id: number;
   asset_name: string;
   asset_category: string | null;
