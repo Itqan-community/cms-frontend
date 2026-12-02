@@ -9,10 +9,24 @@ import { MIN_MARKER_GAP_MS, moveMarker } from './timestamp-markers.util';
  */
 export const JOINT_MS = 30;
 
+/**
+ * Which neighbours may form a joint, by the unit whose end meets the next unit's start. Words
+ * of different ayahs never join; everything else may.
+ */
+export type JoinRule = (endUnit: number) => boolean;
+
+const ALWAYS: JoinRule = () => true;
+
 /** The id of the edge that forms a joint with `id`, or null when it stands alone. */
-export function jointPartner(markers: readonly EditorMarker[], id: string): string | null {
+export function jointPartner(
+  markers: readonly EditorMarker[],
+  id: string,
+  mayJoin: JoinRule = ALWAYS
+): string | null {
   const marker = markers.find((m) => m.id === id);
   if (!marker || marker.ayah == null) return null;
+  const endUnit = marker.kind === 'ayah-end' ? marker.ayah : marker.ayah - 1;
+  if (!mayJoin(endUnit)) return null;
 
   const partnerId =
     marker.kind === 'ayah-end'
@@ -62,31 +76,43 @@ export function moveHandle(
  * The handle closest to `ms` (a joint counts once, reported by its ayah-start id — the edge the
  * canvas draws). Used by "move nearest boundary to the playhead".
  */
-export function nearestHandle(markers: readonly EditorMarker[], ms: number): string | null {
+export function nearestHandle(
+  markers: readonly EditorMarker[],
+  ms: number,
+  mayJoin: JoinRule = ALWAYS
+): string | null {
+  const hidden = hiddenJointEnds(markers, mayJoin);
   let best: EditorMarker | null = null;
   for (const marker of markers) {
-    if (marker.kind === 'ayah-end' && jointPartner(markers, marker.id)) continue;
+    if (hidden.has(marker.id)) continue;
     if (!best || Math.abs(marker.ms - ms) < Math.abs(best.ms - ms)) best = marker;
   }
   return best?.id ?? null;
 }
 
 /** The id the canvas draws for `id`: a joint's closing edge is hidden behind the next start. */
-export function drawnHandle(markers: readonly EditorMarker[], id: string): string {
+export function drawnHandle(
+  markers: readonly EditorMarker[],
+  id: string,
+  mayJoin: JoinRule = ALWAYS
+): string {
   const marker = markers.find((m) => m.id === id);
   if (marker?.kind !== 'ayah-end') return id;
-  return jointPartner(markers, id) ?? id;
+  return jointPartner(markers, id, mayJoin) ?? id;
 }
 
 /**
  * The closing edges hidden behind a joint, found in one pass (the canvas recomputes this on
  * every drag frame; asking `jointPartner` per edge would scan the list once per ayah).
  */
-export function hiddenJointEnds(markers: readonly EditorMarker[]): Set<string> {
+export function hiddenJointEnds(
+  markers: readonly EditorMarker[],
+  mayJoin: JoinRule = ALWAYS
+): Set<string> {
   const byId = new Map(markers.map((m) => [m.id, m]));
   const hidden = new Set<string>();
   for (const marker of markers) {
-    if (marker.kind !== 'ayah-end' || marker.ayah == null) continue;
+    if (marker.kind !== 'ayah-end' || marker.ayah == null || !mayJoin(marker.ayah)) continue;
     const next = byId.get(`ayah-${marker.ayah + 1}-start`);
     if (next && Math.abs(next.ms - marker.ms) <= JOINT_MS) hidden.add(marker.id);
   }

@@ -77,6 +77,7 @@ import {
   jointPartner,
   moveHandle,
   nearestHandle,
+  type JoinRule,
 } from '../../utils/timestamp-joints.util';
 import {
   SENSITIVITY,
@@ -360,6 +361,16 @@ export class TimestampEditorComponent implements OnInit {
     }
   });
 
+  /**
+   * Which neighbours may form a joint at the current level: words only within their ayah
+   * (an ayah's last word and the next ayah's first are two handles, however close).
+   */
+  readonly joinRule = computed<JoinRule>(() => {
+    if (this.level() !== 'word') return () => true;
+    const words = this.words();
+    return (endUnit) => words[endUnit - 1]?.ayahNumber === words[endUnit]?.ayahNumber;
+  });
+
   /** Words with their edited times. */
   readonly liveWords = computed(() => wordsFromMarkers(this.words(), this.wordMarkerList()));
 
@@ -405,7 +416,7 @@ export class TimestampEditorComponent implements OnInit {
   /** The canvas draws a joint as one handle: the closing edge of a joined pair is hidden. */
   readonly canvasMarkers = computed(() => {
     const markers = this.activeMarkers();
-    const hidden = hiddenJointEnds(markers);
+    const hidden = hiddenJointEnds(markers, this.joinRule());
     return markers.filter((m) => !hidden.has(m.id));
   });
 
@@ -1022,7 +1033,7 @@ export class TimestampEditorComponent implements OnInit {
   /** Selects a handle; a joint's hidden closing edge selects the start drawn in its place. */
   selectMarker(markerId: string): void {
     this.gesture = null;
-    markerId = drawnHandle(this.activeMarkers(), markerId);
+    markerId = drawnHandle(this.activeMarkers(), markerId, this.joinRule());
     this.selectedId.set(markerId);
     const unit = this.activeMarkers().find((m) => m.id === markerId)?.ayah;
     const key = unit != null ? this.ayahKeyOfUnit(unit) : null;
@@ -1081,19 +1092,25 @@ export class TimestampEditorComponent implements OnInit {
 
     this.gesture = null;
     this.edit((markers) =>
-      moveHandle(markers, id, this.playheadMs(), this.durationMs(), { unlink: false })
+      moveHandle(markers, id, this.playheadMs(), this.durationMs(), {
+        unlink: false,
+        partner: jointPartner(markers, id, this.joinRule()),
+      })
     );
   }
 
   /** The handle nearest the playhead jumps to it — a tap-along fix that keeps the audio playing. */
   moveNearestToPlayhead(): void {
     if (!this.canMoveMarkers()) return;
-    const id = nearestHandle(this.activeMarkers(), this.playheadMs());
+    const id = nearestHandle(this.activeMarkers(), this.playheadMs(), this.joinRule());
     if (!id) return;
     this.selectMarker(id);
     this.gesture = null;
     this.edit((markers) =>
-      moveHandle(markers, id, this.playheadMs(), this.durationMs(), { unlink: false })
+      moveHandle(markers, id, this.playheadMs(), this.durationMs(), {
+        unlink: false,
+        partner: jointPartner(markers, id, this.joinRule()),
+      })
     );
   }
 
@@ -1192,7 +1209,9 @@ export class TimestampEditorComponent implements OnInit {
     if (this.durationMs() > 0 && endMs > this.durationMs()) return fail('AFTER_TRACK');
 
     this.gesture = null;
-    this.edit((markers) => setUnitTimes(markers, editing.unit, startMs, endMs, this.durationMs()));
+    this.edit((markers) =>
+      setUnitTimes(markers, editing.unit, startMs, endMs, this.durationMs(), this.joinRule())
+    );
     this.editingTimes.set(null);
     return true;
   }
@@ -1211,7 +1230,14 @@ export class TimestampEditorComponent implements OnInit {
       const original = loaded[unit - 1];
       if (!original) return;
       this.edit((markers) =>
-        setUnitTimes(markers, unit, original.startMs, original.endMs, this.durationMs())
+        setUnitTimes(
+          markers,
+          unit,
+          original.startMs,
+          original.endMs,
+          this.durationMs(),
+          this.joinRule()
+        )
       );
       return;
     }
@@ -1312,7 +1338,7 @@ export class TimestampEditorComponent implements OnInit {
   /** The joint partner of `id` as it was when the current gesture on it began. */
   private gesturePartner(id: string): string | null {
     if (this.gesture?.id !== id) {
-      this.gesture = { id, partner: jointPartner(this.activeMarkers(), id) };
+      this.gesture = { id, partner: jointPartner(this.activeMarkers(), id, this.joinRule()) };
     }
     return this.gesture.partner;
   }
@@ -1928,15 +1954,22 @@ function setUnitTimes(
   unit: number,
   startMs: number,
   endMs: number,
-  durationMs: number
+  durationMs: number,
+  mayJoin: JoinRule
 ): EditorMarker[] {
   const startId = `ayah-${unit}-start`;
   const endId = `ayah-${unit}-end`;
   const currentEnd = markers.find((m) => m.id === endId)?.ms ?? endMs;
   const moveStart = (list: EditorMarker[]) =>
-    moveHandle(list, startId, startMs, durationMs, { unlink: false });
+    moveHandle(list, startId, startMs, durationMs, {
+      unlink: false,
+      partner: jointPartner(list, startId, mayJoin),
+    });
   const moveEnd = (list: EditorMarker[]) =>
-    moveHandle(list, endId, endMs, durationMs, { unlink: false });
+    moveHandle(list, endId, endMs, durationMs, {
+      unlink: false,
+      partner: jointPartner(list, endId, mayJoin),
+    });
   return startMs >= currentEnd ? moveStart(moveEnd(markers)) : moveEnd(moveStart(markers));
 }
 
