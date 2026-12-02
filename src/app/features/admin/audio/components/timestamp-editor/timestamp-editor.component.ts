@@ -22,7 +22,8 @@ import { NzPopoverModule } from 'ng-zorro-antd/popover';
 import { NzProgressModule } from 'ng-zorro-antd/progress';
 import { NzSkeletonModule } from 'ng-zorro-antd/skeleton';
 import { NzToolTipModule } from 'ng-zorro-antd/tooltip';
-import { firstValueFrom } from 'rxjs';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { firstValueFrom, map } from 'rxjs';
 import { resolveApiErrorMessage } from '../../../../../shared/utils/api-error-resolver.util';
 import { PORTAL_PERMISSIONS } from '../../../constants/portal-permission.constants';
 import type { RecitationSurahTrackListItem } from '../../../recitations/models/recitation-tracks.models';
@@ -399,7 +400,11 @@ export class TimestampEditorComponent implements OnInit {
       }));
   });
 
-  readonly isRtl = computed(() => this.translate.currentLang === 'ar');
+  /** The interface language as a signal, so a switch made while the editor is open applies. */
+  private readonly uiLang = toSignal(this.translate.onLangChange.pipe(map((event) => event.lang)), {
+    initialValue: this.translate.currentLang,
+  });
+  readonly isRtl = computed(() => this.uiLang() === 'ar');
 
   readonly backLink = computed(() =>
     this.recitationSlug ? ['/admin/recitations', this.recitationSlug] : ['/admin/recitations']
@@ -1075,7 +1080,7 @@ export class TimestampEditorComponent implements OnInit {
         nzOkText: this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.LEAVE.OK'),
         nzOkDanger: true,
         nzCancelText: this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.LEAVE.CANCEL'),
-        nzDirection: this.translate.currentLang === 'ar' ? 'rtl' : 'ltr',
+        nzDirection: this.isRtl() ? 'rtl' : 'ltr',
         nzOnOk: () => resolve(true),
         nzOnCancel: () => resolve(false),
       });
