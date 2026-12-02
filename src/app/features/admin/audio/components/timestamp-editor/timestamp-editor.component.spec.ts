@@ -992,6 +992,70 @@ describe('TimestampEditorComponent', () => {
       expect(modal.confirm).toHaveBeenCalled();
     });
 
+    describe('overlapping reviews of one ayah', () => {
+      type Answer =
+        ReturnType<typeof reviewOk> extends import('rxjs').Observable<infer T> ? T : never;
+      let approval: Subject<Answer>;
+      let flag: Subject<Answer>;
+
+      beforeEach(() => {
+        approval = new Subject<Answer>();
+        flag = new Subject<Answer>();
+        timestamps.setReview.and.returnValues(approval, flag);
+      });
+
+      const status = () => component.reviewRows()[0].ayah.reviewStatus;
+
+      it('both failing leaves the last confirmed state, not an unconfirmed approval', async () => {
+        const row = component.reviewRows()[0];
+        const approving = component.approve(row);
+        component.toggleFlag(row);
+
+        approval.error(new Error('down'));
+        await approving;
+        flag.error(new Error('down'));
+        await fixture.whenStable();
+
+        expect(status()).toBe('unreviewed');
+      });
+
+      it('an earlier approval that succeeds after the later flag failed is shown', async () => {
+        const row = component.reviewRows()[0];
+        const approving = component.approve(row);
+        component.toggleFlag(row);
+
+        flag.error(new Error('down'));
+        await fixture.whenStable();
+        reviewOk(['1:1'], 'approved').subscribe((answer) => approval.next(answer));
+        approval.complete();
+        await approving;
+
+        expect(status()).toBe('approved');
+      });
+
+      it('a reload while a review is pending is not undone by that review failing', async () => {
+        const row = component.reviewRows()[0];
+        timestamps.setReview.and.returnValue(flag);
+        component.toggleFlag(row);
+        const reloaded: TrackTimings = {
+          ...REVIEW_TIMINGS,
+          revision: 'rev-2',
+          ayahs: REVIEW_TIMINGS.ayahs.map((a, i) =>
+            i === 0 ? { ...a, reviewStatus: 'approved' } : a
+          ),
+        };
+        timestamps.loadTrackTimings.and.returnValue(of(reloaded));
+        await (
+          component as unknown as { loadTimestamps(reload: boolean): Promise<void> }
+        ).loadTimestamps(true);
+
+        flag.error(new Error('down'));
+        await fixture.whenStable();
+
+        expect(status()).toBe('approved');
+      });
+    });
+
     it('an approved suspect no longer counts', async () => {
       component.goToSuspect(1);
 
