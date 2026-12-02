@@ -300,6 +300,25 @@
           <button nz-button type="button" (click)="resetZoom()">
             {{ 'ADMIN.AUDIO.TIMESTAMPS.ZOOM_RESET' | translate }}
           </button>
+          <button
+            nz-button
+            type="button"
+            nz-tooltip
+            [nzTooltipTitle]="'ADMIN.AUDIO.TIMESTAMPS.CENTER_HINT' | translate"
+            (click)="centerOnPlayhead()"
+          >
+            {{ 'ADMIN.AUDIO.TIMESTAMPS.CENTER' | translate }} <kbd>C</kbd>
+          </button>
+          <button
+            nz-button
+            type="button"
+            nz-tooltip
+            [nzTooltipTitle]="'ADMIN.AUDIO.TIMESTAMPS.GAPS.HINT' | translate"
+            [disabled]="!canMoveMarkers()"
+            (click)="closeTinyGaps()"
+          >
+            {{ 'ADMIN.AUDIO.TIMESTAMPS.GAPS.BUTTON' | translate }}
+          </button>
         </div>
       </div>
 
@@ -314,13 +333,103 @@
         [durationMs]="durationMs()"
         [view]="view()"
         [editable]="canMoveMarkers()"
+        [ruler]="true"
         [ariaLabel]="'ADMIN.AUDIO.TIMESTAMPS.WAVEFORM' | translate"
         (seek)="seekTo($event)"
+        (editAt)="onEditAt($event)"
+        (contextMenu)="onContextMenu($event)"
         (markerGrabbed)="selectMarker($event)"
         (markerDragged)="onMarkerDragged($event)"
         (markerReleased)="onMarkerReleased()"
         (viewChanged)="onViewChanged($event)"
       />
+
+      <div
+        class="timestamp-editor__resize"
+        role="separator"
+        aria-orientation="horizontal"
+        [attr.aria-label]="'ADMIN.AUDIO.TIMESTAMPS.RESIZE' | translate"
+        [attr.aria-valuenow]="waveformHeight()"
+        (pointerdown)="onResizeStart($event)"
+      ></div>
+
+      <nz-dropdown-menu #unitMenu="nzDropdownMenu">
+        <ul nz-menu>
+          <li nz-menu-item [nzDisabled]="menuUnit() === null" (click)="playUnit(menuUnit())">
+            {{ 'ADMIN.AUDIO.TIMESTAMPS.MENU.PLAY' | translate }}
+          </li>
+          <li nz-menu-item (click)="playFrom(menuMs())">
+            {{ 'ADMIN.AUDIO.TIMESTAMPS.MENU.PLAY_FROM' | translate }}
+          </li>
+          <li nz-menu-item [nzDisabled]="menuUnit() === null" (click)="zoomToUnit(menuUnit())">
+            {{ 'ADMIN.AUDIO.TIMESTAMPS.MENU.ZOOM' | translate }}
+          </li>
+          @if (canMoveMarkers()) {
+            <li nz-menu-divider></li>
+            <li nz-menu-item [nzDisabled]="menuUnit() === null" (click)="openEditTimes(menuUnit())">
+              {{ 'ADMIN.AUDIO.TIMESTAMPS.MENU.EDIT' | translate }}
+            </li>
+            <li nz-menu-item [nzDisabled]="menuUnit() === null" (click)="resetUnit(menuUnit())">
+              {{ 'ADMIN.AUDIO.TIMESTAMPS.MENU.RESET' | translate }}
+            </li>
+            @if (level() === 'sentence') {
+              <li nz-menu-item [nzDisabled]="menuUnit() === null" (click)="splitSentence(menuMs())">
+                {{ 'ADMIN.AUDIO.TIMESTAMPS.LEVELS.SPLIT_HERE' | translate }}
+              </li>
+              <li
+                nz-menu-item
+                [nzDisabled]="menuUnit() === null"
+                (click)="mergeSentence(menuUnit())"
+              >
+                {{ 'ADMIN.AUDIO.TIMESTAMPS.LEVELS.MERGE' | translate }}
+              </li>
+            }
+          }
+        </ul>
+      </nz-dropdown-menu>
+
+      <nz-modal
+        [nzVisible]="editingTimes() !== null"
+        [nzTitle]="'ADMIN.AUDIO.TIMESTAMPS.EDIT_TIMES.TITLE' | translate"
+        [nzOkText]="'ADMIN.AUDIO.TIMESTAMPS.EDIT_TIMES.APPLY' | translate"
+        (nzOnCancel)="cancelEditTimes()"
+        (nzOnOk)="confirmEditTimes()"
+      >
+        <ng-container *nzModalContent>
+          <form
+            class="timestamp-editor__edit-times"
+            (submit)="$event.preventDefault(); confirmEditTimes()"
+          >
+            <label>
+              {{ 'ADMIN.AUDIO.TIMESTAMPS.EDIT_TIMES.START' | translate }}
+              <input
+                nz-input
+                class="admin-mono"
+                dir="ltr"
+                [value]="editingTimes()?.start ?? ''"
+                (input)="typeEditTime('start', $any($event.target).value)"
+              />
+            </label>
+            <label>
+              {{ 'ADMIN.AUDIO.TIMESTAMPS.EDIT_TIMES.END' | translate }}
+              <input
+                nz-input
+                class="admin-mono"
+                dir="ltr"
+                [value]="editingTimes()?.end ?? ''"
+                (input)="typeEditTime('end', $any($event.target).value)"
+              />
+            </label>
+            <p class="timestamp-editor__hint">
+              {{ 'ADMIN.AUDIO.TIMESTAMPS.EDIT_TIMES.HINT' | translate }}
+            </p>
+            @if (editingTimes()?.error; as error) {
+              <p class="timestamp-editor__edit-error" role="alert">{{ error }}</p>
+            }
+            <button type="submit" hidden></button>
+          </form>
+        </ng-container>
+      </nz-modal>
 
       <p class="timestamp-editor__waveform-hint">
         {{ 'ADMIN.AUDIO.TIMESTAMPS.WAVEFORM_HINT' | translate }}

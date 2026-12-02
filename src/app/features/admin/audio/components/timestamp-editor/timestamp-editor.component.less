@@ -82,6 +82,39 @@
     gap: 6px;
   }
 
+  &__resize {
+    height: 8px;
+    margin-top: -4px;
+    cursor: ns-resize;
+    touch-action: none;
+    border-radius: 4px;
+
+    &:hover {
+      background: var(--admin-border-300);
+    }
+  }
+
+  &__edit-times {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+  }
+
+  &__edit-error {
+    margin: 0;
+    color: var(--color-action-delete);
+  }
+
+  &__levels {
+    display: inline-flex;
+  }
+
   &__waveform-hint {
     font-size: 12px;
     color: var(--admin-text-500);

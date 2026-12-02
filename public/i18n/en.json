@@ -2861,7 +2861,9 @@
           "UNDO": "Undo / redo",
           "SAVE": "Save",
           "ESCAPE": "Stop loop and deselect",
-          "SPLIT_MERGE": "Split / merge sentence"
+          "SPLIT_MERGE": "Split / merge sentence",
+          "EDIT_TIMES": "Type exact times",
+          "CENTER": "Centre on playhead"
         },
         "INVALID": {
           "AYAH_NOT_IN_SURAH": "not an ayah of this surah",
@@ -2877,8 +2879,40 @@
           "WORD": "Words",
           "SPLIT": "Split at playhead",
           "MERGE": "Merge with next",
-          "SPLIT_OUTSIDE": "Put the playhead inside the sentence, away from its edges, to split it."
-        }
+          "SPLIT_OUTSIDE": "Put the playhead inside the sentence, away from its edges, to split it.",
+          "SPLIT_HERE": "Split here",
+          "RESET_AFTER_SPLIT": "After a split or merge, a sentence has no loaded times to go back to; use undo instead."
+        },
+        "CENTER": "Centre",
+        "CENTER_HINT": "Bring the playhead to the middle of the view",
+        "RESIZE": "Drag to resize the waveform",
+        "GAPS": {
+          "BUTTON": "Close tiny gaps",
+          "HINT": "Join neighbours less than 0.25 s apart at the midpoint of the gap",
+          "NONE": "No gaps under 0.25 s at this level.",
+          "TITLE": "Close {{count}} tiny gaps?",
+          "CONTENT": "Each pair of neighbours less than 0.25 s apart meets at the middle of its gap. You can undo it.",
+          "OK": "Close gaps"
+        },
+        "MENU": {
+          "PLAY": "Play this",
+          "PLAY_FROM": "Play from here",
+          "ZOOM": "Zoom to this",
+          "EDIT": "Edit times…",
+          "RESET": "Reset to loaded times"
+        },
+        "EDIT_TIMES": {
+          "TITLE": "Exact times",
+          "START": "Start",
+          "END": "End",
+          "APPLY": "Apply",
+          "HINT": "hh:mm:ss.mmm, mm:ss.mmm or seconds (79.8)",
+          "NOT_A_TIME": "Type a time such as 01:19.800 or 79.8.",
+          "END_BEFORE_START": "The end must come after the start.",
+          "AFTER_TRACK": "The end is after the end of the audio.",
+          "BUTTON": "Edit times"
+        },
+        "RESET_UNIT": "Reset"
       }
     },
     "CSV_TEMPLATE": {
