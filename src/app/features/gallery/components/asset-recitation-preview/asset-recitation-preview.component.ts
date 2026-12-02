@@ -10,7 +10,7 @@ type PreviewTrack = RecitationPreview['tracks'][number];
 
 /**
  * "Listen" sample for a recitation: its first surahs with an audio player each.
- * Only one plays at a time. Hidden while loading and when the recitation has none.
+ * Only one plays at a time (app-wide, see `playOneMediaAtATime`). Hidden while loading and when the recitation has none.
  */
 @Component({
   selector: 'app-asset-recitation-preview',
@@ -28,7 +28,6 @@ export class AssetRecitationPreviewComponent {
   private readonly uiLang = toSignal(this.translate.onLangChange.pipe(map((event) => event.lang)), {
     initialValue: this.translate.currentLang,
   });
-  private playing: HTMLAudioElement | null = null;
 
   readonly preview = toSignal(
     toObservable(this.assetId).pipe(
@@ -41,14 +40,5 @@ export class AssetRecitationPreviewComponent {
 
   surahName(track: PreviewTrack): string {
     return this.uiLang() === 'ar' ? track.surah_name : track.surah_name_en;
-  }
-
-  /** Starting a track pauses the one already playing. */
-  onPlay(event: Event): void {
-    const audio = event.target as HTMLAudioElement;
-    if (this.playing && this.playing !== audio) {
-      this.playing.pause();
-    }
-    this.playing = audio;
   }
 }
