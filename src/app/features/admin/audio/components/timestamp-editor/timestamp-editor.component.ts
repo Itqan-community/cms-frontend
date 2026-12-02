@@ -93,6 +93,25 @@ const SEEK_STEP_LARGE_MS = 5_000;
 
 /** Keys a focused control activates itself with — the global bindings must not take them. */
 const ACTIVATION_KEYS = new Set([' ', 'Enter']);
+/** Bindings that act once per press: holding them must not fire a burst of reviews or moves. */
+const NO_REPEAT_KEYS = new Set([
+  'a',
+  'A',
+  'f',
+  'F',
+  'm',
+  'M',
+  'n',
+  'N',
+  'p',
+  'P',
+  'l',
+  'L',
+  'b',
+  'B',
+  '?',
+  'Enter',
+]);
 
 /** "Play around a boundary" plays this much before and after it. */
 export const PREROLL_MS = 1_500;
@@ -963,8 +982,13 @@ export class TimestampEditorComponent implements OnInit {
     const track = this.track();
     if (!track || keys.length === 0 || !this.canEdit()) return false;
 
-    const before = this.ayahs();
     const wanted = new Set(keys);
+    // Only this call's ayahs roll back: a review made meanwhile on another ayah stays.
+    const before = new Map(
+      this.ayahs()
+        .filter((a) => wanted.has(a.ayahKey))
+        .map((a) => [a.ayahKey, a] as const)
+    );
     this.ayahs.update((ayahs) =>
       ayahs.map((a) =>
         wanted.has(a.ayahKey) && a.startMs != null ? { ...a, reviewStatus: status } : a
@@ -982,7 +1006,7 @@ export class TimestampEditorComponent implements OnInit {
       this.ayahs.update((ayahs) => ayahs.map((a) => ({ ...a, ...(updates.get(a.ayahKey) ?? {}) })));
       return true;
     } catch (error) {
-      this.ayahs.set(before);
+      this.ayahs.update((ayahs) => ayahs.map((a) => before.get(a.ayahKey) ?? a));
       this.message.error(this.errorMessage(error, 'MESSAGES.REVIEW_ERROR'));
       return false;
     }
@@ -1123,6 +1147,7 @@ export class TimestampEditorComponent implements OnInit {
 
     // Escape keeps its default so it can still dismiss an open modal or dropdown.
     if (event.key !== 'Escape') event.preventDefault();
+    if (event.repeat && NO_REPEAT_KEYS.has(event.key)) return;
     handler(event);
   }
 
