@@ -762,6 +762,19 @@ describe('TimestampEditorComponent', () => {
       expect(message.error).toHaveBeenCalledTimes(1);
     });
 
+    it('a failed review rolls back only its own ayahs', async () => {
+      const first = new Subject<never>();
+      timestamps.setReview.and.returnValues(first, reviewOk(['1:2'], 'approved'));
+
+      const failing = component.approve(component.reviewRows()[0]);
+      await component.approve(component.reviewRows()[1]);
+      first.error(new Error('down'));
+      await failing;
+
+      expect(component.reviewRows()[0].ayah.reviewStatus).toBe('unreviewed');
+      expect(component.reviewRows()[1].ayah.reviewStatus).toBe('approved');
+    });
+
     it('an approved suspect no longer counts', async () => {
       component.goToSuspect(1);
 
@@ -999,6 +1012,24 @@ describe('TimestampEditorComponent', () => {
       key('A', { shiftKey: true });
       await fixture.whenStable();
       expect(timestamps.setReview.calls.count()).toBe(3);
+    });
+
+    it('a held review or move key acts once, not on every repeat', () => {
+      component.selectAyah(component.reviewRows()[0]);
+
+      for (const k of ['a', 'f', 'm']) key(k, { repeat: true });
+      key('A', { shiftKey: true, repeat: true });
+
+      expect(timestamps.setReview).not.toHaveBeenCalled();
+      expect(component.dirty()).toBeFalse();
+    });
+
+    it('held nudge and seek keys keep repeating', () => {
+      component.selectMarker('ayah-2-start');
+
+      key('.', { repeat: true });
+
+      expect(component.markers().find((m) => m.id === 'ayah-2-start')?.ms).toBe(10_010);
     });
 
     it('Cmd+Z / Cmd+Shift+Z / Ctrl+Y undo and redo', () => {
