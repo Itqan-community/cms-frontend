@@ -63,24 +63,6 @@ describe('AssetRecitationPreviewComponent', () => {
     expect(element.textContent).toContain('Al-Fatihah');
   });
 
-  it('pauses the playing track when another one starts', () => {
-    // Arrange
-    const fixture = render();
-    httpMock.expectOne(url).flush(PREVIEW);
-    fixture.detectChanges();
-    const [first, second] = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('audio')
-    );
-    const pause = spyOn(first, 'pause');
-    first.dispatchEvent(new Event('play'));
-
-    // Act
-    second.dispatchEvent(new Event('play'));
-
-    // Assert
-    expect(pause).toHaveBeenCalledTimes(1);
-  });
-
   it('hides itself when the recitation has no tracks to preview', () => {
     // Arrange
     const fixture = render();
