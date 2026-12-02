@@ -109,6 +109,38 @@ describe('neighbourBounds', () => {
     expect(neighbourBounds(markers, 'ayah-3-end', DURATION_MS).max).toBe(DURATION_MS);
   });
 
+  it('fences an overlapping pair by recitation order, so either can be moved clear', () => {
+    const markers = buildMarkers(
+      makeTimestamps({
+        surah: null,
+        ayahs: [
+          { ayah: 1, start_ms: 0, end_ms: 12_000 },
+          { ayah: 2, start_ms: 10_000, end_ms: 19_000 },
+        ],
+      })
+    );
+
+    // By time, ayah 2's start sits before ayah 1's end and the two would fence each other in.
+    expect(neighbourBounds(markers, 'ayah-2-start', DURATION_MS)).toEqual({
+      min: 12_000 + MIN_MARKER_GAP_MS,
+      max: 19_000 - MIN_MARKER_GAP_MS,
+    });
+    expect(neighbourBounds(markers, 'ayah-1-end', DURATION_MS)).toEqual({
+      min: MIN_MARKER_GAP_MS,
+      max: 10_000 - MIN_MARKER_GAP_MS,
+    });
+  });
+
+  it('lets a reversed ayah end move back past its start', () => {
+    const markers = buildMarkers(
+      makeTimestamps({ surah: null, ayahs: [{ ayah: 1, start_ms: 8_000, end_ms: 7_000 }] })
+    );
+
+    expect(
+      nudgeMarker(markers, 'ayah-1-end', 10, DURATION_MS).find((m) => m.id === 'ayah-1-end')?.ms
+    ).toBe(8_000 + MIN_MARKER_GAP_MS);
+  });
+
   it('leaves surah bounds free of the ayah chain', () => {
     const markers = buildMarkers(makeTimestamps());
 

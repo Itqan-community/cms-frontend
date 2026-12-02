@@ -157,6 +157,9 @@ Loaded data is validated but never silently repaired — `validateMarkers` repor
 inheriting it. Each issue carries its ayah and the times involved; the banner lists them in
 recitation order, and clicking one selects that boundary on the waveform.
 
+A faulty pair stays fixable because markers are fenced by _recitation order_ (by ayah, start before
+end), not by time: fenced by time, an overlapping or reversed pair would trap each other.
+
 ---
 
 ## Backend contract
