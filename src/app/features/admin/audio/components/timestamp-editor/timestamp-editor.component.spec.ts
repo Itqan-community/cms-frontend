@@ -1054,6 +1054,50 @@ describe('TimestampEditorComponent', () => {
 
         expect(status()).toBe('approved');
       });
+
+      const reloadFlaggedAt = async (reviewedAt: string) => {
+        timestamps.loadTrackTimings.and.returnValue(
+          of({
+            ...REVIEW_TIMINGS,
+            revision: 'rev-2',
+            ayahs: REVIEW_TIMINGS.ayahs.map((a, i) =>
+              i === 0 ? { ...a, reviewStatus: 'flagged' as const, reviewedAt } : a
+            ),
+          })
+        );
+        await (
+          component as unknown as { loadTimestamps(reload: boolean): Promise<void> }
+        ).loadTimestamps(true);
+      };
+      const approvedAt = (reviewedAt: string): Answer => ({
+        ayahs: [{ ayahKey: '1:1', reviewStatus: 'approved', reviewedBy: 'Me', reviewedAt }],
+        reviewedCount: 1,
+        timedCount: 7,
+      });
+
+      it('a review that succeeds after a newer reload does not replace the reloaded state', async () => {
+        timestamps.setReview.and.returnValue(approval);
+        const approving = component.approve(component.reviewRows()[0]);
+        await reloadFlaggedAt('2026-12-02T10:00:05Z');
+
+        approval.next(approvedAt('2026-12-02T10:00:00Z'));
+        approval.complete();
+        await approving;
+
+        expect(status()).toBe('flagged');
+      });
+
+      it('a review that succeeds after an older reload is shown', async () => {
+        timestamps.setReview.and.returnValue(approval);
+        const approving = component.approve(component.reviewRows()[0]);
+        await reloadFlaggedAt('2026-12-02T10:00:00Z');
+
+        approval.next(approvedAt('2026-12-02T10:00:05Z'));
+        approval.complete();
+        await approving;
+
+        expect(status()).toBe('approved');
+      });
     });
 
     it('an approved suspect no longer counts', async () => {

@@ -318,6 +318,8 @@ export class TimestampEditorComponent implements OnInit {
    */
   private readonly reviewOwner = new Map<string, number>();
   private reviewTicket = 0;
+  /** Bumped by every new baseline, so a review sent before a reload can tell it is older. */
+  private timingsGeneration = 0;
   /** Each ayah's review state as the server last confirmed it: what a failed review returns to. */
   private readonly confirmedReview = new Map<
     string,
@@ -928,6 +930,7 @@ export class TimestampEditorComponent implements OnInit {
     this.gesture = null;
     this.approvedUnsaved.clear();
     // A new baseline: reviews still in flight no longer own their ayahs.
+    this.timingsGeneration++;
     this.reviewOwner.clear();
     this.confirmedReview.clear();
     for (const a of timings.ayahs) {
@@ -1777,6 +1780,7 @@ export class TimestampEditorComponent implements OnInit {
     const ticket = ++this.reviewTicket;
     for (const key of keys) this.reviewOwner.set(key, ticket);
     const owned = (key: string) => this.reviewOwner.get(key) === ticket;
+    const generation = this.timingsGeneration;
     this.ayahs.update((ayahs) =>
       ayahs.map((a) =>
         wanted.has(a.ayahKey) && a.startMs != null ? { ...a, reviewStatus: status } : a
@@ -1788,6 +1792,11 @@ export class TimestampEditorComponent implements OnInit {
       );
       const shown = new Map<string, ReviewUpdate>();
       for (const update of result.ayahs) {
+        // Sent before a reload: the reloaded state wins unless this review was saved after it.
+        if (generation !== this.timingsGeneration) {
+          const current = this.confirmedReview.get(update.ayahKey)?.reviewedAt;
+          if (!update.reviewedAt || (current && update.reviewedAt <= current)) continue;
+        }
         const confirmed = {
           reviewStatus: update.reviewStatus,
           reviewedBy: update.reviewedBy,
