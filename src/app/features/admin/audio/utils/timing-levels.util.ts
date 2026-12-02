@@ -142,7 +142,12 @@ export function splitSentence(
     return null;
   }
 
-  const inside = words.filter((w) => w.startMs >= target.startMs && w.endMs <= target.endMs);
+  // Each word belongs to exactly one sentence, by its midpoint (half-open), so a word cut by an
+  // earlier split still lands on one side of the next one.
+  const inside = words.filter((w) => {
+    const mid = (w.startMs + w.endMs) / 2;
+    return mid >= target.startMs && mid < target.endMs;
+  });
   const beforeWords = inside.filter((w) => (w.startMs + w.endMs) / 2 < at);
   const afterWords = inside.filter((w) => (w.startMs + w.endMs) / 2 >= at);
   const firstText = inside.length > 0 ? beforeWords.map((w) => w.text).join(' ') : target.text;

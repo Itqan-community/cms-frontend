@@ -156,6 +156,16 @@ describe('sentences', () => {
     expect(changed.map((s) => s.origin ?? null)).toEqual([null, null, null]);
   });
 
+  it('a word cut by an earlier split still belongs to one side by its midpoint', () => {
+    const one = [sentence(1, 0, 2_000)];
+    const words = [word(1, 1, 0, 1_000), word(1, 2, 1_000, 2_000)];
+    const first = splitSentence(one, 1, 500, words)!; // A's midpoint 500 → second half
+
+    const second = splitSentence(first, 2, 1_500, words)!;
+
+    expect(second.map((s) => s.text)).toEqual(['', 'w1.1', 'w1.2']);
+  });
+
   it('refuses a split too close to an edge', () => {
     expect(splitSentence(LOADED, 1, 5, [])).toBeNull();
     expect(splitSentence(LOADED, 1, 2_500, [])).toBeNull();
