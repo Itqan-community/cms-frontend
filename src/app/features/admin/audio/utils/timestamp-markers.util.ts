@@ -175,12 +175,13 @@ export function validateMarkers(
 ): MarkerIssue[] {
   const ayahs = groupByAyah(markers);
 
+  // In recitation order, so a listed issue reads alongside the waveform rather than by rule.
   return [
     ...outOfRangeIssues(markers, durationMs),
     ...surahBoundsIssues(markers),
     ...ayahLengthIssues(ayahs),
     ...ayahOverlapIssues(ayahs),
-  ];
+  ].sort((a, b) => a.ms - b.ms);
 }
 
 /** Ascending by time; ties keep ayah starts before ayah ends so the chain stays coherent. */
@@ -193,7 +194,7 @@ export function sortMarkers(markers: readonly EditorMarker[]): EditorMarker[] {
 function outOfRangeIssues(markers: readonly EditorMarker[], durationMs: number): MarkerIssue[] {
   return markers
     .filter((m) => m.ms < 0 || m.ms > durationMs)
-    .map((m) => issue(m.id, 'out-of-range'));
+    .map((m) => issue(m, 'out-of-range', m.ms < 0 ? 0 : durationMs));
 }
 
 /**
@@ -205,21 +206,20 @@ function surahBoundsIssues(markers: readonly EditorMarker[]): MarkerIssue[] {
   const end = markers.find((m) => m.kind === 'surah-end');
   if (!start || !end) return [];
 
-  const length = end.ms - start.ms;
-
-  if (length < 0) return [issue(end.id, 'crosses-neighbour')];
-  if (length < MIN_MARKER_GAP_MS) return [issue(end.id, 'zero-length')];
-  return [];
+  return rangeIssues(start, end);
 }
 
 function ayahLengthIssues(ayahs: readonly AyahGroup[]): MarkerIssue[] {
-  return ayahs.filter(isComplete).flatMap(({ start, end }) => {
-    const length = end.ms - start.ms;
+  return ayahs.filter(isComplete).flatMap(({ start, end }) => rangeIssues(start, end));
+}
 
-    if (length < 0) return [issue(end.id, 'crosses-neighbour')];
-    if (length < MIN_MARKER_GAP_MS) return [issue(end.id, 'zero-length')];
-    return [];
-  });
+/** A range's end must come after its start, by at least the minimum gap. */
+function rangeIssues(start: EditorMarker, end: EditorMarker): MarkerIssue[] {
+  const length = end.ms - start.ms;
+
+  if (length < 0) return [issue(end, 'end-before-start', start.ms)];
+  if (length < MIN_MARKER_GAP_MS) return [issue(end, 'zero-length', start.ms)];
+  return [];
 }
 
 /**
@@ -228,11 +228,12 @@ function ayahLengthIssues(ayahs: readonly AyahGroup[]): MarkerIssue[] {
  */
 function ayahOverlapIssues(ayahs: readonly AyahGroup[]): MarkerIssue[] {
   return ayahs.slice(1).flatMap((current, index) => {
-    const previousEnd = ayahs[index].end;
+    const previous = ayahs[index];
+    const previousEnd = previous.end;
     const currentStart = current.start;
 
     return previousEnd && currentStart && currentStart.ms < previousEnd.ms
-      ? [issue(currentStart.id, 'crosses-neighbour')]
+      ? [{ ...issue(currentStart, 'overlap', previousEnd.ms), previousAyah: previous.ayah }]
       : [];
   });
 }
@@ -279,8 +280,8 @@ function isComplete(group: AyahGroup): group is CompleteAyahGroup {
   return !!group.start && !!group.end;
 }
 
-function issue(markerId: string, reason: MarkerIssue['reason']): MarkerIssue {
-  return { markerId, reason };
+function issue(marker: EditorMarker, reason: MarkerIssue['reason'], otherMs: number): MarkerIssue {
+  return { markerId: marker.id, reason, ayah: marker.ayah, ms: marker.ms, otherMs };
 }
 
 function isSurahBound(kind: MarkerKind): boolean {

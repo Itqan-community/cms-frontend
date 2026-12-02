@@ -409,6 +409,57 @@ describe('TimestampEditorComponent', () => {
     });
   });
 
+  describe('boundary issues', () => {
+    /** Ayah 2 starting at 8 s overlaps ayah 1, which ends at 9 s. */
+    async function setupWithOverlap(): Promise<void> {
+      await setup({ recitation: 'sample-recitation' });
+      component.markers.update((markers) =>
+        markers.map((m) => (m.id === 'ayah-2-start' ? { ...m, ms: 8_000 } : m))
+      );
+    }
+
+    it('says what each issue is, on which ayah, and the times involved', async () => {
+      await setupWithOverlap();
+
+      expect(component.issueRows()).toEqual([
+        jasmine.objectContaining({
+          whereKey: 'ADMIN.AUDIO.TIMESTAMPS.ISSUE.WHERE_AYAH',
+          whereParams: { surah: 1, ayah: 2 },
+          whatKey: 'ADMIN.AUDIO.TIMESTAMPS.ISSUE.OVERLAP',
+          whatParams: { at: '00:00:08.000', other: '00:00:09.000', surah: 1, previous: 1 },
+        }),
+      ]);
+    });
+
+    it('names a surah bound by its surah rather than an ayah', async () => {
+      await setup({ recitation: 'sample-recitation' });
+      component.markers.update((markers) =>
+        markers.map((m) => (m.id === 'surah-end' ? { ...m, ms: 90_000 } : m))
+      );
+
+      expect(component.issueRows()).toEqual([
+        jasmine.objectContaining({
+          whereKey: 'ADMIN.AUDIO.TIMESTAMPS.ISSUE.WHERE_SURAH_END',
+          whatKey: 'ADMIN.AUDIO.TIMESTAMPS.ISSUE.PAST_END',
+          whatParams: jasmine.objectContaining({ at: '00:01:30.000', other: '00:01:00.000' }),
+        }),
+      ]);
+    });
+
+    it('selects the boundary an issue names and brings it into view', async () => {
+      await setupWithOverlap();
+      component.view.set({ startMs: 40_000, endMs: 50_000 });
+
+      component.goToIssue(component.issues()[0]);
+      fixture.detectChanges();
+
+      expect(component.selectedId()).toBe('ayah-2-start');
+      expect(component.playheadMs()).toBe(8_000);
+      const view = component.view();
+      expect(view.startMs <= 8_000 && view.endMs >= 8_000).toBeTrue();
+    });
+  });
+
   describe('following the playhead', () => {
     it('turns the page when a seek takes the playhead off screen, keeping the zoom', async () => {
       await setup({ recitation: 'sample-recitation' });

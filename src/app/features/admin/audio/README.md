@@ -146,14 +146,16 @@ If the trace is missing, `curl -I` the `audio_url` before looking anywhere else.
 
 Each of these degrades rather than blocking the session:
 
-| Failure                                 | Result                                                 |
-| --------------------------------------- | ------------------------------------------------------ |
-| Timestamps fail to load                 | Audio still plays; warning banner; no markers          |
-| Waveform cannot be decoded (CORS, size) | Flat timeline; markers stay fully editable             |
-| Loaded data has overlapping ayahs       | Issue banner listing the count; nothing auto-corrected |
+| Failure                                 | Result                                                  |
+| --------------------------------------- | ------------------------------------------------------- |
+| Timestamps fail to load                 | Audio still plays; warning banner; no markers           |
+| Waveform cannot be decoded (CORS, size) | Flat timeline; markers stay fully editable              |
+| Loaded data has overlapping ayahs       | Issue banner listing each fault; nothing auto-corrected |
 
-Loaded data is validated but never silently repaired — `validateMarkers` reports overlaps,
-out-of-range and zero-length boundaries so an admin sees the fault rather than inheriting it.
+Loaded data is validated but never silently repaired — `validateMarkers` reports overlaps, reversed
+(end before start), out-of-range and zero-length boundaries so an admin sees the fault rather than
+inheriting it. Each issue carries its ayah and the times involved; the banner lists them in
+recitation order, and clicking one selects that boundary on the waveform.
 
 ---
 
