@@ -44,6 +44,9 @@
         <p class="issue-detail__reporter">
           <ng-icon name="lucideUser" />
           {{ reporterLabel(issue()!) }}
+          @if (issue()!.contact_email) {
+            <span class="issue-detail__contact" dir="ltr">{{ issue()!.contact_email }}</span>
+          }
         </p>
       </div>
 
