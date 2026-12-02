@@ -907,6 +907,13 @@ describe('TimestampEditorComponent', () => {
       expect(component.dragBadge()).toBeNull();
     });
 
+    it('selecting the hidden end of a joint selects its drawn start', () => {
+      component.selectMarker('ayah-1-end');
+
+      expect(component.selectedId()).toBe('ayah-2-start');
+      expect(component.selectedAyahKey()).toBe('1:2');
+    });
+
     it('shift-drag splits the joint', () => {
       component.onMarkerDragged({ markerId: 'ayah-2-start', ms: 11_000, unlink: true });
 

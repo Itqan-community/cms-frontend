@@ -59,14 +59,21 @@ export function moveHandle(
 }
 
 /**
- * The handle closest to `ms` (a joint counts once, reported by its ayah-end id). Used by
- * "move nearest boundary to the playhead".
+ * The handle closest to `ms` (a joint counts once, reported by its ayah-start id — the edge the
+ * canvas draws). Used by "move nearest boundary to the playhead".
  */
 export function nearestHandle(markers: readonly EditorMarker[], ms: number): string | null {
   let best: EditorMarker | null = null;
   for (const marker of markers) {
-    if (marker.kind === 'ayah-start' && jointPartner(markers, marker.id)) continue;
+    if (marker.kind === 'ayah-end' && jointPartner(markers, marker.id)) continue;
     if (!best || Math.abs(marker.ms - ms) < Math.abs(best.ms - ms)) best = marker;
   }
   return best?.id ?? null;
+}
+
+/** The id the canvas draws for `id`: a joint's closing edge is hidden behind the next start. */
+export function drawnHandle(markers: readonly EditorMarker[], id: string): string {
+  const marker = markers.find((m) => m.id === id);
+  if (marker?.kind !== 'ayah-end') return id;
+  return jointPartner(markers, id) ?? id;
 }
