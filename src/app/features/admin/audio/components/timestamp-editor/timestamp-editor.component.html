@@ -25,6 +25,84 @@
       </div>
 
       <div class="timestamp-editor__head-actions">
+        @if (timedCount() > 0) {
+          <button
+            nz-button
+            type="button"
+            class="timestamp-editor__capsule"
+            [class.timestamp-editor__capsule--clear]="suspectRows().length === 0"
+            (click)="reviewDrawerOpen.set(true)"
+          >
+            <ng-icon name="lucideAlertTriangle" />
+            {{
+              'ADMIN.AUDIO.TIMESTAMPS.REVIEW.CAPSULE' | translate: { count: suspectRows().length }
+            }}
+          </button>
+          <span class="timestamp-editor__capsule-nav">
+            <button
+              nz-button
+              type="button"
+              class="btn__icon"
+              [disabled]="suspectRows().length === 0"
+              [attr.aria-label]="'ADMIN.AUDIO.TIMESTAMPS.REVIEW.PREVIOUS' | translate"
+              nz-tooltip
+              [nzTooltipTitle]="'ADMIN.AUDIO.TIMESTAMPS.REVIEW.PREVIOUS' | translate"
+              (click)="goToSuspect(-1)"
+            >
+              <ng-icon name="lucideChevronUp" />
+            </button>
+            <button
+              nz-button
+              type="button"
+              class="btn__icon"
+              [disabled]="suspectRows().length === 0"
+              [attr.aria-label]="'ADMIN.AUDIO.TIMESTAMPS.REVIEW.NEXT' | translate"
+              nz-tooltip
+              [nzTooltipTitle]="'ADMIN.AUDIO.TIMESTAMPS.REVIEW.NEXT' | translate"
+              (click)="goToSuspect(1)"
+            >
+              <ng-icon name="lucideChevronDown" />
+            </button>
+          </span>
+          <span class="timestamp-editor__progress">
+            <span>
+              {{
+                'ADMIN.AUDIO.TIMESTAMPS.REVIEW.PROGRESS'
+                  | translate: { reviewed: reviewedCount(), total: timedCount() }
+              }}
+            </span>
+            <nz-progress
+              [nzPercent]="reviewedPercent()"
+              [nzShowInfo]="false"
+              nzSize="small"
+              [nzStrokeWidth]="6"
+            />
+          </span>
+        }
+        <button
+          nz-button
+          type="button"
+          class="btn__icon"
+          [disabled]="!canUndo()"
+          [attr.aria-label]="'ADMIN.AUDIO.TIMESTAMPS.UNDO' | translate"
+          nz-tooltip
+          [nzTooltipTitle]="'ADMIN.AUDIO.TIMESTAMPS.UNDO' | translate"
+          (click)="undo()"
+        >
+          <ng-icon name="lucideUndo2" />
+        </button>
+        <button
+          nz-button
+          type="button"
+          class="btn__icon"
+          [disabled]="!canRedo()"
+          [attr.aria-label]="'ADMIN.AUDIO.TIMESTAMPS.REDO' | translate"
+          nz-tooltip
+          [nzTooltipTitle]="'ADMIN.AUDIO.TIMESTAMPS.REDO' | translate"
+          (click)="redo()"
+        >
+          <ng-icon name="lucideRedo2" />
+        </button>
         @if (dirty()) {
           <button nz-button type="button" (click)="discardChanges()" [disabled]="saving()">
             {{ 'ADMIN.AUDIO.TIMESTAMPS.DISCARD' | translate }}
@@ -60,28 +138,9 @@
       <nz-alert
         nzType="warning"
         [nzMessage]="'ADMIN.AUDIO.TIMESTAMPS.ISSUES' | translate: { count: issues().length }"
-        [nzDescription]="issueListTpl"
+        [nzDescription]="'ADMIN.AUDIO.TIMESTAMPS.ISSUES_HINT' | translate"
         nzShowIcon
       />
-      <ng-template #issueListTpl>
-        <ul class="timestamp-editor__issues">
-          @for (row of issueRows(); track row.issue.markerId + row.issue.reason) {
-            <li>
-              <button
-                type="button"
-                class="timestamp-editor__issue"
-                [class.timestamp-editor__issue--selected]="selectedId() === row.issue.markerId"
-                (click)="goToIssue(row.issue)"
-              >
-                <span class="timestamp-editor__issue-where">
-                  {{ row.whereKey | translate: row.whereParams }}
-                </span>
-                <span>{{ row.whatKey | translate: row.whatParams }}</span>
-              </button>
-            </li>
-          }
-        </ul>
-      </ng-template>
     }
 
     <!-- Hidden: the page renders its own transport so millisecond values stay visible. -->
@@ -122,6 +181,80 @@
           }
         </span>
 
+        <div class="timestamp-editor__toolbar">
+          <span
+            class="timestamp-editor__rates"
+            role="group"
+            [attr.aria-label]="'ADMIN.AUDIO.TIMESTAMPS.RATE' | translate"
+          >
+            @for (r of rates; track r) {
+              <button
+                nz-button
+                nzSize="small"
+                type="button"
+                [nzType]="rate() === r ? 'primary' : 'default'"
+                (click)="setRate(r)"
+              >
+                {{ r }}×
+              </button>
+            }
+          </span>
+          <button
+            nz-button
+            nzSize="small"
+            type="button"
+            [nzType]="follow() ? 'primary' : 'default'"
+            nz-tooltip
+            [nzTooltipTitle]="'ADMIN.AUDIO.TIMESTAMPS.FOLLOW_HINT' | translate"
+            (click)="toggleFollow()"
+          >
+            {{ 'ADMIN.AUDIO.TIMESTAMPS.FOLLOW' | translate }}
+          </button>
+          <span
+            class="timestamp-editor__heights"
+            role="group"
+            [attr.aria-label]="'ADMIN.AUDIO.TIMESTAMPS.HEIGHT' | translate"
+          >
+            @for (h of heights; track h; let i = $index) {
+              <button
+                nz-button
+                nzSize="small"
+                type="button"
+                [nzType]="waveformHeight() === h ? 'primary' : 'default'"
+                (click)="setWaveformHeight(h)"
+              >
+                {{ 'ADMIN.AUDIO.TIMESTAMPS.HEIGHT_' + i | translate }}
+              </button>
+            }
+          </span>
+          <button
+            nz-button
+            nzSize="small"
+            type="button"
+            nz-popover
+            [nzPopoverContent]="shortcutsTpl"
+            [nzPopoverTitle]="'ADMIN.AUDIO.TIMESTAMPS.SHORTCUTS.TITLE' | translate"
+            [nzPopoverVisible]="shortcutsOpen()"
+            (nzPopoverVisibleChange)="shortcutsOpen.set($event)"
+            nzPopoverTrigger="click"
+          >
+            ? {{ 'ADMIN.AUDIO.TIMESTAMPS.SHORTCUTS.BUTTON' | translate }}
+          </button>
+        </div>
+
+        <ng-template #shortcutsTpl>
+          <table class="timestamp-editor__shortcuts">
+            @for (row of shortcutRows; track row.keys) {
+              <tr>
+                <td>
+                  <kbd>{{ row.keys }}</kbd>
+                </td>
+                <td>{{ 'ADMIN.AUDIO.TIMESTAMPS.SHORTCUTS.' + row.label | translate }}</td>
+              </tr>
+            }
+          </table>
+        </ng-template>
+
         <div class="timestamp-editor__zoom">
           <button
             nz-button
@@ -148,8 +281,11 @@
       </div>
 
       <app-waveform-canvas
+        [style.height.px]="waveformHeight()"
         [peaks]="peaks()"
-        [markers]="markers()"
+        [markers]="canvasMarkers()"
+        [regions]="regions()"
+        [dragBadge]="dragBadge()"
         [selectedId]="selectedId()"
         [playheadMs]="playheadMs()"
         [durationMs]="durationMs()"
@@ -159,6 +295,7 @@
         (seek)="seekTo($event)"
         (markerGrabbed)="selectMarker($event)"
         (markerDragged)="onMarkerDragged($event)"
+        (markerReleased)="onMarkerReleased()"
         (viewChanged)="onViewChanged($event)"
       />
 
@@ -205,6 +342,17 @@
           <ng-icon name="lucideSkipForward" />
         </button>
 
+        <button
+          nz-button
+          type="button"
+          nz-tooltip
+          [nzTooltipTitle]="'ADMIN.AUDIO.TIMESTAMPS.MOVE_NEAREST_HINT' | translate"
+          [disabled]="!canMoveMarkers()"
+          (click)="moveNearestToPlayhead()"
+        >
+          {{ 'ADMIN.AUDIO.TIMESTAMPS.MOVE_NEAREST' | translate }} <kbd>M</kbd>
+        </button>
+
         <span class="timestamp-editor__clock admin-mono">
           {{ formatMs(playheadMs()) }} / {{ formatMs(durationMs()) }}
         </span>
@@ -239,7 +387,13 @@
         @if (selectedMarker(); as marker) {
           <span>
             {{ 'ADMIN.AUDIO.TIMESTAMPS.SELECTED' | translate }}
-            <b>{{ marker.id }}</b>
+            <b>
+              {{
+                'ADMIN.AUDIO.TIMESTAMPS.BOUNDARY_' +
+                  (marker.kind === 'ayah-start' ? 'START' : 'END')
+                  | translate: { number: marker.ayah }
+              }}
+            </b>
           </span>
           <span>{{ formatMs(marker.ms) }}</span>
           <span
@@ -256,54 +410,56 @@
       </div>
     </div>
 
-    <div class="admin-panel timestamp-editor__markers">
-      <h2 class="timestamp-editor__markers-title">
-        {{ 'ADMIN.AUDIO.TIMESTAMPS.AYAH_LIST' | translate }}
-      </h2>
+    @if (ayahs().length === 0) {
+      <div class="admin-panel admin-empty-state admin-empty-state--compact">
+        <ng-icon name="lucideClock" class="admin-empty-state__icon" />
+        <p class="admin-empty-state__title">
+          {{ 'ADMIN.AUDIO.TIMESTAMPS.EMPTY_TITLE' | translate }}
+        </p>
+        <p class="admin-empty-state__subtitle">
+          {{ 'ADMIN.AUDIO.TIMESTAMPS.EMPTY_SUBTITLE' | translate }}
+        </p>
+      </div>
+    } @else {
+      <div class="timestamp-editor__review">
+        <app-timing-ayah-panel
+          [row]="panelRow()"
+          [canEdit]="canEdit()"
+          [looping]="looping()"
+          [following]="!selectedAyahKey()"
+          (playAyah)="playAyah()"
+          (loop)="toggleLoop()"
+          (playEdge)="playEdge($event)"
+          (approve)="approve()"
+          (flag)="toggleFlag()"
+          (approveNext)="approveAndNext()"
+        />
+        <app-timing-ayah-list
+          [rows]="reviewRows()"
+          [selectedKey]="selectedAyahKey()"
+          [followKey]="follow() && isPlaying() ? playingAyahKey() : null"
+          [filter]="listFilter()"
+          (ayahSelected)="selectAyah($event)"
+          (playAyah)="playAyah($event)"
+          (filterChange)="setListFilter($event)"
+        />
+      </div>
+    }
 
-      @if (ayahRows().length === 0) {
-        <div class="admin-empty-state admin-empty-state--compact">
-          <ng-icon name="lucideClock" class="admin-empty-state__icon" />
-          <p class="admin-empty-state__title">
-            {{ 'ADMIN.AUDIO.TIMESTAMPS.EMPTY_TITLE' | translate }}
-          </p>
-          <p class="admin-empty-state__subtitle">
-            {{ 'ADMIN.AUDIO.TIMESTAMPS.EMPTY_SUBTITLE' | translate }}
-          </p>
-        </div>
-      } @else {
-        <ul class="timestamp-editor__rows">
-          @for (row of ayahRows(); track row.ayah) {
-            <li class="timestamp-editor__row">
-              <span class="timestamp-editor__ayah">
-                {{ 'ADMIN.AUDIO.TIMESTAMPS.AYAH' | translate: { number: row.ayah } }}
-              </span>
-
-              @if (row.start; as start) {
-                <button
-                  type="button"
-                  class="timestamp-editor__bound admin-mono"
-                  [class.timestamp-editor__bound--selected]="selectedId() === start.id"
-                  (click)="playFromMarker(start)"
-                >
-                  {{ formatMs(start.ms) }}
-                </button>
-              }
-
-              @if (row.end; as end) {
-                <button
-                  type="button"
-                  class="timestamp-editor__bound admin-mono"
-                  [class.timestamp-editor__bound--selected]="selectedId() === end.id"
-                  (click)="playFromMarker(end)"
-                >
-                  {{ formatMs(end.ms) }}
-                </button>
-              }
-            </li>
-          }
-        </ul>
-      }
-    </div>
+    <app-timing-review-drawer
+      [visible]="reviewDrawerOpen()"
+      [suspects]="suspectRows()"
+      [sensitivity]="sensitivity()"
+      [nonSuspectCount]="nonSuspectUnreviewed().length"
+      [canEdit]="canEdit()"
+      [rtl]="isRtl()"
+      (closed)="reviewDrawerOpen.set(false)"
+      (goTo)="selectAyah($event)"
+      (listen)="playAyah($event)"
+      (approve)="approve($event)"
+      (flag)="toggleFlag($event)"
+      (sensitivityChange)="setSensitivity($event)"
+      (approveNonSuspects)="approveNonSuspects()"
+    />
   }
 </section>

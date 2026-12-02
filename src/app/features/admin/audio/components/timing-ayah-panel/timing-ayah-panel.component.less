@@ -1,0 +1,86 @@
+.ayah-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  &__key {
+    font-weight: 700;
+    font-size: 15px;
+  }
+
+  &__status {
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    background: var(--admin-surface-200);
+
+    &--approved {
+      background: color-mix(in srgb, var(--timing-approved) 22%, transparent);
+    }
+
+    &--flagged {
+      background: color-mix(in srgb, var(--timing-flagged) 22%, transparent);
+    }
+  }
+
+  &__text {
+    margin: 0;
+    font-family: 'Amiri', 'Noto Naskh Arabic', serif;
+    font-size: 26px;
+    line-height: 1.9;
+    text-align: right;
+    word-break: break-word;
+  }
+
+  &__times {
+    margin: 0;
+  }
+
+  &__duration,
+  &__hint,
+  &__edge {
+    color: var(--admin-text-500);
+    font-size: 12px;
+  }
+
+  &__hint {
+    margin: 0;
+  }
+
+  &__reasons {
+    margin: 0;
+    padding: 8px 10px;
+    list-style: none;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--timing-suspect) 14%, transparent);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+
+    li {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+
+    kbd {
+      margin-inline-start: 4px;
+      font-size: 10px;
+      opacity: 0.7;
+    }
+  }
+}

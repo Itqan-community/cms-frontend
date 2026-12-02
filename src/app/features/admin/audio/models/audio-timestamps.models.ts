@@ -66,3 +66,63 @@ export interface MarkerIssue {
   /** For `overlap`: the ayah whose end the boundary starts before. */
   previousAyah?: number;
 }
+
+/** Review state of one timed ayah (set in the review editor; not published). */
+export type ReviewStatus = 'unreviewed' | 'approved' | 'flagged';
+
+/** One ayah of the surah, timed or not, as the review editor works on it. */
+export interface TimingAyah {
+  ayahKey: string;
+  number: number;
+  /** Uthmani text; empty when the backend has no Quran text for it. */
+  text: string;
+  startMs: number | null;
+  endMs: number | null;
+  /** Null for an untimed ayah. */
+  reviewStatus: ReviewStatus | null;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+}
+
+/** `GET /portal/recitation-tracks/{id}/timings/`, mapped. */
+export interface TrackTimings {
+  trackId: number;
+  assetId: number;
+  qualityId: number;
+  surahNumber: number;
+  durationMs: number | null;
+  /** Fingerprint of the timings; sent back on save so a stale edit is refused. */
+  revision: string;
+  ayahs: TimingAyah[];
+}
+
+/** One saved boundary pair. */
+export interface TimingRowIn {
+  ayahKey: string;
+  startMs: number;
+  endMs: number;
+}
+
+export type ReviewUpdate = Pick<
+  TimingAyah,
+  'ayahKey' | 'reviewStatus' | 'reviewedBy' | 'reviewedAt'
+>;
+
+export interface ReviewResult {
+  ayahs: ReviewUpdate[];
+  reviewedCount: number;
+  timedCount: number;
+}
+
+/** One row of the review editor: the ayah with its live (edited) times and its suspect hint. */
+export interface AyahReviewRow {
+  ayah: TimingAyah;
+  /** Highest suspect severity, 0 when none. */
+  severity: number;
+  /** Reasons, most severe first (keys of `ADMIN.AUDIO.TIMESTAMPS.SUSPECT`). */
+  reasons: { reason: string; edge: 'start' | 'end' | null }[];
+  /** Suspect at the current sensitivity and not yet approved. */
+  suspect: boolean;
+}
+
+export type AyahListFilter = 'all' | 'suspects' | 'unreviewed' | 'flagged';
