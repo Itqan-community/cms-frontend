@@ -1,0 +1,75 @@
+.review-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  &__intro,
+  &__empty {
+    margin: 0;
+    color: var(--admin-text-500);
+  }
+
+  &__controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  &__segmented {
+    display: inline-flex;
+    gap: 2px;
+  }
+
+  &__cards {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  &__card {
+    padding: 10px;
+    border: 1px solid var(--admin-border-200);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  &__card-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  &__key {
+    font-weight: 700;
+  }
+
+  &__bar {
+    flex: 1;
+    height: 6px;
+    border-radius: 3px;
+    background: linear-gradient(
+      to right,
+      var(--timing-suspect) var(--sev),
+      var(--admin-surface-200) var(--sev)
+    );
+  }
+
+  &__reasons {
+    margin: 0;
+    padding-inline-start: 18px;
+    font-size: 13px;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}

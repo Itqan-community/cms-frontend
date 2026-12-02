@@ -1,0 +1,65 @@
+<section class="admin-panel ayah-list">
+  <header class="ayah-list__head">
+    <h2 class="ayah-list__title">{{ 'ADMIN.AUDIO.TIMESTAMPS.AYAH_LIST' | translate }}</h2>
+    <span class="ayah-list__filters" role="group">
+      @for (f of filters; track f) {
+        <button
+          nz-button
+          nzSize="small"
+          type="button"
+          [nzType]="filter() === f ? 'primary' : 'default'"
+          [attr.aria-pressed]="filter() === f"
+          (click)="filterChange.emit(f)"
+        >
+          {{ 'ADMIN.AUDIO.TIMESTAMPS.LIST.' + f | translate }}
+        </button>
+      }
+    </span>
+  </header>
+
+  @if (visibleRows().length === 0) {
+    <p class="ayah-list__empty">{{ 'ADMIN.AUDIO.TIMESTAMPS.LIST.EMPTY' | translate }}</p>
+  } @else {
+    <cdk-virtual-scroll-viewport class="ayah-list__viewport" [itemSize]="itemSize">
+      <button
+        *cdkVirtualFor="let row of visibleRows(); trackBy: trackRow"
+        type="button"
+        class="ayah-list__row"
+        [class.ayah-list__row--selected]="row.ayah.ayahKey === selectedKey()"
+        [class.ayah-list__row--playing]="row.ayah.ayahKey === followKey()"
+        [class.ayah-list__row--untimed]="row.ayah.startMs === null"
+        (click)="ayahSelected.emit(row)"
+        (dblclick)="playAyah.emit(row)"
+      >
+        <span class="ayah-list__status ayah-list__status--{{ row.ayah.reviewStatus ?? 'none' }}">
+          @switch (row.ayah.reviewStatus) {
+            @case ('approved') {
+              <ng-icon name="lucideCheck" />
+            }
+            @case ('flagged') {
+              <ng-icon name="lucideFlag" />
+            }
+          }
+        </span>
+        <span class="ayah-list__key admin-mono">{{ row.ayah.ayahKey }}</span>
+        <span class="ayah-list__text" dir="rtl" lang="ar">{{ preview(row.ayah.text) }}</span>
+        <span class="ayah-list__meta admin-mono">
+          @if (row.ayah.startMs !== null) {
+            {{ formatMs(row.ayah.startMs).slice(3) }}
+            <span class="ayah-list__duration">{{ durationSeconds(row) }}</span>
+          } @else {
+            {{ 'ADMIN.AUDIO.TIMESTAMPS.LIST.UNTIMED' | translate }}
+          }
+        </span>
+        @if (row.suspect) {
+          <span
+            class="ayah-list__suspect"
+            [title]="'ADMIN.AUDIO.TIMESTAMPS.SUSPECT.' + row.reasons[0].reason | translate"
+          >
+            <ng-icon name="lucideAlertTriangle" />
+          </span>
+        }
+      </button>
+    </cdk-virtual-scroll-viewport>
+  }
+</section>

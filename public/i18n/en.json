@@ -1801,7 +1801,8 @@
           "UPLOAD_ERROR": "Could not upload timing files. Try again.",
           "DELETE_OK": "Deleted {{count}} ayah timings.",
           "DELETE_ERROR": "Could not delete the ayah timings. Try again."
-        }
+        },
+        "REVIEWED": "Reviewed {{reviewed}}/{{total}}"
       },
       "DELETE": {
         "CONFIRM_TITLE": "Delete this recitation?",
@@ -2704,7 +2705,7 @@
     },
     "AUDIO": {
       "TIMESTAMPS": {
-        "TITLE": "Ayah timestamps",
+        "TITLE": "Review ayah timings",
         "SUBTITLE": "Surah {{surah}} — {{filename}}",
         "BACK_TO_RECITATION": "Back to recitation",
         "SAVE": "Save timestamps",
@@ -2752,14 +2753,112 @@
         "MESSAGES": {
           "SAVE_OK": "Timestamps saved.",
           "SAVE_ERROR": "Could not save the timestamps. Try again.",
-          "SAVE_REJECTED": "Some of the timestamps were not applied."
+          "SAVE_REJECTED": "Some of the timestamps were not applied.",
+          "REVIEW_ERROR": "Could not save the review. Try again."
         },
         "WAVEFORM": "Waveform",
         "WAVEFORM_LOADING": "Decoding audio…",
-        "WAVEFORM_HINT": "Drag a boundary to move it. Click or drag on the waveform to scrub. Ctrl/Cmd or Alt + scroll to zoom. Shift + scroll, a sideways swipe or Alt + drag moves along the timeline.",
+        "WAVEFORM_HINT": "Drag a boundary to move it; touching boundaries move together, Shift + drag moves one side only. Click or drag on the waveform to scrub. Ctrl/Cmd or Alt + scroll to zoom. Shift + scroll, a sideways swipe or Alt + drag moves along the timeline.",
         "ZOOM_IN": "Zoom in",
         "ZOOM_OUT": "Zoom out",
-        "ZOOM_RESET": "Fit track"
+        "ZOOM_RESET": "Fit track",
+        "ISSUES_HINT": "Overlapping or reversed boundaries are marked in the review list; fix them before saving.",
+        "UNDO": "Undo (⌘Z)",
+        "REDO": "Redo (⌘⇧Z)",
+        "RATE": "Playback speed",
+        "FOLLOW": "Follow",
+        "FOLLOW_HINT": "Keep the playing ayah in view",
+        "HEIGHT": "Waveform height",
+        "HEIGHT_0": "S",
+        "HEIGHT_1": "M",
+        "HEIGHT_2": "L",
+        "MOVE_NEAREST": "Move nearest boundary here",
+        "MOVE_NEAREST_HINT": "Moves the boundary closest to the playhead onto it, without stopping playback",
+        "BOUNDARY_START": "Start of ayah {{number}}",
+        "BOUNDARY_END": "End of ayah {{number}}",
+        "CONFLICT": {
+          "TITLE": "Someone else saved this surah",
+          "CONTENT": "Reload to see their timings (your unsaved changes are lost), or keep editing.",
+          "RELOAD": "Reload",
+          "KEEP": "Keep editing"
+        },
+        "PANEL": {
+          "PLAYING": "Now playing",
+          "UNTIMED": "This ayah has no timing yet.",
+          "REVIEWED_BY": "Reviewed by {{name}}",
+          "EMPTY": "Select an ayah, or play the track.",
+          "PLAY_AYAH": "Play ayah",
+          "LOOP": "Loop",
+          "PLAY_START_EDGE": "Around the start",
+          "PLAY_END_EDGE": "Around the end"
+        },
+        "LIST": {
+          "all": "All",
+          "suspects": "May need a look",
+          "unreviewed": "Unreviewed",
+          "flagged": "Flagged",
+          "EMPTY": "No ayahs match this filter.",
+          "UNTIMED": "untimed"
+        },
+        "SUSPECT": {
+          "invalid": "Overlaps or crosses a neighbouring boundary",
+          "edge-in-sound": "The boundary sits on sound, not on a pause",
+          "duration-outlier": "Unusually long or short for its length",
+          "too-short": "Shorter than 0.4 s",
+          "long-gap": "Long silence before it (over 3 s)",
+          "EDGE_start": "start",
+          "EDGE_end": "end"
+        },
+        "REVIEW": {
+          "CAPSULE": "May need a look: {{count}}",
+          "PREVIOUS": "Previous ayah to check (Shift+N)",
+          "NEXT": "Next ayah to check (N)",
+          "PROGRESS": "Reviewed {{reviewed}} of {{total}}",
+          "APPROVE": "Approve",
+          "APPROVE_NEXT": "Approve & next",
+          "FLAG": "Flag",
+          "UNFLAG": "Remove flag",
+          "STATUS": {
+            "unreviewed": "Unreviewed",
+            "approved": "Approved",
+            "flagged": "Flagged"
+          },
+          "DRAWER_TITLE": "Ayahs that may need a look",
+          "DRAWER_INTRO": "Hints from the waveform and ayah lengths, not certainties. Listen, fix if needed, then approve.",
+          "SENSITIVITY": "Sensitivity",
+          "SENSITIVITY_low": "Low",
+          "SENSITIVITY_medium": "Medium",
+          "SENSITIVITY_high": "High",
+          "SORT": "Sort",
+          "SORT_SEVERITY": "Most likely first",
+          "SORT_TIME": "In order",
+          "NONE": "Nothing stands out at this sensitivity.",
+          "LISTEN": "Listen",
+          "GO_TO": "Go to",
+          "APPROVE_NON_SUSPECTS": "Approve the {{count}} unreviewed ayahs that look fine",
+          "APPROVE_NON_SUSPECTS_TITLE": "Approve {{count}} ayahs?",
+          "APPROVE_NON_SUSPECTS_CONTENT": "Every unreviewed ayah without a hint will be marked approved."
+        },
+        "SHORTCUTS": {
+          "TITLE": "Keyboard shortcuts",
+          "BUTTON": "Shortcuts",
+          "PLAY_PAUSE": "Play / pause",
+          "SEEK": "Seek 1 s (Shift: 5 s)",
+          "AYAH": "Previous / next ayah",
+          "HANDLE": "Previous / next boundary",
+          "NUDGE": "Nudge 10 ms / 100 ms",
+          "SNAP": "Snap selected boundary to playhead",
+          "MOVE_NEAREST": "Move nearest boundary to playhead",
+          "PLAY_AYAH": "Play the ayah",
+          "LOOP": "Loop the ayah",
+          "PLAY_BOUNDARY": "Play around the selected boundary",
+          "SUSPECT": "Next / previous ayah to check",
+          "APPROVE": "Approve / approve and go to next",
+          "FLAG": "Flag or unflag",
+          "UNDO": "Undo / redo",
+          "SAVE": "Save",
+          "ESCAPE": "Stop loop and deselect"
+        }
       }
     },
     "CSV_TEMPLATE": {
