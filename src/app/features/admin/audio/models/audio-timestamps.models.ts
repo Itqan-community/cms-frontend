@@ -82,6 +82,40 @@ export interface TimingAyah {
   reviewStatus: ReviewStatus | null;
   reviewedBy: string | null;
   reviewedAt: string | null;
+  /** 0..1 from the aligner (Munajjam `similarity`); null when the upload carried none. */
+  confidence?: number | null;
+}
+
+/** How fine a timing is: per ayah, per sentence (breath group) or per word. */
+export type TimingLevel = 'ayah' | 'sentence' | 'word';
+
+/** One recited word. Repetitions (the reciter going back) are words of their own. */
+export interface TimingWord {
+  ayahKey: string;
+  ayahNumber: number;
+  /** 1-based place in the recited sequence of its ayah, repetitions included. */
+  order: number;
+  /** 1-based word of the ayah's text; null when unknown. */
+  position: number | null;
+  text: string;
+  startMs: number;
+  endMs: number;
+  confidence: number | null;
+  /** `''` when not a repetition, else e.g. `waqf_ibtida`, `verse_retake`. */
+  repetitionType: string;
+}
+
+/** One sentence (breath group): a stretch recited in one breath. */
+export interface TimingSentence {
+  /** 1-based order in the track. */
+  index: number;
+  startAyah: number;
+  endAyah: number;
+  text: string;
+  startMs: number;
+  endMs: number;
+  confidence: number | null;
+  repetitionType: string;
 }
 
 /** `GET /portal/recitation-tracks/{id}/timings/`, mapped. */
@@ -94,6 +128,27 @@ export interface TrackTimings {
   /** Fingerprint of the timings; sent back on save so a stale edit is refused. */
   revision: string;
   ayahs: TimingAyah[];
+  /** Levels the track has, coarsest first. */
+  levels?: TimingLevel[];
+  words?: TimingWord[];
+  sentences?: TimingSentence[];
+}
+
+/** A changed word on save. */
+export interface WordRowIn {
+  ayahKey: string;
+  order: number;
+  startMs: number;
+  endMs: number;
+}
+
+/** One sentence of the full list sent on save when any sentence changed. */
+export interface SentenceRowIn {
+  startAyah: number;
+  endAyah: number;
+  startMs: number;
+  endMs: number;
+  text: string;
 }
 
 /** One saved boundary pair. */
