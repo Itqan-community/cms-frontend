@@ -40,6 +40,8 @@ export interface WaveformTheme {
 export type RegionTint = 'neutral' | 'approved' | 'suspect' | 'flagged';
 
 export interface AyahRegion {
+  /** Ayah number, so its handle can say when the ayah may need a look. */
+  ayah: number;
   startMs: number;
   endMs: number;
   tint: RegionTint;
@@ -309,7 +311,10 @@ export class WaveformRenderer {
     }
 
     this.drawEndCaps(markers, scene.selectedId, xOf);
-    this.drawHandles(markers, scene.selectedId, xOf);
+    const suspects = new Set(
+      (scene.regions ?? []).filter((r) => r.tint === 'suspect').map((r) => r.ayah)
+    );
+    this.drawHandles(markers, scene.selectedId, xOf, suspects);
   }
 
   /** A cap at the foot of every closing boundary, mirroring the handle at the head of an opening one. */
@@ -344,7 +349,8 @@ export class WaveformRenderer {
   private drawHandles(
     markers: readonly EditorMarker[],
     selectedId: string | null,
-    xOf: (marker: EditorMarker) => number
+    xOf: (marker: EditorMarker) => number,
+    suspects: ReadonlySet<number>
   ): void {
     const candidates = markers.filter((m) => carriesHandle(m) || m.id === selectedId);
     const roomForLabels = this.hasRoomForLabels(candidates);
@@ -352,7 +358,7 @@ export class WaveformRenderer {
 
     for (const marker of byHandlePriority(candidates, selectedId)) {
       const selected = marker.id === selectedId;
-      const label = labelFor(marker);
+      const label = labelFor(marker, suspects);
       const withText = roomForLabels || selected;
       const width = this.handleWidth(label, withText);
       const from = clamp(xOf(marker) - width / 2, 0, Math.max(0, this.width - width));
@@ -484,9 +490,11 @@ function carriesHandle(marker: EditorMarker): boolean {
   return marker.kind !== 'ayah-end';
 }
 
-function labelFor(marker: EditorMarker): string {
+/** The handle's text: the ayah number, with ⚠ when the ayah may need a look. */
+function labelFor(marker: EditorMarker, suspects: ReadonlySet<number>): string {
   if (marker.kind === 'surah-start') return '⟦';
   if (marker.kind === 'surah-end') return '⟧';
+  if (marker.ayah == null) return '';
 
-  return String(marker.ayah ?? '');
+  return suspects.has(marker.ayah) ? `⚠ ${marker.ayah}` : String(marker.ayah);
 }
