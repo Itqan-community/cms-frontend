@@ -555,7 +555,7 @@
             [nzData]="tracksList()"
             [nzFrontPagination]="false"
             [nzShowPagination]="false"
-            [nzLoading]="tracksLoading()"
+            [nzLoading]="tracksLoading() && tracksList().length > 0"
             [nzNoResult]="tracksEmptyTpl"
           >
             <thead>
@@ -625,15 +625,25 @@
             </tbody>
           </nz-table>
           <ng-template #tracksEmptyTpl>
-            <div class="admin-empty-state admin-empty-state--compact">
-              <ng-icon name="lucideMusic" class="admin-empty-state__icon" />
-              <p class="admin-empty-state__title">
-                {{ 'ADMIN.RECITATIONS.TRACKS.EMPTY_TITLE' | translate }}
-              </p>
-              <p class="admin-empty-state__subtitle">
-                {{ 'ADMIN.RECITATIONS.TRACKS.EMPTY_SUBTITLE' | translate }}
-              </p>
-            </div>
+            @if (tracksLoading()) {
+              <div
+                class="recitation-detail__tracks-loading"
+                role="status"
+                [attr.aria-label]="'ADMIN.COMMON.LOADING' | translate"
+              >
+                <nz-skeleton [nzActive]="true" [nzTitle]="false" [nzParagraph]="{ rows: 4 }" />
+              </div>
+            } @else {
+              <div class="admin-empty-state admin-empty-state--compact">
+                <ng-icon name="lucideMusic" class="admin-empty-state__icon" />
+                <p class="admin-empty-state__title">
+                  {{ 'ADMIN.RECITATIONS.TRACKS.EMPTY_TITLE' | translate }}
+                </p>
+                <p class="admin-empty-state__subtitle">
+                  {{ 'ADMIN.RECITATIONS.TRACKS.EMPTY_SUBTITLE' | translate }}
+                </p>
+              </div>
+            }
           </ng-template>
         </div>
 
