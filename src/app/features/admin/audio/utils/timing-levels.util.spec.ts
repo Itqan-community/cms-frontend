@@ -80,7 +80,10 @@ describe('sentences', () => {
   const LOADED = [sentence(1, 0, 1_000, 'a b c'), sentence(2, 1_200, 2_000)];
 
   it('marks a sentence moved from where it loaded as drifted', () => {
-    const units = [{ ...LOADED[0], endMs: 1_100 }, LOADED[1]];
+    const units = [
+      { ...LOADED[0], endMs: 1_100, origin: 1 },
+      { ...LOADED[1], origin: 2 },
+    ];
 
     const markers = sentenceMarkers(units, LOADED);
 
@@ -112,6 +115,45 @@ describe('sentences', () => {
     expect(split[0].text).toBe('w1.1 w1.2');
     expect(split[1].text).toBe('w1.3');
     expect(sentencesChanged(split, LOADED)).toBeTrue();
+  });
+
+  it('a split gives each half the ayahs its words belong to', () => {
+    const spanning = [{ ...sentence(1, 0, 1_000), startAyah: 1, endAyah: 2 }];
+    const words = [word(1, 1, 0, 400), word(2, 1, 600, 1_000)];
+
+    const split = splitSentence(spanning, 1, 500, words)!;
+
+    expect(split.map((s) => [s.startAyah, s.endAyah])).toEqual([
+      [1, 1],
+      [2, 2],
+    ]);
+  });
+
+  it('without words a split asks which ayah each side of the cut is in', () => {
+    const spanning = [{ ...sentence(1, 0, 1_000), startAyah: 1, endAyah: 2 }];
+
+    const split = splitSentence(spanning, 1, 500, [], (ms) => (ms < 450 ? 1 : 2))!;
+
+    expect(split.map((s) => [s.startAyah, s.endAyah])).toEqual([
+      [1, 2],
+      [2, 2],
+    ]);
+  });
+
+  it('measures drift from the loaded sentence it came from, even after a split elsewhere', () => {
+    const loaded = [sentence(1, 0, 1_000), sentence(2, 1_200, 2_000), sentence(3, 2_200, 3_000)];
+    const withOrigin = loaded.map((s) => ({ ...s, origin: s.index }));
+    // Split 1, then merge 2+3: same count as loaded, but the third unit is a merge.
+    const changed = mergeSentences(splitSentence(withOrigin, 1, 500, [])!, 3)!;
+
+    const markers = sentenceMarkers(changed, loaded);
+
+    expect(changed.length).toBe(3);
+    expect(markers.find((m) => m.id === 'ayah-3-end')).toEqual(
+      jasmine.objectContaining({ ms: 3_000, originalMs: 3_000 })
+    );
+    expect(markers.find((m) => m.id === 'ayah-3-start')?.originalMs).toBe(1_200);
+    expect(changed.map((s) => s.origin ?? null)).toEqual([null, null, null]);
   });
 
   it('refuses a split too close to an edge', () => {
