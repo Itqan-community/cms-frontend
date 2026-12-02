@@ -33,6 +33,9 @@ export class IssuesService {
     if (filters.reporter_id != null) {
       params = params.set('reporter_id', String(filters.reporter_id));
     }
+    if (filters.source) {
+      params = params.set('source', filters.source);
+    }
     if (filters.status?.length) {
       for (const s of filters.status) {
         params = params.append('status', s);

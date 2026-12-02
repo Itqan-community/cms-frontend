@@ -1910,7 +1910,12 @@
       },
       "FILTERS": {
         "STATUS": "Status",
-        "REPORTER_ID": "Reporter ID"
+        "REPORTER_ID": "Reporter ID",
+        "SOURCE": "Source",
+        "SOURCES": {
+          "FANAR": "On Fanar",
+          "APP": "From apps"
+        }
       },
       "STATUS": {
         "PENDING": "Pending",
