@@ -72,6 +72,34 @@ export function panView(view: WaveformView, durationMs: number, deltaMs: number)
   return clampView({ startMs: view.startMs + deltaMs, endMs: view.endMs + deltaMs }, durationMs);
 }
 
+/** Scrolls the view by a distance in CSS pixels, whatever the zoom level (wheel and drag pans). */
+export function panByPixels(
+  view: WaveformView,
+  durationMs: number,
+  deltaPx: number,
+  width: number
+): WaveformView {
+  if (width <= 0) return view;
+
+  return panView(view, durationMs, (deltaPx / width) * (view.endMs - view.startMs));
+}
+
+/** Where the playhead lands after a page turn: this share of the window in from the edge it entered. */
+const FOLLOW_MARGIN = 0.1;
+
+/**
+ * Keeps the playhead on screen, like a video editor's page scroll: the same view while it is
+ * visible (so a manual pan while paused stays put), otherwise a page turn that keeps the zoom.
+ */
+export function followPlayhead(view: WaveformView, durationMs: number, ms: number): WaveformView {
+  if (ms >= view.startMs && ms <= view.endMs) return view;
+
+  const span = view.endMs - view.startMs;
+  const startMs = ms > view.endMs ? ms - span * FOLLOW_MARGIN : ms - span * (1 - FOLLOW_MARGIN);
+
+  return clampView({ startMs, endMs: startMs + span }, durationMs);
+}
+
 /** Moves the view so a timestamp is visible, keeping the current zoom level. */
 export function viewAround(view: WaveformView, durationMs: number, ms: number): WaveformView {
   const span = view.endMs - view.startMs;
