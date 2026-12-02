@@ -269,7 +269,9 @@ export class RecitationDetailComponent implements OnInit {
 
   readonly tracksList = signal<RecitationSurahTrackListItem[]>([]);
   readonly tracksTotal = signal(0);
-  readonly tracksLoading = signal(false);
+  // Starts true: the tracks are only asked for after the recitation and its qualities load, and
+  // until they answer the section must show a loading state, not "no files".
+  readonly tracksLoading = signal(true);
   readonly tracksPage = signal(1);
   readonly tracksPageSize = TRACKS_PAGE_SIZE;
 
