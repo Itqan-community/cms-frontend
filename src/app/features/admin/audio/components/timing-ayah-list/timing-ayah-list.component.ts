@@ -1,0 +1,94 @@
+import { ScrollingModule, CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  input,
+  output,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { NgIcon } from '@ng-icons/core';
+import { TranslateModule } from '@ngx-translate/core';
+import { NzButtonModule } from 'ng-zorro-antd/button';
+import type { AyahListFilter, AyahReviewRow } from '../../models/audio-timestamps.models';
+import { formatTimestamp } from '../../utils/timestamp-format.util';
+
+export const AYAH_ROW_HEIGHT_PX = 56;
+const PREVIEW_CHARS = 48;
+
+/** Every ayah of the surah in a virtual list, filterable to the ones that still need work. */
+@Component({
+  selector: 'app-timing-ayah-list',
+  standalone: true,
+  imports: [ScrollingModule, NgIcon, TranslateModule, NzButtonModule],
+  templateUrl: './timing-ayah-list.component.html',
+  styleUrl: './timing-ayah-list.component.less',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class TimingAyahListComponent {
+  readonly rows = input<readonly AyahReviewRow[]>([]);
+  readonly selectedKey = input<string | null>(null);
+  /** The playing ayah, kept in view while it is set. */
+  readonly followKey = input<string | null>(null);
+  readonly filter = input<AyahListFilter>('all');
+
+  readonly ayahSelected = output<AyahReviewRow>();
+  readonly playAyah = output<AyahReviewRow>();
+  readonly filterChange = output<AyahListFilter>();
+
+  readonly itemSize = AYAH_ROW_HEIGHT_PX;
+  readonly filters: AyahListFilter[] = ['all', 'suspects', 'unreviewed', 'flagged'];
+
+  private readonly viewport = viewChild(CdkVirtualScrollViewport);
+
+  readonly visibleRows = computed(() => {
+    const filter = this.filter();
+    return this.rows().filter((row) => matches(row, filter));
+  });
+
+  constructor() {
+    effect(() => {
+      const key = this.followKey() ?? this.selectedKey();
+      if (!key) return;
+      untracked(() => this.scrollIntoView(key));
+    });
+  }
+
+  preview(text: string): string {
+    return text.length > PREVIEW_CHARS ? `${text.slice(0, PREVIEW_CHARS)}…` : text;
+  }
+
+  durationSeconds(row: AyahReviewRow): string {
+    const { startMs, endMs } = row.ayah;
+    return startMs != null && endMs != null ? `${((endMs - startMs) / 1000).toFixed(1)} s` : '';
+  }
+
+  readonly formatMs = formatTimestamp;
+
+  readonly trackRow = (_: number, row: AyahReviewRow) => row.ayah.ayahKey;
+
+  private scrollIntoView(key: string): void {
+    const viewport = this.viewport();
+    if (!viewport) return;
+    const index = this.visibleRows().findIndex((row) => row.ayah.ayahKey === key);
+    if (index < 0) return;
+    const { start, end } = viewport.getRenderedRange();
+    // Only scroll when the row is outside the comfortable middle of the list.
+    if (index <= start + 1 || index >= end - 2) viewport.scrollToIndex(Math.max(0, index - 2));
+  }
+}
+
+function matches(row: AyahReviewRow, filter: AyahListFilter): boolean {
+  switch (filter) {
+    case 'suspects':
+      return row.suspect;
+    case 'unreviewed':
+      return row.ayah.reviewStatus === 'unreviewed';
+    case 'flagged':
+      return row.ayah.reviewStatus === 'flagged';
+    default:
+      return true;
+  }
+}

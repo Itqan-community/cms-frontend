@@ -6,11 +6,12 @@ import { NzModalService } from 'ng-zorro-antd/modal';
 import { of, throwError } from 'rxjs';
 import { AdminAuthService } from '../../../services/admin-auth.service';
 import { RecitationsService } from '../../../recitations/services/recitations.service';
-import type { RecitationDetails } from '../../../recitations/models/recitations.models';
-import type { RecitationTimingUploadOut } from '../../../recitations/models/recitation-timings.models';
 import type { RecitationSurahTrackListItem } from '../../../recitations/models/recitation-tracks.models';
-import type { TrackTimestamps } from '../../models/audio-timestamps.models';
-import { AudioTimestampsService } from '../../services/audio-timestamps.service';
+import type { TimingAyah, TrackTimings } from '../../models/audio-timestamps.models';
+import {
+  AudioTimestampsService,
+  TimingsConflictError,
+} from '../../services/audio-timestamps.service';
 import { TimestampEditorComponent } from './timestamp-editor.component';
 
 const TRACK: RecitationSurahTrackListItem = {
@@ -29,34 +30,28 @@ const TRACK: RecitationSurahTrackListItem = {
 
 const PEAKS_URL = 'https://example.com/001.peaks.bin';
 
-/** Only the fields the editor reads off the recitation: the asset id and the quality ids. */
-const RECITATION = {
-  id: 7,
-  qualities: [
-    { id: 3, name: 'Default', slug: 'default', is_default: true },
-    { id: 9, name: '128kbps', slug: '128kbps', is_default: false },
-  ],
-} as RecitationDetails;
+function timingAyah(number: number, startMs: number | null, endMs: number | null): TimingAyah {
+  return {
+    ayahKey: `1:${number}`,
+    number,
+    text: 'بِسۡمِ ٱللَّهِ',
+    startMs,
+    endMs,
+    reviewStatus: startMs == null ? null : 'unreviewed',
+    reviewedBy: null,
+    reviewedAt: null,
+  };
+}
 
-const UPLOAD_OK: RecitationTimingUploadOut = {
-  asset_id: 7,
-  created_total: 0,
-  updated_total: 1,
-  skipped_total: 0,
-  missing_tracks: [],
-  file_errors: [],
-  synced_file_url: 'https://example.com/timings/001.json',
-  synced_filename: '001.json',
-};
-
-const TIMESTAMPS: TrackTimestamps = {
-  track_id: 12,
-  surah_number: 1,
-  surah: { start_ms: 0, end_ms: 29_000 },
-  ayahs: [
-    { ayah: 1, start_ms: 0, end_ms: 9_000 },
-    { ayah: 2, start_ms: 10_000, end_ms: 19_000 },
-  ],
+/** Ayahs 1 and 2 timed (with a 1 s pause between them), ayah 3 untimed. */
+const TIMINGS: TrackTimings = {
+  trackId: 12,
+  assetId: 7,
+  qualityId: 3,
+  surahNumber: 1,
+  durationMs: 60_000,
+  revision: 'rev-1',
+  ayahs: [timingAyah(1, 0, 9_000), timingAyah(2, 10_000, 19_000), timingAyah(3, null, null)],
 };
 
 describe('TimestampEditorComponent', () => {
@@ -75,16 +70,16 @@ describe('TimestampEditorComponent', () => {
       noDuration?: boolean;
       longTrack?: boolean;
       precomputedPeaks?: boolean;
+      timings?: TrackTimings;
     } = {}
   ): Promise<void> {
     recitations = jasmine.createSpyObj<RecitationsService>('RecitationsService', [
       'recitationTracksList',
-      'getDetail',
     ]);
-    recitations.getDetail.and.returnValue(of(RECITATION));
     timestamps = jasmine.createSpyObj<AudioTimestampsService>('AudioTimestampsService', [
-      'load',
-      'save',
+      'loadTrackTimings',
+      'saveTrackTimings',
+      'setReview',
     ]);
     modal = jasmine.createSpyObj<NzModalService>('NzModalService', ['confirm']);
 
@@ -99,8 +94,10 @@ describe('TimestampEditorComponent', () => {
     recitations.recitationTracksList.and.returnValue(
       of(options.trackMissing ? { results: [], count: 0 } : { results: [track], count: 1 })
     );
-    timestamps.load.and.returnValue(
-      options.failTimestamps ? throwError(() => new Error('unavailable')) : of(TIMESTAMPS)
+    timestamps.loadTrackTimings.and.returnValue(
+      options.failTimestamps
+        ? throwError(() => new Error('unavailable'))
+        : of(options.timings ?? TIMINGS)
     );
 
     await TestBed.configureTestingModule({
@@ -171,7 +168,9 @@ describe('TimestampEditorComponent', () => {
 
       expect(component.loadError()).toBeNull();
       expect(component.track()?.id).toBe(12);
-      expect(component.markers().length).toBe(6);
+      expect(component.markers().length).toBe(4);
+      expect(timestamps.loadTrackTimings).toHaveBeenCalledWith(12);
+      expect(component.ayahs().length).toBe(3);
     });
 
     it('passes the quality through to the track lookup', async () => {
@@ -183,11 +182,12 @@ describe('TimestampEditorComponent', () => {
       );
     });
 
-    it('refuses a quality the recitation does not have instead of using the default one', async () => {
-      await setup({ recitation: 'sample-recitation', quality: 'high-quality' });
+    it('opens a non-default quality with its timings', async () => {
+      await setup({ recitation: 'sample-recitation', quality: 'echo' });
 
-      expect(component.loadError()).toBeTruthy();
-      expect(recitations.recitationTracksList).not.toHaveBeenCalled();
+      // Timings are read by track id, so every quality has them — not just the default one.
+      expect(timestamps.loadTrackTimings).toHaveBeenCalledWith(12);
+      expect(component.markers().length).toBe(4);
     });
 
     it('reports a track that is not in the recitation', async () => {
@@ -239,7 +239,6 @@ describe('TimestampEditorComponent', () => {
       component.discardChanges();
 
       expect(component.dirty()).toBeFalse();
-      expect(component.selectedId()).toBeNull();
     });
 
     it('leaves without confirming while there is nothing to lose', async () => {
@@ -538,42 +537,68 @@ describe('TimestampEditorComponent', () => {
   });
 
   describe('saving', () => {
+    const saved = (ayah2Start: number): TrackTimings & { changed: string[] } => ({
+      ...TIMINGS,
+      revision: 'rev-2',
+      ayahs: [
+        timingAyah(1, 0, 9_000),
+        timingAyah(2, ayah2Start, 19_000),
+        timingAyah(3, null, null),
+      ],
+      changed: ['1:2'],
+    });
+
     it('sends the edited boundaries and clears the dirty flag', async () => {
       await setup({ recitation: 'sample-recitation' });
-      timestamps.save.and.returnValue(of(UPLOAD_OK));
+      timestamps.saveTrackTimings.and.returnValue(of(saved(9_900)));
 
       component.selectMarker('ayah-2-start');
       component.nudge(-100);
       await component.save();
 
-      expect(timestamps.save).toHaveBeenCalled();
+      expect(timestamps.saveTrackTimings).toHaveBeenCalledWith(12, 'rev-1', [
+        { ayahKey: '1:2', startMs: 9_900, endMs: 19_000 },
+      ]);
       expect(component.dirty()).toBeFalse();
     });
 
-    it('saves against the recitation id and the quality the route names', async () => {
-      await setup({ recitation: 'sample-recitation', quality: '128kbps' });
-      timestamps.save.and.returnValue(of(UPLOAD_OK));
+    it('save sends only ayah rows (no surah bounds)', async () => {
+      await setup({ recitation: 'sample-recitation' });
+      timestamps.saveTrackTimings.and.returnValue(of(saved(9_900)));
 
       component.selectMarker('ayah-2-start');
       component.nudge(-100);
       await component.save();
 
-      const input = timestamps.save.calls.mostRecent().args[0];
-      expect(input.assetId).toBe(7);
-      expect(input.qualityId).toBe(9);
-      expect(input.track.id).toBe(12);
-      expect(input.timestamps.ayahs[1].start_ms).toBe(9_900);
+      const rows = timestamps.saveTrackTimings.calls.mostRecent().args[2];
+      expect(rows.every((r) => /^1:\d+$/.test(r.ayahKey))).toBeTrue();
     });
 
-    it('falls back to the default quality when the route names none', async () => {
+    it('sends the new revision on the next save', async () => {
       await setup({ recitation: 'sample-recitation' });
-      timestamps.save.and.returnValue(of(UPLOAD_OK));
+      timestamps.saveTrackTimings.and.returnValue(of(saved(9_900)));
+      component.selectMarker('ayah-2-start');
+      component.nudge(-100);
+      await component.save();
+
+      component.nudge(-100);
+      await component.save();
+
+      expect(timestamps.saveTrackTimings.calls.mostRecent().args[1]).toBe('rev-2');
+    });
+
+    it('conflict opens the reload dialog', async () => {
+      await setup({ recitation: 'sample-recitation' });
+      timestamps.saveTrackTimings.and.returnValue(
+        throwError(() => new TimingsConflictError('rev-9'))
+      );
 
       component.selectMarker('ayah-2-start');
       component.nudge(-100);
       await component.save();
 
-      expect(timestamps.save.calls.mostRecent().args[0].qualityId).toBeNull();
+      expect(modal.confirm).toHaveBeenCalled();
+      expect(component.dirty()).toBeTrue();
     });
 
     it('does not call the API when nothing has changed', async () => {
@@ -581,7 +606,326 @@ describe('TimestampEditorComponent', () => {
 
       await component.save();
 
-      expect(timestamps.save).not.toHaveBeenCalled();
+      expect(timestamps.saveTrackTimings).not.toHaveBeenCalled();
+    });
+
+    it('beforeunload is prevented only when dirty', async () => {
+      await setup({ recitation: 'sample-recitation' });
+      const clean = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
+      component.onBeforeUnload(clean);
+      expect(clean.defaultPrevented).toBeFalse();
+
+      component.selectMarker('ayah-2-start');
+      component.nudge(-100);
+      const dirty = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
+      component.onBeforeUnload(dirty);
+      expect(dirty.defaultPrevented).toBeTrue();
+    });
+  });
+
+  describe('review workflow', () => {
+    /** Six evenly paced ayahs and one three times too long (1:7): a clear duration outlier. */
+    const REVIEW_TIMINGS: TrackTimings = {
+      ...TIMINGS,
+      ayahs: [
+        ...[0, 1, 2, 3, 4, 5].map((i) => timingAyah(i + 1, i * 2_000, i * 2_000 + 1_000)),
+        timingAyah(7, 12_000, 15_000),
+      ],
+    };
+
+    const reviewOk = (keys: string[], status: 'approved' | 'flagged' | 'unreviewed') =>
+      of({
+        ayahs: keys.map((k) => ({
+          ayahKey: k,
+          reviewStatus: status,
+          reviewedBy: 'Me',
+          reviewedAt: 't',
+        })),
+        reviewedCount: 1,
+        timedCount: 7,
+      });
+
+    beforeEach(async () => {
+      await setup({ recitation: 'sample-recitation' }, { timings: REVIEW_TIMINGS });
+      timestamps.setReview.and.callFake((_id, keys, status) => reviewOk(keys, status));
+    });
+
+    it('lists the outlier as a suspect', () => {
+      expect(component.suspectRows().map((r) => r.ayah.ayahKey)).toEqual(['1:7']);
+    });
+
+    it('capsule next selects next suspect and seeks', () => {
+      component.goToSuspect(1);
+
+      expect(component.selectedAyahKey()).toBe('1:7');
+      expect(component.playheadMs()).toBe(12_000);
+    });
+
+    it('approve & next moves to next suspect', async () => {
+      component.selectAyah(component.reviewRows()[0]);
+
+      await component.approveAndNext();
+
+      expect(timestamps.setReview).toHaveBeenCalledWith(12, ['1:1'], 'approved');
+      expect(component.selectedAyahKey()).toBe('1:7');
+      expect(component.reviewRows()[0].ayah.reviewStatus).toBe('approved');
+    });
+
+    it('approve rolls back on error and shows one toast', async () => {
+      const message = TestBed.inject(NzMessageService) as jasmine.SpyObj<NzMessageService>;
+      timestamps.setReview.and.returnValue(throwError(() => new Error('down')));
+      component.selectAyah(component.reviewRows()[1]);
+
+      const ok = await component.approve();
+
+      expect(ok).toBeFalse();
+      expect(component.reviewRows()[1].ayah.reviewStatus).toBe('unreviewed');
+      expect(message.error).toHaveBeenCalledTimes(1);
+    });
+
+    it('an approved suspect no longer counts', async () => {
+      component.goToSuspect(1);
+
+      await component.approve();
+
+      expect(component.suspectRows()).toEqual([]);
+      expect(component.reviewedCount()).toBe(1);
+    });
+
+    it('flag toggles flagged and back', async () => {
+      component.selectAyah(component.reviewRows()[2]);
+
+      component.toggleFlag();
+      await fixture.whenStable();
+      expect(component.reviewRows()[2].ayah.reviewStatus).toBe('flagged');
+
+      component.toggleFlag();
+      await fixture.whenStable();
+      expect(timestamps.setReview.calls.mostRecent().args[2]).toBe('unreviewed');
+    });
+
+    it('approve all non-suspects confirms with count and batches by 300', async () => {
+      const many: TrackTimings = {
+        ...TIMINGS,
+        ayahs: Array.from({ length: 301 }, (_, i) =>
+          timingAyah(i + 1, i * 2_000, i * 2_000 + 1_000)
+        ),
+      };
+      TestBed.resetTestingModule();
+      // No known length: 301 ayahs run past the 60 s fixture track and would all be out of range.
+      await setup({ recitation: 'sample-recitation' }, { timings: many, noDuration: true });
+      timestamps.setReview.and.callFake((_id, keys, status) => reviewOk(keys, status));
+      let done: Promise<void> = Promise.resolve();
+      modal.confirm.and.callFake(((options: { nzOnOk: () => Promise<void> }) => {
+        done = options.nzOnOk();
+        return {} as never;
+      }) as never);
+
+      component.approveNonSuspects();
+      await done;
+
+      const confirmOptions = modal.confirm.calls.mostRecent().args[0] as { nzTitle: string };
+      expect(confirmOptions.nzTitle).toContain('APPROVE_NON_SUSPECTS_TITLE');
+      expect(timestamps.setReview.calls.count()).toBe(2);
+      expect(timestamps.setReview.calls.argsFor(0)[1].length).toBe(300);
+      expect(timestamps.setReview.calls.argsFor(1)[1].length).toBe(1);
+    });
+
+    it('?show=flagged restores the list filter', async () => {
+      TestBed.resetTestingModule();
+      await setup({ recitation: 'sample-recitation', show: 'flagged' });
+
+      expect(component.listFilter()).toBe('flagged');
+    });
+
+    it('changing the filter writes it to the URL without a history entry', () => {
+      const router = TestBed.inject(Router) as unknown as { navigate: jasmine.Spy };
+
+      component.setListFilter('suspects');
+
+      expect(router.navigate).toHaveBeenCalledWith(
+        [],
+        jasmine.objectContaining({ queryParams: { show: 'suspects' }, replaceUrl: true })
+      );
+    });
+  });
+
+  describe('linked boundaries and undo', () => {
+    /** Ayah 1 ends 20 ms before ayah 2 starts: one joint. */
+    const JOINED: TrackTimings = {
+      ...TIMINGS,
+      ayahs: [timingAyah(1, 0, 9_990), timingAyah(2, 10_010, 19_000)],
+    };
+
+    beforeEach(async () => {
+      await setup({ recitation: 'sample-recitation' }, { timings: JOINED });
+    });
+
+    const ms = (id: string) => component.markers().find((m) => m.id === id)?.ms;
+
+    it('hides the closing edge of a joint from the canvas', () => {
+      expect(component.canvasMarkers().map((m) => m.id)).not.toContain('ayah-1-end');
+    });
+
+    it('a drag moves both edges of a joint and shows the badge', () => {
+      component.selectMarker('ayah-2-start');
+      component.onMarkerDragged({ markerId: 'ayah-2-start', ms: 11_000, unlink: false });
+
+      expect(ms('ayah-1-end')).toBe(11_000);
+      expect(ms('ayah-2-start')).toBe(11_000);
+      expect(component.dragBadge()).toEqual({ ms: 11_000, unlinked: false });
+
+      component.onMarkerReleased();
+      expect(component.dragBadge()).toBeNull();
+    });
+
+    it('shift-drag splits the joint', () => {
+      component.onMarkerDragged({ markerId: 'ayah-2-start', ms: 11_000, unlink: true });
+
+      expect(ms('ayah-1-end')).toBe(9_990);
+      expect(ms('ayah-2-start')).toBe(11_000);
+    });
+
+    it('undo after drag restores previous ms', () => {
+      component.onMarkerDragged({ markerId: 'ayah-2-start', ms: 10_500, unlink: false });
+      component.onMarkerDragged({ markerId: 'ayah-2-start', ms: 11_000, unlink: false });
+      component.onMarkerReleased();
+
+      component.undo();
+
+      expect(ms('ayah-2-start')).toBe(10_010);
+      expect(ms('ayah-1-end')).toBe(9_990);
+      expect(component.canRedo()).toBeTrue();
+
+      component.redo();
+      expect(ms('ayah-2-start')).toBe(11_000);
+    });
+  });
+
+  describe('review keyboard', () => {
+    function key(k: string, init: KeyboardEventInit = {}): KeyboardEvent {
+      const event = new KeyboardEvent('keydown', {
+        key: k,
+        bubbles: true,
+        cancelable: true,
+        ...init,
+      });
+      document.body.dispatchEvent(event);
+      return event;
+    }
+
+    const playback = () =>
+      (
+        component as unknown as {
+          playback: { playRange: jasmine.Spy; positionMs: { set(v: number): void } };
+        }
+      ).playback;
+
+    beforeEach(async () => {
+      await setup({ recitation: 'sample-recitation' });
+      spyOn(playback() as never, 'playRange' as never);
+      timestamps.setReview.and.callFake((_id, keys, status) =>
+        of({
+          ayahs: keys.map((k) => ({
+            ayahKey: k,
+            reviewStatus: status,
+            reviewedBy: 'Me',
+            reviewedAt: 't',
+          })),
+          reviewedCount: 0,
+          timedCount: 2,
+        })
+      );
+    });
+
+    it('M moves nearest handle to playhead while playing', () => {
+      playback().positionMs.set(9_400);
+
+      key('m');
+
+      expect(component.markers().find((m) => m.id === 'ayah-1-end')?.ms).toBe(9_400);
+    });
+
+    it('P plays the selected ayah range', () => {
+      component.selectAyah(component.reviewRows()[1]);
+
+      key('p');
+
+      expect(playback().playRange).toHaveBeenCalledWith(10_000, 19_000, { loop: false });
+    });
+
+    it('L toggles loop', () => {
+      component.selectAyah(component.reviewRows()[0]);
+
+      key('l');
+
+      expect(playback().playRange).toHaveBeenCalledWith(0, 9_000, { loop: true });
+    });
+
+    it('B plays PREROLL/POSTROLL around the selected handle', () => {
+      component.selectMarker('ayah-2-start');
+
+      key('b');
+
+      expect(playback().playRange).toHaveBeenCalledWith(8_500, 11_500);
+    });
+
+    it('A, Shift+A, F set review', async () => {
+      component.selectAyah(component.reviewRows()[0]);
+
+      key('a');
+      await fixture.whenStable();
+      expect(timestamps.setReview).toHaveBeenCalledWith(12, ['1:1'], 'approved');
+
+      key('f');
+      await fixture.whenStable();
+      expect(timestamps.setReview).toHaveBeenCalledWith(12, ['1:1'], 'flagged');
+
+      key('A', { shiftKey: true });
+      await fixture.whenStable();
+      expect(timestamps.setReview.calls.count()).toBe(3);
+    });
+
+    it('Cmd+Z / Cmd+Shift+Z / Ctrl+Y undo and redo', () => {
+      component.selectMarker('ayah-2-start');
+      component.nudge(-100);
+
+      key('z', { metaKey: true });
+      expect(component.dirty()).toBeFalse();
+      key('z', { metaKey: true, shiftKey: true });
+      expect(component.dirty()).toBeTrue();
+      key('z', { ctrlKey: true });
+      key('y', { ctrlKey: true });
+      expect(component.dirty()).toBeTrue();
+    });
+
+    it('Esc cancels loop and deselects', () => {
+      component.selectAyah(component.reviewRows()[0]);
+
+      key('Escape');
+
+      expect(component.selectedAyahKey()).toBeNull();
+      expect(component.selectedId()).toBeNull();
+    });
+
+    it('↓ selects the next ayah', () => {
+      component.selectAyah(component.reviewRows()[0]);
+
+      key('ArrowDown');
+
+      expect(component.selectedAyahKey()).toBe('1:2');
+    });
+
+    it('keys are ignored while typing in an input', () => {
+      const input = document.createElement('input');
+      document.body.appendChild(input);
+      try {
+        const event = new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true });
+        input.dispatchEvent(event);
+        expect(timestamps.setReview).not.toHaveBeenCalled();
+      } finally {
+        input.remove();
+      }
     });
   });
 });

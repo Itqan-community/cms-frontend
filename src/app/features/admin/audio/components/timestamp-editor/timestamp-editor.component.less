@@ -43,6 +43,7 @@
 
   &__head-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
   }
@@ -152,103 +153,64 @@
     color: var(--admin-text-500);
   }
 
-  &__markers-title {
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--admin-text-900);
-    margin-bottom: 12px;
-  }
-
-  &__rows {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-  }
-
-  &__row {
-    display: grid;
-    grid-template-columns: minmax(96px, 140px) 1fr 1fr;
-    align-items: center;
-    gap: 12px;
-    padding: 8px 0;
-    border-bottom: 1px solid var(--admin-border-100);
-  }
-
-  &__ayah {
-    font-size: 13px;
-    color: var(--admin-text-700);
-  }
-
-  &__bound {
-    background: none;
-    border: 1px solid transparent;
-    border-radius: var(--radius-md);
-    padding: 4px 8px;
-    font-size: 13px;
-    color: var(--admin-text-700);
-    cursor: pointer;
-    text-align: start;
-    font-variant-numeric: tabular-nums;
-
-    &:hover {
-      background-color: var(--admin-surface-100);
-    }
-
-    &:focus-visible {
-      outline: 2px solid var(--color-primary-600);
-      outline-offset: 1px;
-    }
-
-    &--selected {
-      border-color: var(--color-primary-600);
-      background-color: var(--color-primary-50);
-      color: var(--color-primary-800);
-      font-weight: 500;
-    }
-  }
-
-  // A malformed file can carry many faults; the list scrolls rather than pushing the editor down.
-  &__issues {
-    margin: 4px 0 0;
-    padding: 0;
-    list-style: none;
-    max-height: 200px;
-    overflow-y: auto;
-  }
-
-  &__issue {
+  &__toolbar {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 12px;
-    width: 100%;
-    background: none;
-    border: 1px solid transparent;
-    border-radius: var(--radius-md);
-    padding: 4px 8px;
-    font-size: 13px;
-    color: inherit;
-    cursor: pointer;
-    text-align: start;
-    font-variant-numeric: tabular-nums;
+    align-items: center;
+    gap: 6px 10px;
+  }
 
-    &:hover {
-      background-color: var(--admin-surface-100);
-    }
+  &__rates,
+  &__heights,
+  &__capsule-nav {
+    display: inline-flex;
+    gap: 2px;
+  }
 
-    &:focus-visible {
-      outline: 2px solid var(--color-primary-600);
-      outline-offset: 1px;
-    }
+  &__capsule {
+    color: var(--timing-suspect);
+    border-color: var(--timing-suspect);
 
-    &--selected {
-      border-color: var(--color-primary-600);
+    &--clear {
+      color: var(--timing-approved);
+      border-color: var(--timing-approved);
     }
   }
 
-  &__issue-where {
-    font-weight: 600;
-    white-space: nowrap;
+  &__progress {
+    display: inline-flex;
+    flex-direction: column;
+    min-width: 140px;
+    font-size: 12px;
+    color: var(--admin-text-500);
+  }
+
+  &__shortcuts {
+    font-size: 12px;
+
+    td {
+      padding: 2px 8px;
+    }
+
+    kbd {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      white-space: nowrap;
+    }
+  }
+
+  &__review {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+
+    @media (max-width: 960px) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  kbd {
+    font-size: 10px;
+    opacity: 0.7;
   }
 }

@@ -1,0 +1,104 @@
+<section class="admin-panel ayah-panel" [class.ayah-panel--following]="following()">
+  @if (row(); as r) {
+    <header class="ayah-panel__head">
+      <span class="ayah-panel__key admin-mono">{{ r.ayah.ayahKey }}</span>
+      @if (r.ayah.reviewStatus; as status) {
+        <span class="ayah-panel__status ayah-panel__status--{{ status }}">
+          {{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.STATUS.' + status | translate }}
+        </span>
+      }
+      @if (following()) {
+        <span class="ayah-panel__hint">{{
+          'ADMIN.AUDIO.TIMESTAMPS.PANEL.PLAYING' | translate
+        }}</span>
+      }
+    </header>
+
+    <p class="ayah-panel__text" dir="rtl" lang="ar">{{ r.ayah.text || '—' }}</p>
+
+    @if (timed()) {
+      <p class="ayah-panel__times admin-mono">
+        {{ formatMs(r.ayah.startMs) }} → {{ formatMs(r.ayah.endMs) }}
+        <span class="ayah-panel__duration">({{ ((durationMs() ?? 0) / 1000).toFixed(2) }} s)</span>
+      </p>
+    } @else {
+      <p class="ayah-panel__hint">{{ 'ADMIN.AUDIO.TIMESTAMPS.PANEL.UNTIMED' | translate }}</p>
+    }
+
+    @if (r.ayah.reviewedBy && r.ayah.reviewStatus !== 'unreviewed') {
+      <p class="ayah-panel__hint">
+        {{ 'ADMIN.AUDIO.TIMESTAMPS.PANEL.REVIEWED_BY' | translate: { name: r.ayah.reviewedBy } }}
+      </p>
+    }
+
+    @if (r.reasons.length > 0) {
+      <ul class="ayah-panel__reasons">
+        @for (reason of r.reasons; track $index) {
+          <li>
+            <ng-icon name="lucideAlertTriangle" />
+            {{ 'ADMIN.AUDIO.TIMESTAMPS.SUSPECT.' + reason.reason | translate }}
+            @if (reason.edge) {
+              <span class="ayah-panel__edge">
+                ({{ 'ADMIN.AUDIO.TIMESTAMPS.SUSPECT.EDGE_' + reason.edge | translate }})
+              </span>
+            }
+          </li>
+        }
+      </ul>
+    }
+
+    @if (timed()) {
+      <div class="ayah-panel__actions">
+        <button nz-button type="button" (click)="playAyah.emit()">
+          <ng-icon name="lucidePlay" /> {{ 'ADMIN.AUDIO.TIMESTAMPS.PANEL.PLAY_AYAH' | translate }}
+          <kbd>P</kbd>
+        </button>
+        <button
+          nz-button
+          type="button"
+          [nzType]="looping() ? 'primary' : 'default'"
+          (click)="loop.emit()"
+        >
+          <ng-icon name="lucideRepeat" /> {{ 'ADMIN.AUDIO.TIMESTAMPS.PANEL.LOOP' | translate }}
+          <kbd>L</kbd>
+        </button>
+        <button nz-button type="button" (click)="playEdge.emit('start')">
+          {{ 'ADMIN.AUDIO.TIMESTAMPS.PANEL.PLAY_START_EDGE' | translate }}
+        </button>
+        <button nz-button type="button" (click)="playEdge.emit('end')">
+          {{ 'ADMIN.AUDIO.TIMESTAMPS.PANEL.PLAY_END_EDGE' | translate }}
+        </button>
+      </div>
+
+      @if (canEdit()) {
+        <div class="ayah-panel__actions ayah-panel__actions--review">
+          <button nz-button type="button" class="ayah-panel__approve" (click)="approve.emit()">
+            <ng-icon name="lucideCheck" /> {{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE' | translate }}
+            <kbd>A</kbd>
+          </button>
+          <button nz-button nzType="primary" type="button" (click)="approveNext.emit()">
+            {{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE_NEXT' | translate }}
+            <kbd>⇧A</kbd>
+          </button>
+          <button
+            nz-button
+            type="button"
+            [nzDanger]="r.ayah.reviewStatus === 'flagged'"
+            (click)="flag.emit()"
+          >
+            <ng-icon name="lucideFlag" />
+            {{
+              (r.ayah.reviewStatus === 'flagged'
+                ? 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.UNFLAG'
+                : 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.FLAG'
+              ) | translate
+            }}
+            <kbd>F</kbd>
+          </button>
+        </div>
+      }
+    }
+  } @else {
+    <p class="ayah-panel__hint">{{ 'ADMIN.AUDIO.TIMESTAMPS.PANEL.EMPTY' | translate }}</p>
+  }
+</section>
