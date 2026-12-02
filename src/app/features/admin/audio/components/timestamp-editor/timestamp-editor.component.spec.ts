@@ -825,6 +825,56 @@ describe('TimestampEditorComponent', () => {
         });
       });
 
+      describe('with a flag asked for while the save is on its way', () => {
+        let flag: ReplaySubject<ReviewAnswer>;
+        const flush = () => new Promise((resolve) => setTimeout(resolve));
+
+        beforeEach(async () => {
+          flag = new ReplaySubject<ReviewAnswer>(1);
+          timestamps.setReview.and.callFake((_id, keys, status) =>
+            status === 'flagged' ? flag : of(accepted(keys, status))
+          );
+          component.selectMarker('ayah-2-start');
+          component.nudge(-100);
+          await component.approve(component.reviewRows()[1]);
+        });
+
+        const saveThenFlag = async () => {
+          const answer = new Subject<TrackTimings & { changed: string[] }>();
+          timestamps.saveTrackTimings.and.returnValue(answer);
+          const saving = component.save();
+          component.toggleFlag(component.reviewRows()[1]);
+          answer.next(saved(9_900));
+          answer.complete();
+          await saving;
+        };
+
+        it('replays the approval before the flag, so a flag that lands wins', async () => {
+          await saveThenFlag();
+          flag.next(accepted(['1:2'], 'flagged'));
+          flag.complete();
+          await flush();
+
+          expect(timestamps.setReview.calls.allArgs().map((a) => a[2])).toEqual([
+            'approved',
+            'approved',
+            'flagged',
+          ]);
+          expect(component.reviewRows()[1].ayah.reviewStatus).toBe('flagged');
+        });
+
+        it('keeps the replayed approval when the flag fails', async () => {
+          await saveThenFlag();
+
+          expect(component.reviewRows()[1].ayah.reviewStatus).toBe('flagged'); // still pending
+
+          flag.error(new Error('down'));
+          await flush();
+
+          expect(component.reviewRows()[1].ayah.reviewStatus).toBe('approved');
+        });
+      });
+
       it('drops the approval when the ayah is edited again before saving', async () => {
         component.selectMarker('ayah-2-start');
         component.nudge(-200);
