@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalService } from 'ng-zorro-antd/modal';
 import { Subject, of, throwError } from 'rxjs';
@@ -154,6 +154,19 @@ describe('TimestampEditorComponent', () => {
       await expectAsync(setup({ recitation: 'sample-recitation' })).toBeResolved();
 
       expect(component).toBeTruthy();
+    });
+  });
+
+  describe('language', () => {
+    it('follows a language switch made while the editor is open', async () => {
+      await setup({ recitation: 'sample-recitation' });
+      const translate = TestBed.inject(TranslateService);
+      translate.use('en');
+      expect(component.isRtl()).toBeFalse();
+
+      translate.use('ar');
+
+      expect(component.isRtl()).toBeTrue();
     });
   });
 
