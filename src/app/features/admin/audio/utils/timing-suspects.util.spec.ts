@@ -61,6 +61,10 @@ describe('timing suspects', () => {
     expect(arabicLetterCount('')).toBe(0);
   });
 
+  it('arabicLetterCount does not count tatweel (ـ) as a letter', () => {
+    expect(arabicLetterCount('مـــحـمد')).toBe(4);
+  });
+
   it('loudnessProfile separates silence from speech', () => {
     const profile = loudnessProfile(peaksWithSpeech(10_000, [[5_000, 10_000]]));
     expect(profile.floor).toBeCloseTo(SILENCE, 3);
