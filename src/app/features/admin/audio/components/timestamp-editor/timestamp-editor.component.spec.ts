@@ -818,6 +818,14 @@ describe('TimestampEditorComponent', () => {
       expect(timestamps.setReview.calls.mostRecent().args[2]).toBe('unreviewed');
     });
 
+    it('approve all non-suspects waits until the waveform has been sound-checked', () => {
+      component.peaks.set(null);
+
+      component.approveNonSuspects();
+
+      expect(modal.confirm).not.toHaveBeenCalled();
+    });
+
     it('approve all non-suspects confirms with count and batches by 300', async () => {
       const many: TrackTimings = {
         ...TIMINGS,
@@ -829,6 +837,12 @@ describe('TimestampEditorComponent', () => {
       // No known length: 301 ayahs run past the 60 s fixture track and would all be out of range.
       await setup({ recitation: 'sample-recitation' }, { timings: many, noDuration: true });
       timestamps.setReview.and.callFake((_id, keys, status) => reviewOk(keys, status));
+      // A flat waveform: decoded, so the sound check ran, but it hints at nothing.
+      component.peaks.set({
+        durationMs: 602_000,
+        resolution: 100,
+        data: new Float32Array(120_400),
+      });
       let done: Promise<void> = Promise.resolve();
       modal.confirm.and.callFake(((options: { nzOnOk: () => Promise<void> }) => {
         done = options.nzOnOk();

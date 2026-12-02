@@ -27,6 +27,8 @@ export class TimingReviewDrawerComponent {
   /** Unreviewed ayahs that are not suspects — what "approve the rest" would approve. */
   readonly nonSuspectCount = input(0);
   readonly canEdit = input(false);
+  /** False until the waveform is decoded: without it the sound check has not run on any ayah. */
+  readonly soundChecked = input(true);
   readonly rtl = input(false);
 
   readonly closed = output<void>();
