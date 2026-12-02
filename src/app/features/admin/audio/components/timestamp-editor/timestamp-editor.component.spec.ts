@@ -1121,6 +1121,34 @@ describe('TimestampEditorComponent', () => {
       expect(timestamps.setReview).not.toHaveBeenCalled();
     });
 
+    it('shortcuts stay quiet while a dialog is open', () => {
+      const dialog = document.createElement('div');
+      dialog.className = 'ant-modal-wrap';
+      document.body.appendChild(dialog);
+      spyOn(component, 'save').and.resolveTo();
+      component.selectAyah(component.reviewRows()[0]);
+      try {
+        key('s', { metaKey: true });
+        key('a');
+        key('.');
+
+        expect(component.save).not.toHaveBeenCalled();
+        expect(timestamps.setReview).not.toHaveBeenCalled();
+        expect(component.dirty()).toBeFalse();
+      } finally {
+        dialog.remove();
+      }
+    });
+
+    it('Esc with the review drawer open leaves the selection alone', () => {
+      component.selectAyah(component.reviewRows()[0]);
+      component.reviewDrawerOpen.set(true);
+
+      key('Escape');
+
+      expect(component.selectedAyahKey()).toBe('1:1');
+    });
+
     it('Cmd+Z / Cmd+Shift+Z / Ctrl+Y undo and redo', () => {
       component.selectMarker('ayah-2-start');
       component.nudge(-100);
