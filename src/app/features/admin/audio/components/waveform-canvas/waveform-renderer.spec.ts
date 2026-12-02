@@ -78,6 +78,7 @@ const THEME: WaveformTheme = {
   suspect: 'suspect',
   flagged: 'flagged',
   played: 'played',
+  repetition: 'repetition',
 };
 
 function marker(id: string, ms: number, overrides: Partial<EditorMarker> = {}): EditorMarker {
@@ -378,6 +379,18 @@ describe('WaveformRenderer', () => {
       });
       expect(texts).toContain('⚠ 1');
       expect(texts).toContain('2');
+    });
+
+    it('draws a time ruler when asked', () => {
+      const { texts } = drawn({ ruler: true });
+      expect(texts).toEqual(['0:00', '0:01']);
+    });
+
+    it('a repetition region uses the repetition token', () => {
+      const { rects } = drawn({
+        regions: [{ ayah: 1, startMs: 100, endMs: 500, tint: 'repetition', selected: false }],
+      });
+      expect(rects.some((r) => r.fill === 'repetition')).toBeTrue();
     });
 
     it('approved region uses the approved token', () => {
