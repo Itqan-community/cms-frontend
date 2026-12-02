@@ -3,7 +3,7 @@ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalService } from 'ng-zorro-antd/modal';
-import { Subject, of, throwError } from 'rxjs';
+import { ReplaySubject, Subject, of, throwError } from 'rxjs';
 import { AdminAuthService } from '../../../services/admin-auth.service';
 import { RecitationsService } from '../../../recitations/services/recitations.service';
 import type { RecitationSurahTrackListItem } from '../../../recitations/models/recitation-tracks.models';
@@ -690,19 +690,28 @@ describe('TimestampEditorComponent', () => {
     });
 
     describe('approving an edited ayah before saving', () => {
+      type ReviewAnswer =
+        ReturnType<typeof timestamps.setReview> extends import('rxjs').Observable<infer T>
+          ? T
+          : never;
+      const accepted = (keys: string[], status: ReviewAnswer['ayahs'][number]['reviewStatus']) => ({
+        ayahs: keys.map((k) => ({
+          ayahKey: k,
+          reviewStatus: status,
+          reviewedBy: 'Me',
+          reviewedAt: 't',
+        })),
+        reviewedCount: keys.length,
+        timedCount: 2,
+      });
+      /** Answers for the next review calls, in order; later calls succeed at once. */
+      let pending: Subject<ReviewAnswer>[];
+
       beforeEach(async () => {
         await setup({ recitation: 'sample-recitation' });
-        timestamps.setReview.and.callFake((_id, keys, status) =>
-          of({
-            ayahs: keys.map((k) => ({
-              ayahKey: k,
-              reviewStatus: status,
-              reviewedBy: 'Me',
-              reviewedAt: 't',
-            })),
-            reviewedCount: keys.length,
-            timedCount: 2,
-          })
+        pending = [];
+        timestamps.setReview.and.callFake(
+          (_id, keys, status) => pending.shift() ?? of(accepted(keys, status))
         );
         // The server resets an approved ayah whose times change, so the save answers unreviewed.
         timestamps.saveTrackTimings.and.returnValue(of(saved(9_900)));
@@ -758,6 +767,62 @@ describe('TimestampEditorComponent', () => {
         await component.save();
 
         expect(timestamps.setReview).toHaveBeenCalledTimes(1);
+      });
+
+      describe('with a flag still on its way', () => {
+        let approval: Subject<ReviewAnswer>;
+        let flag: Subject<ReviewAnswer>;
+
+        beforeEach(() => {
+          approval = new ReplaySubject<ReviewAnswer>(1);
+          flag = new ReplaySubject<ReviewAnswer>(1);
+          pending = [approval, flag];
+          component.selectMarker('ayah-2-start');
+          component.nudge(-100);
+        });
+
+        const startAll = () => {
+          const approving = component.approve(component.reviewRows()[1]);
+          component.toggleFlag(component.reviewRows()[1]);
+          return { approving, saving: component.save() };
+        };
+
+        it('the save waits for it, and a flag that lands is not overwritten by a replay', async () => {
+          const { approving, saving } = startAll();
+          approval.next(accepted(['1:2'], 'approved'));
+          approval.complete();
+          await approving;
+          await new Promise((resolve) => setTimeout(resolve));
+
+          expect(timestamps.saveTrackTimings).not.toHaveBeenCalled();
+
+          flag.next(accepted(['1:2'], 'flagged'));
+          flag.complete();
+          await saving;
+
+          expect(timestamps.saveTrackTimings).toHaveBeenCalledTimes(1);
+          expect(timestamps.setReview.calls.allArgs().map((a) => a[2])).toEqual([
+            'approved',
+            'flagged',
+          ]);
+        });
+
+        it('a flag that fails leaves the approval to replay after the save', async () => {
+          const { approving, saving } = startAll();
+          approval.next(accepted(['1:2'], 'approved'));
+          approval.complete();
+          await approving;
+          flag.error(new Error('down'));
+          await saving;
+
+          expect(timestamps.setReview.calls.mostRecent().args).toEqual([
+            12,
+            ['1:2'],
+            'approved',
+            'rev-2',
+          ]);
+          expect(component.reviewRows()[1].ayah.reviewStatus).toBe('approved');
+        });
       });
 
       it('drops the approval when the ayah is edited again before saving', async () => {
@@ -955,31 +1020,12 @@ describe('TimestampEditorComponent', () => {
       timestamps.setReview.and.returnValues(first, reviewOk(['1:2'], 'approved'));
 
       const failing = component.approve(component.reviewRows()[0]);
-      await component.approve(component.reviewRows()[1]);
+      const second = component.approve(component.reviewRows()[1]);
       first.error(new Error('down'));
-      await failing;
+      await Promise.all([failing, second]);
 
       expect(component.reviewRows()[0].ayah.reviewStatus).toBe('unreviewed');
       expect(component.reviewRows()[1].ayah.reviewStatus).toBe('approved');
-    });
-
-    it('a review answered late does not undo a later one on the same ayah', async () => {
-      const approval = new Subject<never>();
-      const flag = new Subject<
-        ReturnType<typeof reviewOk> extends import('rxjs').Observable<infer T> ? T : never
-      >();
-      timestamps.setReview.and.returnValues(approval, flag);
-      const row = component.reviewRows()[0];
-
-      const approving = component.approve(row);
-      component.toggleFlag(row);
-      reviewOk(['1:1'], 'flagged').subscribe((r) => flag.next(r));
-      flag.complete();
-      await fixture.whenStable();
-      approval.error(new Error('down'));
-      await approving;
-
-      expect(component.reviewRows()[0].ayah.reviewStatus).toBe('flagged');
     });
 
     it('a review refused as stale opens the reload dialog and rolls back', async () => {
@@ -999,12 +1045,52 @@ describe('TimestampEditorComponent', () => {
       let flag: Subject<Answer>;
 
       beforeEach(() => {
-        approval = new Subject<Answer>();
-        flag = new Subject<Answer>();
+        approval = new ReplaySubject<Answer>(1);
+        flag = new ReplaySubject<Answer>(1);
         timestamps.setReview.and.returnValues(approval, flag);
       });
 
       const status = () => component.reviewRows()[0].ayah.reviewStatus;
+      // Queued requests go out on later microtasks; a timer lets them all run.
+      const settled = () => new Promise((resolve) => setTimeout(resolve));
+      const answer = (subject: Subject<Answer>, state: 'approved' | 'flagged') => {
+        reviewOk(['1:1'], state).subscribe((r) => subject.next(r));
+        subject.complete();
+      };
+
+      it('reaches the server one review at a time, in the order asked', async () => {
+        const row = component.reviewRows()[0];
+        const approving = component.approve(row);
+        component.toggleFlag(row);
+        await settled();
+
+        expect(timestamps.setReview).toHaveBeenCalledTimes(1);
+        expect(status()).toBe('flagged');
+
+        answer(approval, 'approved');
+        await approving;
+        await settled();
+
+        expect(timestamps.setReview).toHaveBeenCalledTimes(2);
+        expect(timestamps.setReview.calls.mostRecent().args[2]).toBe('flagged');
+        expect(status()).toBe('flagged'); // the approval's answer does not hide the queued flag
+        answer(flag, 'flagged');
+        await settled();
+        expect(status()).toBe('flagged');
+      });
+
+      it('a failed review does not undo a later one on the same ayah', async () => {
+        const row = component.reviewRows()[0];
+        const approving = component.approve(row);
+        component.toggleFlag(row);
+
+        approval.error(new Error('down'));
+        await approving;
+        answer(flag, 'flagged');
+        await settled();
+
+        expect(status()).toBe('flagged');
+      });
 
       it('both failing leaves the last confirmed state, not an unconfirmed approval', async () => {
         const row = component.reviewRows()[0];
@@ -1014,89 +1100,66 @@ describe('TimestampEditorComponent', () => {
         approval.error(new Error('down'));
         await approving;
         flag.error(new Error('down'));
-        await fixture.whenStable();
+        await settled();
 
         expect(status()).toBe('unreviewed');
       });
 
-      it('an earlier approval that succeeds after the later flag failed is shown', async () => {
+      it('an approval that succeeded is shown when the flag after it fails', async () => {
         const row = component.reviewRows()[0];
         const approving = component.approve(row);
         component.toggleFlag(row);
 
-        flag.error(new Error('down'));
-        await fixture.whenStable();
-        reviewOk(['1:1'], 'approved').subscribe((answer) => approval.next(answer));
-        approval.complete();
+        answer(approval, 'approved');
         await approving;
-
-        expect(status()).toBe('approved');
-      });
-
-      it('a reload while a review is pending is not undone by that review failing', async () => {
-        const row = component.reviewRows()[0];
-        timestamps.setReview.and.returnValue(flag);
-        component.toggleFlag(row);
-        const reloaded: TrackTimings = {
-          ...REVIEW_TIMINGS,
-          revision: 'rev-2',
-          ayahs: REVIEW_TIMINGS.ayahs.map((a, i) =>
-            i === 0 ? { ...a, reviewStatus: 'approved' } : a
-          ),
-        };
-        timestamps.loadTrackTimings.and.returnValue(of(reloaded));
-        await (
-          component as unknown as { loadTimestamps(reload: boolean): Promise<void> }
-        ).loadTimestamps(true);
-
         flag.error(new Error('down'));
-        await fixture.whenStable();
+        await settled();
 
         expect(status()).toBe('approved');
       });
 
-      const reloadFlaggedAt = async (reviewedAt: string) => {
+      it('a reload waits for a pending review and then shows the reloaded state', async () => {
+        timestamps.setReview.and.returnValue(flag);
+        component.toggleFlag(component.reviewRows()[0]);
         timestamps.loadTrackTimings.and.returnValue(
           of({
             ...REVIEW_TIMINGS,
             revision: 'rev-2',
             ayahs: REVIEW_TIMINGS.ayahs.map((a, i) =>
-              i === 0 ? { ...a, reviewStatus: 'flagged' as const, reviewedAt } : a
+              i === 0 ? { ...a, reviewStatus: 'approved' as const } : a
             ),
           })
         );
-        await (
+        timestamps.loadTrackTimings.calls.reset();
+        const reloading = (
           component as unknown as { loadTimestamps(reload: boolean): Promise<void> }
         ).loadTimestamps(true);
-      };
-      const approvedAt = (reviewedAt: string): Answer => ({
-        ayahs: [{ ayahKey: '1:1', reviewStatus: 'approved', reviewedBy: 'Me', reviewedAt }],
-        reviewedCount: 1,
-        timedCount: 7,
-      });
+        await settled();
 
-      it('a review that succeeds after a newer reload does not replace the reloaded state', async () => {
-        timestamps.setReview.and.returnValue(approval);
-        const approving = component.approve(component.reviewRows()[0]);
-        await reloadFlaggedAt('2026-12-02T10:00:05Z');
+        expect(timestamps.loadTrackTimings).not.toHaveBeenCalled();
 
-        approval.next(approvedAt('2026-12-02T10:00:00Z'));
-        approval.complete();
-        await approving;
-
-        expect(status()).toBe('flagged');
-      });
-
-      it('a review that succeeds after an older reload is shown', async () => {
-        timestamps.setReview.and.returnValue(approval);
-        const approving = component.approve(component.reviewRows()[0]);
-        await reloadFlaggedAt('2026-12-02T10:00:00Z');
-
-        approval.next(approvedAt('2026-12-02T10:00:05Z'));
-        approval.complete();
-        await approving;
+        flag.error(new Error('down'));
+        await reloading;
 
         expect(status()).toBe('approved');
+      });
+
+      it('a reload keeps showing a review queued behind it', async () => {
+        const answerLater = new Subject<TrackTimings>();
+        timestamps.loadTrackTimings.and.returnValue(answerLater);
+        const reloading = (
+          component as unknown as { loadTimestamps(reload: boolean): Promise<void> }
+        ).loadTimestamps(true);
+        timestamps.setReview.and.returnValue(flag);
+        component.toggleFlag(component.reviewRows()[0]);
+
+        answerLater.next(REVIEW_TIMINGS);
+        answerLater.complete();
+        await reloading;
+        await settled();
+
+        expect(status()).toBe('flagged');
+        expect(timestamps.setReview).toHaveBeenCalledTimes(1);
       });
     });
 
