@@ -2720,7 +2720,10 @@
           "BEFORE_START": "Outside the audio: set before the track starts.",
           "END_BEFORE_START": "Ends at {{at}}, before it starts at {{other}}.",
           "ZERO_LENGTH": "No length: starts at {{other}} and ends at {{at}}.",
-          "OVERLAP": "Overlaps ayah {{surah}}:{{previous}}: starts at {{at}}, before that ayah ends at {{other}}."
+          "OVERLAP": "Overlaps ayah {{surah}}:{{previous}}: starts at {{at}}, before that ayah ends at {{other}}.",
+          "WHERE_WORD": "Word {{label}}",
+          "WHERE_SENTENCE": "Sentence {{label}}",
+          "OVERLAP_UNIT": "Overlaps {{previous}}: starts at {{at}}, before it ends at {{other}}."
         },
         "PLAY": "Play",
         "PAUSE": "Pause",

@@ -40,6 +40,7 @@ import type {
   AyahReviewRow,
   EditorMarker,
   RepetitionRow,
+  MarkerIssue,
   ReviewStatus,
   TimingAyah,
   TimingLevel,
@@ -410,6 +411,28 @@ export class TimestampEditorComponent implements OnInit {
       this.durationMs() > 0 ? this.durationMs() : Number.POSITIVE_INFINITY
     )
   );
+
+  /**
+   * Each fault at the level being edited, spelled out for the list above the waveform: what is
+   * wrong, where, and when. Words and sentences are named by their label.
+   */
+  readonly issueRows = computed(() => {
+    const surah = this.track()?.surah_number ?? null;
+    const level = this.level();
+    const labels = new Map(
+      this.activeMarkers().map((m) => [m.ayah, m.label ?? String(m.ayah)] as const)
+    );
+    return this.activeIssues().map((issue) => ({
+      issue,
+      ...describeIssue(issue, surah, level, (unit) => labels.get(unit) ?? String(unit)),
+    }));
+  });
+
+  /** Jumps to the boundary an issue names and selects it, ready to drag or nudge. */
+  goToIssue(issue: MarkerIssue): void {
+    const marker = this.activeMarkers().find((m) => m.id === issue.markerId);
+    if (marker) this.playFromMarker(marker);
+  }
 
   /** Ayah rows for the list beside the transport, in recitation order. */
   readonly ayahRows = computed(() => groupByAyah(this.markers()));
@@ -2089,4 +2112,51 @@ function writePref(key: string, value: string): void {
   } catch {
     // Private mode or blocked storage: the preference simply is not remembered.
   }
+}
+
+/** Translation keys and params that say what an issue is and which boundary it is on. */
+function describeIssue(
+  issue: MarkerIssue,
+  surah: number | null,
+  level: TimingLevel,
+  labelOf: (unit: number) => string
+): {
+  whereKey: string;
+  whereParams: Record<string, unknown>;
+  whatKey: string;
+  whatParams: Record<string, unknown>;
+} {
+  const prefix = 'ADMIN.AUDIO.TIMESTAMPS.ISSUE.';
+  const surahLabel = surah ?? '?';
+  const whereKey =
+    issue.ayah == null
+      ? issue.markerId === 'surah-start'
+        ? 'WHERE_SURAH_START'
+        : 'WHERE_SURAH_END'
+      : level === 'word'
+        ? 'WHERE_WORD'
+        : level === 'sentence'
+          ? 'WHERE_SENTENCE'
+          : 'WHERE_AYAH';
+  const whatKeys: Record<MarkerIssue['reason'], string> = {
+    'out-of-range': issue.ms < 0 ? 'BEFORE_START' : 'PAST_END',
+    'end-before-start': 'END_BEFORE_START',
+    'zero-length': 'ZERO_LENGTH',
+    overlap: level === 'ayah' ? 'OVERLAP' : 'OVERLAP_UNIT',
+  };
+
+  return {
+    whereKey: prefix + whereKey,
+    whereParams:
+      level === 'ayah' || issue.ayah == null
+        ? { surah: surahLabel, ayah: issue.ayah }
+        : { surah: surahLabel, ayah: issue.ayah, label: labelOf(issue.ayah) },
+    whatKey: prefix + whatKeys[issue.reason],
+    whatParams: {
+      at: formatTimestamp(issue.ms),
+      other: formatTimestamp(issue.otherMs),
+      surah: surahLabel,
+      previous: level === 'ayah' ? issue.previousAyah : labelOf(issue.previousAyah ?? 0),
+    },
+  };
 }
