@@ -2888,7 +2888,8 @@
           "SENTENCE_START_NOT_BEFORE_END": "الجملة تنتهي قبل أن تبدأ",
           "SENTENCE_END_AFTER_TRACK": "الجملة تنتهي بعد نهاية الصوت",
           "SENTENCE_OVERLAP": "الجملة تتداخل مع جارتها",
-          "SENTENCE_AYAHS_INVALID": "آيات الجملة غير صحيحة"
+          "SENTENCE_AYAHS_INVALID": "آيات الجملة غير صحيحة",
+          "DUPLICATE_WORD": "الكلمة أُرسلت مرتين"
         },
         "LEVELS": {
           "LABEL": "مستوى التوقيت",
