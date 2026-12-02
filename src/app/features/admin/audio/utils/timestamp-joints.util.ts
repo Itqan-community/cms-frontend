@@ -77,3 +77,18 @@ export function drawnHandle(markers: readonly EditorMarker[], id: string): strin
   if (marker?.kind !== 'ayah-end') return id;
   return jointPartner(markers, id) ?? id;
 }
+
+/**
+ * The closing edges hidden behind a joint, found in one pass (the canvas recomputes this on
+ * every drag frame; asking `jointPartner` per edge would scan the list once per ayah).
+ */
+export function hiddenJointEnds(markers: readonly EditorMarker[]): Set<string> {
+  const byId = new Map(markers.map((m) => [m.id, m]));
+  const hidden = new Set<string>();
+  for (const marker of markers) {
+    if (marker.kind !== 'ayah-end' || marker.ayah == null) continue;
+    const next = byId.get(`ayah-${marker.ayah + 1}-start`);
+    if (next && Math.abs(next.ms - marker.ms) <= JOINT_MS) hidden.add(marker.id);
+  }
+  return hidden;
+}
