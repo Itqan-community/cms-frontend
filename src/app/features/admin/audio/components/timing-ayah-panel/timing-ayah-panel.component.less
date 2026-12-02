@@ -124,4 +124,37 @@
       color: var(--timing-suspect);
     }
   }
+
+  &__sentences {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__sentence {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    width: 100%;
+    padding: 4px 8px;
+    border: 1px solid var(--admin-border-300);
+    border-radius: 6px;
+    background: var(--admin-surface-white);
+    color: var(--admin-text-900);
+    font-size: 15px;
+    text-align: start;
+    cursor: pointer;
+
+    &--repetition {
+      border-color: var(--timing-repetition);
+    }
+  }
+
+  &__sentence-index {
+    font-size: 11px;
+    color: var(--admin-text-500);
+  }
 }
