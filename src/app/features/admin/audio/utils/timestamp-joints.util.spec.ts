@@ -80,8 +80,8 @@ describe('moveHandle', () => {
 });
 
 describe('nearestHandle', () => {
-  it('nearestHandle counts a joint once', () => {
-    expect(nearestHandle(JOINED, 10_005)).toBe('ayah-1-end');
+  it('nearestHandle counts a joint once, by the edge the canvas draws', () => {
+    expect(nearestHandle(JOINED, 10_005)).toBe('ayah-2-start');
   });
 
   it('returns the closest lone edge', () => {
