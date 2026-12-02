@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { NgIcon } from '@ng-icons/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { NzButtonModule } from 'ng-zorro-antd/button';
-import { NzToolTipModule } from 'ng-zorro-antd/tooltip';
 import type { AyahReviewRow } from '../../models/audio-timestamps.models';
 import { formatTimestamp } from '../../utils/timestamp-format.util';
 
@@ -13,7 +12,7 @@ import { formatTimestamp } from '../../utils/timestamp-format.util';
 @Component({
   selector: 'app-timing-ayah-panel',
   standalone: true,
-  imports: [NgIcon, TranslateModule, NzButtonModule, NzToolTipModule],
+  imports: [NgIcon, TranslateModule, NzButtonModule],
   templateUrl: './timing-ayah-panel.component.html',
   styleUrl: './timing-ayah-panel.component.less',
   changeDetection: ChangeDetectionStrategy.OnPush,
