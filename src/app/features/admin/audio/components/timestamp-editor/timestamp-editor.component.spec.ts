@@ -745,6 +745,28 @@ describe('TimestampEditorComponent', () => {
       expect(component.dirty()).toBeTrue();
     });
 
+    it('a refused word or sentence is named by its place', async () => {
+      await setup({ recitation: 'sample-recitation' });
+      const message = TestBed.inject(NzMessageService) as jasmine.SpyObj<NzMessageService>;
+      timestamps.saveTrackTimings.and.returnValue(
+        throwError(
+          () =>
+            new TimingsInvalidError([
+              { ayahKey: '1:2', code: 'word_overlap', level: 'word', order: 3 },
+              { ayahKey: '1:2', code: 'sentence_overlap', level: 'sentence', index: 4 },
+            ])
+        )
+      );
+      component.selectMarker('ayah-2-start');
+      component.nudge(-100);
+
+      await component.save();
+
+      const text = message.error.calls.mostRecent().args[0] as string;
+      expect(text).toContain('1:2 · 3');
+      expect(text).toContain('#4');
+    });
+
     it('does not call the API when nothing has changed', async () => {
       await setup({ recitation: 'sample-recitation' });
 
