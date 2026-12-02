@@ -111,6 +111,7 @@ describe('TimestampEditorComponent', () => {
           useValue: jasmine.createSpyObj<NzMessageService>('NzMessageService', [
             'success',
             'error',
+            'info',
           ]),
         },
         { provide: NzModalService, useValue: modal },
@@ -1097,6 +1098,27 @@ describe('TimestampEditorComponent', () => {
 
       expect(approveAndNext).not.toHaveBeenCalled();
       expect(timestamps.setReview).toHaveBeenCalledWith(12, ['1:1'], 'approved');
+    });
+
+    it('review keys act on the selected ayah only, not the one playing', () => {
+      const message = TestBed.inject(NzMessageService) as jasmine.SpyObj<NzMessageService>;
+      playback().positionMs.set(12_000); // inside ayah 2, nothing selected
+
+      key('a');
+      key('A', { shiftKey: true });
+      key('f');
+
+      expect(timestamps.setReview).not.toHaveBeenCalled();
+      expect(message.info).toHaveBeenCalled();
+    });
+
+    it('an untimed ayah is never sent for review', async () => {
+      const untimed = component.reviewRows().find((r) => r.ayah.ayahKey === '1:3')!;
+
+      expect(await component.approve(untimed)).toBeFalse();
+      component.toggleFlag(untimed);
+
+      expect(timestamps.setReview).not.toHaveBeenCalled();
     });
 
     it('Cmd+Z / Cmd+Shift+Z / Ctrl+Y undo and redo', () => {

@@ -380,6 +380,12 @@ export class TimestampEditorComponent implements OnInit {
     return this.reviewRows().find((row) => row.ayah.ayahKey === key) ?? null;
   });
 
+  /** The ayah the reviewer picked (not merely the one playing). */
+  readonly selectedRow = computed(() => {
+    const key = this.selectedAyahKey();
+    return key == null ? null : (this.reviewRows().find((row) => row.ayah.ayahKey === key) ?? null);
+  });
+
   readonly regions = computed<AyahRegion[]>(() => {
     const selected = this.selectedAyahKey();
     return this.reviewRows()
@@ -988,6 +994,13 @@ export class TimestampEditorComponent implements OnInit {
 
   /** Optimistic: the list updates at once and rolls back if the server refuses. */
   private async review(keys: string[], status: ReviewStatus): Promise<boolean> {
+    // Only timed ayahs have a review state; the server refuses the rest.
+    const timed = new Set(
+      this.ayahs()
+        .filter((a) => a.startMs != null)
+        .map((a) => a.ayahKey)
+    );
+    keys = keys.filter((key) => timed.has(key));
     const track = this.track();
     if (!track || keys.length === 0 || !this.canEdit()) return false;
 
@@ -1081,9 +1094,11 @@ export class TimestampEditorComponent implements OnInit {
     b: () => this.playEdge(),
     n: () => this.goToSuspect(1),
     N: () => this.goToSuspect(-1),
-    a: () => void this.approve(),
-    A: () => void this.approveAndNext(),
-    f: () => this.toggleFlag(),
+    // Review keys need a picked ayah: following the playing one, a press just as an ayah ends
+    // would review the next.
+    a: () => this.withSelectedRow((row) => void this.approve(row)),
+    A: () => this.withSelectedRow(() => void this.approveAndNext()),
+    f: () => this.withSelectedRow((row) => this.toggleFlag(row)),
     '?': () => this.shortcutsOpen.update((open) => !open),
     Escape: () => {
       if (this.looping()) this.playback.pause();
@@ -1113,6 +1128,12 @@ export class TimestampEditorComponent implements OnInit {
     { keys: '⌘S', label: 'SAVE' },
     { keys: 'Esc', label: 'ESCAPE' },
   ];
+
+  private withSelectedRow(action: (row: AyahReviewRow) => void): void {
+    const row = this.selectedRow();
+    if (row) action(row);
+    else this.message.info(this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.REVIEW.SELECT_FIRST'));
+  }
 
   /** ↑ / ↓: the previous / next ayah, selected and sought to. */
   private stepAyah(direction: 1 | -1): void {

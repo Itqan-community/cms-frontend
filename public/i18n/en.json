@@ -2837,7 +2837,8 @@
           "APPROVE_NON_SUSPECTS": "Approve the {{count}} unreviewed ayahs that look fine",
           "APPROVE_NON_SUSPECTS_TITLE": "Approve {{count}} ayahs?",
           "APPROVE_NON_SUSPECTS_CONTENT": "Every unreviewed ayah without a hint will be marked approved.",
-          "APPROVE_NON_SUSPECTS_WAIT": "Available once the waveform has loaded, since the sound check runs on it."
+          "APPROVE_NON_SUSPECTS_WAIT": "Available once the waveform has loaded, since the sound check runs on it.",
+          "SELECT_FIRST": "Select an ayah first: click it, or move to it with ↑ ↓."
         },
         "SHORTCUTS": {
           "TITLE": "Keyboard shortcuts",
