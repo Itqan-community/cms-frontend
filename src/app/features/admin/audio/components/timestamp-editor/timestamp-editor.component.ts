@@ -313,13 +313,17 @@ export class TimestampEditorComponent implements OnInit {
    */
   private readonly approvedUnsaved = new Map<string, string>();
   /**
-   * The pending review request per ayah (the latest one sent). While one is pending the screen
-   * shows its optimistic state; when it settles the ayah falls back to the server's answer.
+   * The latest review asked for per ayah, until it settles. While it is pending the screen shows
+   * its optimistic status; when it settles the ayah shows what the server confirmed.
    */
-  private readonly reviewOwner = new Map<string, number>();
+  private readonly reviewOwner = new Map<string, { ticket: number; status: ReviewStatus }>();
   private reviewTicket = 0;
-  /** Bumped by every new baseline, so a review sent before a reload can tell it is older. */
-  private timingsGeneration = 0;
+  /**
+   * Reviews, saves and reloads reach the server one at a time, in the order asked: each answer
+   * is then newer than the one before, and none is sent against a baseline being replaced.
+   */
+  private serverQueue: Promise<unknown> = Promise.resolve();
+  private serverQueueLength = 0;
   /** Each ayah's review state as the server last confirmed it: what a failed review returns to. */
   private readonly confirmedReview = new Map<
     string,
@@ -899,7 +903,11 @@ export class TimestampEditorComponent implements OnInit {
    * Boundary data is loaded separately and failure is not fatal: an admin can still play the
    * track and see its metadata.
    */
-  private async loadTimestamps(reload = false): Promise<void> {
+  private loadTimestamps(reload = false): Promise<void> {
+    return this.serialize(() => this.fetchTimestamps(reload));
+  }
+
+  private async fetchTimestamps(reload: boolean): Promise<void> {
     const track = this.track();
     if (!track) return;
 
@@ -929,9 +937,6 @@ export class TimestampEditorComponent implements OnInit {
   private adoptTimings(timings: TrackTimings): void {
     this.gesture = null;
     this.approvedUnsaved.clear();
-    // A new baseline: reviews still in flight no longer own their ayahs.
-    this.timingsGeneration++;
-    this.reviewOwner.clear();
     this.confirmedReview.clear();
     for (const a of timings.ayahs) {
       this.confirmedReview.set(a.ayahKey, {
@@ -940,7 +945,13 @@ export class TimestampEditorComponent implements OnInit {
         reviewedAt: a.reviewedAt,
       });
     }
-    this.ayahs.set(timings.ayahs);
+    // Reviews asked for meanwhile are queued behind this answer: they keep showing until sent.
+    this.ayahs.set(
+      timings.ayahs.map((a) => {
+        const pending = this.reviewOwner.get(a.ayahKey);
+        return pending && a.startMs != null ? { ...a, reviewStatus: pending.status } : a;
+      })
+    );
     this.revision = timings.revision;
     this.markers.set(buildMarkers(toTrackTimestamps(this.track()?.id ?? 0, timings.ayahs)));
     const words = sortWords(timings.words ?? []);
@@ -1558,8 +1569,19 @@ export class TimestampEditorComponent implements OnInit {
 
     this.saving.set(true);
     try {
+      // Waits for reviews asked for before it: their outcome decides which approvals to replay.
+      const reapprove = await this.serialize(() => this.sendSave(track.id));
+      if (reapprove.length > 0) await this.review(reapprove, 'approved');
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  /** Saves the draft; answers the ayahs whose approval the save reset and should be replayed. */
+  private async sendSave(trackId: number): Promise<string[]> {
+    try {
       const saved = await firstValueFrom(
-        this.timestamps.saveTrackTimings(track.id, this.revision, this.changedRows(), {
+        this.timestamps.saveTrackTimings(trackId, this.revision, this.changedRows(), {
           words: changedWordRows(this.words(), this.wordMarkerList()),
           sentences: sentencesChanged(this.sentences(), this.loadedSentences())
             ? sentenceRows(this.sentences())
@@ -1579,7 +1601,7 @@ export class TimestampEditorComponent implements OnInit {
       this.adoptTimings(saved);
       this.selectedId.set(selected);
       this.message.success(this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.MESSAGES.SAVE_OK'));
-      if (reapprove.length > 0) await this.review(reapprove, 'approved');
+      return reapprove;
     } catch (error) {
       if (error instanceof TimingsConflictError) {
         this.confirmReloadAfterConflict();
@@ -1588,9 +1610,17 @@ export class TimestampEditorComponent implements OnInit {
       } else {
         this.message.error(this.errorMessage(error, 'MESSAGES.SAVE_ERROR'));
       }
-    } finally {
-      this.saving.set(false);
+      return [];
     }
+  }
+
+  /** Runs `task` after every server call queued before it (see `serverQueue`). */
+  private serialize<T>(task: () => Promise<T>): Promise<T> {
+    // An idle queue starts the call at once, so a lone request goes out synchronously.
+    const run = this.serverQueueLength === 0 ? task() : this.serverQueue.then(task, task);
+    this.serverQueueLength++;
+    this.serverQueue = run.catch(() => undefined).finally(() => this.serverQueueLength--);
+    return run;
   }
 
   /** Unsaved times of the edited ayahs, by key. */
@@ -1761,7 +1791,7 @@ export class TimestampEditorComponent implements OnInit {
   }
 
   /** Optimistic: the list updates at once and rolls back if the server refuses. */
-  private async review(keys: string[], status: ReviewStatus): Promise<boolean> {
+  private review(keys: string[], status: ReviewStatus): Promise<boolean> {
     // Only timed ayahs have a review state; the server refuses the rest.
     const timed = new Set(
       this.ayahs()
@@ -1770,56 +1800,56 @@ export class TimestampEditorComponent implements OnInit {
     );
     keys = keys.filter((key) => timed.has(key));
     const track = this.track();
-    if (!track || keys.length === 0 || !this.canEdit()) return false;
+    if (!track || keys.length === 0 || !this.canEdit()) return Promise.resolve(false);
 
     const wanted = new Set(keys);
     // The times being approved are the ones on screen now, not after edits made meanwhile.
     const approvedTimes = this.unsavedTimes();
-    // The latest review of an ayah owns it until it settles; an older one settling meanwhile
-    // only updates what the server confirmed.
     const ticket = ++this.reviewTicket;
-    for (const key of keys) this.reviewOwner.set(key, ticket);
-    const owned = (key: string) => this.reviewOwner.get(key) === ticket;
-    const generation = this.timingsGeneration;
+    for (const key of keys) this.reviewOwner.set(key, { ticket, status });
     this.ayahs.update((ayahs) =>
       ayahs.map((a) =>
         wanted.has(a.ayahKey) && a.startMs != null ? { ...a, reviewStatus: status } : a
       )
     );
+    return this.serialize(() => this.sendReview(track.id, keys, status, ticket, approvedTimes));
+  }
+
+  private async sendReview(
+    trackId: number,
+    keys: string[],
+    status: ReviewStatus,
+    ticket: number,
+    approvedTimes: Map<string, string>
+  ): Promise<boolean> {
+    const owned = (key: string) => this.reviewOwner.get(key)?.ticket === ticket;
     try {
       const result = await firstValueFrom(
-        this.timestamps.setReview(track.id, keys, status, this.revision)
+        this.timestamps.setReview(trackId, keys, status, this.revision)
       );
       const shown = new Map<string, ReviewUpdate>();
       for (const update of result.ayahs) {
-        // Sent before a reload: the reloaded state wins unless this review was saved after it.
-        if (generation !== this.timingsGeneration) {
-          const current = this.confirmedReview.get(update.ayahKey)?.reviewedAt;
-          if (!update.reviewedAt || (current && update.reviewedAt <= current)) continue;
-        }
-        const confirmed = {
+        const key = update.ayahKey;
+        // Answers arrive in the order the server applied them, so each is the latest confirmed.
+        this.confirmedReview.set(key, {
           reviewStatus: update.reviewStatus,
           reviewedBy: update.reviewedBy,
           reviewedAt: update.reviewedAt,
-        };
-        this.confirmedReview.set(update.ayahKey, confirmed);
-        // Shown unless a newer review of the ayah is still pending (its result comes later).
-        if (owned(update.ayahKey) || !this.reviewOwner.has(update.ayahKey)) {
-          shown.set(update.ayahKey, update);
-        }
-        if (owned(update.ayahKey)) this.reviewOwner.delete(update.ayahKey);
-      }
-      for (const key of keys) {
-        if (!shown.has(key)) continue;
+        });
+        // An approval of unsaved times is replayed by the save that resets it; any other
+        // outcome ends that.
         const times = approvedTimes.get(key);
-        if (status === 'approved' && times) this.approvedUnsaved.set(key, times);
+        if (update.reviewStatus === 'approved' && times) this.approvedUnsaved.set(key, times);
         else this.approvedUnsaved.delete(key);
+        // Shown unless a newer review of the ayah is still queued (its answer comes later).
+        if (owned(key) || !this.reviewOwner.has(key)) shown.set(key, update);
+        if (owned(key)) this.reviewOwner.delete(key);
       }
       this.ayahs.update((ayahs) => ayahs.map((a) => ({ ...a, ...(shown.get(a.ayahKey) ?? {}) })));
       return true;
     } catch (error) {
       // Owned ayahs return to what the server last confirmed (not to an unconfirmed optimistic
-      // state another pending review left on screen).
+      // state another queued review left on screen).
       const back = keys.filter(owned);
       for (const key of back) this.reviewOwner.delete(key);
       const restore = new Set(back);
