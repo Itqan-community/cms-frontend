@@ -1,5 +1,11 @@
 import type { EditorMarker, TrackTimestamps } from '../models/audio-timestamps.models';
-import { JOINT_MS, jointPartner, moveHandle, nearestHandle } from './timestamp-joints.util';
+import {
+  JOINT_MS,
+  hiddenJointEnds,
+  jointPartner,
+  moveHandle,
+  nearestHandle,
+} from './timestamp-joints.util';
 import { MIN_MARKER_GAP_MS, buildMarkers } from './timestamp-markers.util';
 
 const DURATION_MS = 60_000;
@@ -91,5 +97,18 @@ describe('nearestHandle', () => {
 
   it('returns null without markers', () => {
     expect(nearestHandle([], 1_000)).toBeNull();
+  });
+});
+
+describe('hiddenJointEnds', () => {
+  it('lists the closing edge of every joint, and nothing else', () => {
+    expect([...hiddenJointEnds(JOINED)]).toEqual(['ayah-1-end']);
+  });
+
+  it('agrees with jointPartner on every edge', () => {
+    const hidden = hiddenJointEnds(JOINED);
+    for (const m of JOINED) {
+      expect(hidden.has(m.id)).toBe(m.kind === 'ayah-end' && jointPartner(JOINED, m.id) !== null);
+    }
   });
 });

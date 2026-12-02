@@ -62,6 +62,7 @@ import {
 import { AudioPlayback, PLAYBACK_RATES, type PlaybackRate } from '../../utils/audio-playback';
 import {
   drawnHandle,
+  hiddenJointEnds,
   jointPartner,
   moveHandle,
   nearestHandle,
@@ -304,7 +305,8 @@ export class TimestampEditorComponent implements OnInit {
   /** The canvas draws a joint as one handle: the closing edge of a joined pair is hidden. */
   readonly canvasMarkers = computed(() => {
     const markers = this.markers();
-    return markers.filter((m) => m.kind !== 'ayah-end' || !jointPartner(markers, m.id));
+    const hidden = hiddenJointEnds(markers);
+    return markers.filter((m) => !hidden.has(m.id));
   });
 
   /** The ayahs with their edited (live) times, so hints follow the edits as they happen. */
