@@ -601,6 +601,60 @@ describe('TimestampEditorComponent', () => {
       expect(component.dirty()).toBeTrue();
     });
 
+    describe('approving an edited ayah before saving', () => {
+      beforeEach(async () => {
+        await setup({ recitation: 'sample-recitation' });
+        timestamps.setReview.and.callFake((_id, keys, status) =>
+          of({
+            ayahs: keys.map((k) => ({
+              ayahKey: k,
+              reviewStatus: status,
+              reviewedBy: 'Me',
+              reviewedAt: 't',
+            })),
+            reviewedCount: keys.length,
+            timedCount: 2,
+          })
+        );
+        // The server resets an approved ayah whose times change, so the save answers unreviewed.
+        timestamps.saveTrackTimings.and.returnValue(of(saved(9_900)));
+      });
+
+      it('keeps the approval given after the edit', async () => {
+        component.selectMarker('ayah-2-start');
+        component.nudge(-100);
+        await component.approve(component.reviewRows()[1]);
+
+        await component.save();
+
+        expect(timestamps.setReview.calls.mostRecent().args).toEqual([12, ['1:2'], 'approved']);
+        expect(component.reviewRows()[1].ayah.reviewStatus).toBe('approved');
+      });
+
+      it('lets an edit made after the approval reset it', async () => {
+        await component.approve(component.reviewRows()[1]);
+        component.selectMarker('ayah-2-start');
+        component.nudge(-100);
+
+        await component.save();
+
+        expect(timestamps.setReview).toHaveBeenCalledTimes(1);
+        expect(component.reviewRows()[1].ayah.reviewStatus).toBe('unreviewed');
+      });
+
+      it('drops the approval when the ayah is edited again before saving', async () => {
+        component.selectMarker('ayah-2-start');
+        component.nudge(-200);
+        await component.approve(component.reviewRows()[1]);
+        component.selectMarker('ayah-2-start');
+        component.nudge(100);
+
+        await component.save();
+
+        expect(timestamps.setReview).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it('does not call the API when nothing has changed', async () => {
       await setup({ recitation: 'sample-recitation' });
 
