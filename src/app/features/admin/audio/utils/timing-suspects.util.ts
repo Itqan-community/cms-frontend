@@ -46,7 +46,8 @@ const MIN_TIMED_FOR_DURATION = 5;
 const DURATION_FREE_RATIO = 1.6;
 const PROFILE_WINDOW_MS = 100;
 
-const ARABIC_LETTER = /[ء-يٱ]/g;
+// U+0621–U+064A without U+0640 (tatweel, a stretch mark, not a letter), plus alef wasla.
+const ARABIC_LETTER = /[\u0621-\u063F\u0641-\u064A\u0671]/g;
 const ARABIC_MARKS = /[ً-ٰٟۖ-ۭ]/g;
 
 /** Letters of an ayah, without tashkeel and Quranic marks — the length the recitation scales with. */
