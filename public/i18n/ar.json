@@ -1910,7 +1910,12 @@
       },
       "FILTERS": {
         "STATUS": "الحالة",
-        "REPORTER_ID": "معرّف المُبلّغ"
+        "REPORTER_ID": "معرّف المُبلّغ",
+        "SOURCE": "المصدر",
+        "SOURCES": {
+          "FANAR": "من فنار",
+          "APP": "من التطبيقات"
+        }
       },
       "STATUS": {
         "PENDING": "قيد الانتظار",
