@@ -452,6 +452,7 @@
       [sensitivity]="sensitivity()"
       [nonSuspectCount]="nonSuspectUnreviewed().length"
       [canEdit]="canEdit()"
+      [soundChecked]="!!peaks()"
       [rtl]="isRtl()"
       (closed)="reviewDrawerOpen.set(false)"
       (goTo)="selectAyah($event)"

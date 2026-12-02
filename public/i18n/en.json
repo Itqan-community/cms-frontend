@@ -2837,7 +2837,8 @@
           "GO_TO": "Go to",
           "APPROVE_NON_SUSPECTS": "Approve the {{count}} unreviewed ayahs that look fine",
           "APPROVE_NON_SUSPECTS_TITLE": "Approve {{count}} ayahs?",
-          "APPROVE_NON_SUSPECTS_CONTENT": "Every unreviewed ayah without a hint will be marked approved."
+          "APPROVE_NON_SUSPECTS_CONTENT": "Every unreviewed ayah without a hint will be marked approved.",
+          "APPROVE_NON_SUSPECTS_WAIT": "Available once the waveform has loaded, since the sound check runs on it."
         },
         "SHORTCUTS": {
           "TITLE": "Keyboard shortcuts",

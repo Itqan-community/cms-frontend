@@ -944,7 +944,9 @@ export class TimestampEditorComponent implements OnInit {
     if (next) this.selectAyah(next);
   }
 
+  /** Only once the waveform is in: before that no ayah has had its sound check. */
   approveNonSuspects(): void {
+    if (!this.peaks()) return;
     const keys = this.nonSuspectUnreviewed().map((r) => r.ayah.ayahKey);
     if (keys.length === 0) return;
     this.modal.confirm({
