@@ -26,8 +26,11 @@
     }
 
     @if (r.ayah.reviewedBy && r.ayah.reviewStatus !== 'unreviewed') {
-      <p class="ayah-panel__hint">
-        {{ 'ADMIN.AUDIO.TIMESTAMPS.PANEL.REVIEWED_BY' | translate: { name: r.ayah.reviewedBy } }}
+      <p class="ayah-panel__hint ayah-panel__reviewed">
+        {{
+          'ADMIN.AUDIO.TIMESTAMPS.PANEL.REVIEWED_BY'
+            | translate: { name: r.ayah.reviewedBy, when: reviewedWhen() }
+        }}
       </p>
     }
 

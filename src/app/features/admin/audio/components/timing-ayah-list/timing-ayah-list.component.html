@@ -45,8 +45,11 @@
         <span class="ayah-list__text" dir="rtl" lang="ar">{{ preview(row.ayah.text) }}</span>
         <span class="ayah-list__meta admin-mono">
           @if (row.ayah.startMs !== null) {
-            {{ formatMs(row.ayah.startMs).slice(3) }}
-            <span class="ayah-list__duration">{{ durationSeconds(row) }}</span>
+            <span dir="ltr" [title]="durationSeconds(row)"
+              >{{ formatMs(row.ayah.startMs).slice(3) }}–{{
+                row.ayah.endMs !== null ? formatMs(row.ayah.endMs).slice(3) : ''
+              }}</span
+            >
           } @else {
             {{ 'ADMIN.AUDIO.TIMESTAMPS.LIST.UNTIMED' | translate }}
           }
