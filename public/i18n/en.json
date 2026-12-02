@@ -2737,7 +2737,7 @@
         },
         "WAVEFORM": "Waveform",
         "WAVEFORM_LOADING": "Decoding audio…",
-        "WAVEFORM_HINT": "Drag a boundary to move it. Click the waveform to seek. Ctrl/Cmd + scroll to zoom.",
+        "WAVEFORM_HINT": "Drag a boundary to move it. Click or drag on the waveform to scrub. Ctrl/Cmd or Alt + scroll to zoom. Shift + scroll, a sideways swipe or Alt + drag moves along the timeline.",
         "ZOOM_IN": "Zoom in",
         "ZOOM_OUT": "Zoom out",
         "ZOOM_RESET": "Fit track"

@@ -2,8 +2,10 @@ import type { EditorMarker } from '../models/audio-timestamps.models';
 import {
   MIN_VIEW_MS,
   clampView,
+  followPlayhead,
   markerAtX,
   msToX,
+  panByPixels,
   panView,
   viewAround,
   visibleMarkers,
@@ -153,6 +155,63 @@ describe('panView and viewAround', () => {
     expect(viewAround({ startMs: 20_000, endMs: 30_000 }, DURATION_MS, 1_000)).toEqual({
       startMs: 0,
       endMs: 10_000,
+    });
+  });
+});
+
+describe('panByPixels', () => {
+  it('moves the view by the time the pixels cover at the current zoom', () => {
+    // 10 s across 1,000 px: 100 px is one second.
+    expect(panByPixels({ startMs: 10_000, endMs: 20_000 }, DURATION_MS, 100, WIDTH)).toEqual({
+      startMs: 11_000,
+      endMs: 21_000,
+    });
+  });
+
+  it('moves earlier for a negative delta and stops at the start of the track', () => {
+    expect(panByPixels({ startMs: 500, endMs: 10_500 }, DURATION_MS, -200, WIDTH)).toEqual({
+      startMs: 0,
+      endMs: 10_000,
+    });
+  });
+
+  it('leaves the view alone before the canvas has a width', () => {
+    const view = { startMs: 10_000, endMs: 20_000 };
+
+    expect(panByPixels(view, DURATION_MS, 100, 0)).toBe(view);
+  });
+});
+
+describe('followPlayhead', () => {
+  it('keeps the same view while the playhead is on screen', () => {
+    const view = { startMs: 10_000, endMs: 20_000 };
+
+    expect(followPlayhead(view, DURATION_MS, 15_000)).toBe(view);
+    expect(followPlayhead(view, DURATION_MS, 20_000)).toBe(view);
+  });
+
+  it('pages forward when the playhead runs off the right edge, keeping the zoom', () => {
+    expect(followPlayhead({ startMs: 10_000, endMs: 20_000 }, DURATION_MS, 20_500)).toEqual({
+      startMs: 19_500,
+      endMs: 29_500,
+    });
+  });
+
+  it('pages back when the playhead moves before the left edge', () => {
+    expect(followPlayhead({ startMs: 10_000, endMs: 20_000 }, DURATION_MS, 9_000)).toEqual({
+      startMs: 0,
+      endMs: 10_000,
+    });
+    expect(followPlayhead({ startMs: 30_000, endMs: 40_000 }, DURATION_MS, 25_000)).toEqual({
+      startMs: 16_000,
+      endMs: 26_000,
+    });
+  });
+
+  it('stays inside the track near its end', () => {
+    expect(followPlayhead({ startMs: 40_000, endMs: 50_000 }, DURATION_MS, 59_000)).toEqual({
+      startMs: 50_000,
+      endMs: 60_000,
     });
   });
 });
