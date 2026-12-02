@@ -104,4 +104,46 @@ describe('WaveformCanvasComponent', () => {
 
     expect(seeks).toEqual([11_000, 12_500]);
   });
+
+  it('shift-drag emits unlink true', () => {
+    const drags: { markerId: string; ms: number; unlink: boolean }[] = [];
+    component.markerDragged.subscribe((e) => drags.push(e));
+    fixture.componentRef.setInput('markers', [
+      { id: 'ayah-2-start', kind: 'ayah-start', ayah: 2, ms: 15_000, originalMs: 15_000 },
+    ]);
+    fixture.detectChanges();
+
+    pointer('pointerdown', 500, { button: 0 });
+    pointer('pointermove', 520, { shiftKey: true });
+    pointer('pointermove', 530);
+
+    expect(drags.map((d) => d.unlink)).toEqual([true, false]);
+    expect(drags[0]).toEqual(jasmine.objectContaining({ markerId: 'ayah-2-start', ms: 15_200 }));
+  });
+
+  it('three signal changes in one frame draw once', async () => {
+    const internals = component as unknown as {
+      renderer: { draw: (scene: unknown) => void } | null;
+      pendingFrame: number | null;
+    };
+    expect(internals.renderer).toBeTruthy();
+    await new Promise((resolve) => requestAnimationFrame(resolve)); // flush the first paint
+    const draw = spyOn(internals.renderer!, 'draw');
+    const frames: (number | null)[] = [];
+
+    for (const change of [
+      () => fixture.componentRef.setInput('playheadMs', 11_000),
+      () => fixture.componentRef.setInput('playheadMs', 12_000),
+      () => fixture.componentRef.setInput('selectedId', 'ayah-2-start'),
+    ]) {
+      change();
+      fixture.detectChanges();
+      frames.push(internals.pendingFrame);
+    }
+
+    // Nothing is painted synchronously, and all three changes share one scheduled frame.
+    expect(draw).not.toHaveBeenCalled();
+    expect(frames[0]).not.toBeNull();
+    expect(new Set(frames).size).toBe(1);
+  });
 });

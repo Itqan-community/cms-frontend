@@ -2,6 +2,7 @@ import type { EditorMarker } from '../../models/audio-timestamps.models';
 import { msToX, visibleMarkers, type WaveformView } from '../../utils/waveform-geometry.util';
 import { groupByAyah } from '../../utils/timestamp-markers.util';
 import { peaksForWindow, type WaveformPeaks } from '../../utils/waveform-peaks.util';
+import { formatTimestamp } from '../../utils/timestamp-format.util';
 
 /**
  * Turns a scene into pixels. Framework-free on purpose: it takes a 2D context and plain data,
@@ -27,6 +28,22 @@ export interface WaveformTheme {
   playhead: string;
   /** Tint filling the silence between two ayahs — where a correct boundary belongs. */
   pauseBand: string;
+  /** Review tints for ayah regions. */
+  approved: string;
+  suspect: string;
+  flagged: string;
+  /** Trace colour left of the playhead (already heard). */
+  played: string;
+}
+
+/** How an ayah region is tinted: its review state, or a suspect hint while unreviewed. */
+export type RegionTint = 'neutral' | 'approved' | 'suspect' | 'flagged';
+
+export interface AyahRegion {
+  startMs: number;
+  endMs: number;
+  tint: RegionTint;
+  selected: boolean;
 }
 
 /** Everything needed to draw one frame. */
@@ -36,6 +53,10 @@ export interface WaveformScene {
   selectedId: string | null;
   playheadMs: number;
   view: WaveformView;
+  /** Ayah spans tinted by review state; omitted means no tint. */
+  regions?: readonly AyahRegion[];
+  /** Time readout over the handle being dragged. */
+  dragBadge?: { ms: number; unlinked: boolean } | null;
 }
 
 /** Below this spacing, ayah labels would overlap, so they are dropped rather than stacked. */
@@ -84,6 +105,13 @@ const PLAYHEAD_WIDTH_PX = 2;
 const PLAYHEAD_FOOT_WIDTH_PX = 8;
 
 const LABEL_FONT = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+
+const REGION_ALPHA = 0.14;
+const REGION_SELECTED_BORDER_PX = 2;
+const BADGE_FONT = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+const BADGE_HEIGHT = 18;
+/** Just under the handles, so the readout never hides an ayah number. */
+const BADGE_TOP = HANDLE_TOP + HANDLE_HEIGHT + 4;
 const LABEL_PADDING_X = 5;
 
 export class WaveformRenderer {
@@ -118,10 +146,74 @@ export class WaveformRenderer {
     if (this.width <= 0 || this.height <= 0) return;
 
     this.drawBackground();
+    this.drawRegions(scene);
     this.drawPauseBands(scene);
     this.drawTrace(scene);
     this.drawMarkers(scene);
     this.drawPlayhead(scene);
+    this.drawDragBadge(scene);
+  }
+
+  /** A light wash per ayah in its review colour, and a frame around the selected ayah. */
+  private drawRegions({ regions, view }: WaveformScene): void {
+    if (!regions?.length) return;
+
+    for (const region of regions) {
+      if (region.endMs < view.startMs || region.startMs > view.endMs) continue;
+      const from = Math.max(0, msToX(region.startMs, view, this.width));
+      const to = Math.min(this.width, msToX(region.endMs, view, this.width));
+      if (to <= from) continue;
+
+      const colour = this.regionColour(region.tint);
+      if (colour) {
+        this.ctx.save();
+        this.ctx.globalAlpha = REGION_ALPHA;
+        this.ctx.fillStyle = colour;
+        this.ctx.fillRect(from, 0, to - from, this.height);
+        this.ctx.restore();
+      }
+      if (region.selected) {
+        this.ctx.fillStyle = this.theme.markerSelected;
+        this.ctx.fillRect(from, 0, to - from, REGION_SELECTED_BORDER_PX);
+        this.ctx.fillRect(
+          from,
+          this.height - REGION_SELECTED_BORDER_PX,
+          to - from,
+          REGION_SELECTED_BORDER_PX
+        );
+      }
+    }
+  }
+
+  private regionColour(tint: RegionTint): string | null {
+    switch (tint) {
+      case 'approved':
+        return this.theme.approved;
+      case 'suspect':
+        return this.theme.suspect;
+      case 'flagged':
+        return this.theme.flagged;
+      default:
+        return null;
+    }
+  }
+
+  /** `mm:ss.mmm` over the dragged handle; a different fill when the joint is being split. */
+  private drawDragBadge({ dragBadge, view }: WaveformScene): void {
+    if (!dragBadge) return;
+    const text = formatTimestamp(dragBadge.ms);
+    this.ctx.font = BADGE_FONT;
+    const width = this.ctx.measureText(text).width + LABEL_PADDING_X * 2;
+    const x = msToX(dragBadge.ms, view, this.width);
+    const left = clamp(x - width / 2, 0, Math.max(0, this.width - width));
+
+    this.ctx.fillStyle = dragBadge.unlinked ? this.theme.suspect : this.theme.markerSelected;
+    this.fillRoundedRect(left, BADGE_TOP, width, BADGE_HEIGHT, HANDLE_RADIUS);
+    this.ctx.fillStyle = this.theme.selectedLabel;
+    this.ctx.textBaseline = 'middle';
+    this.ctx.textAlign = 'center';
+    this.ctx.fillText(text, left + width / 2, BADGE_TOP + BADGE_HEIGHT / 2 + 0.5);
+    this.ctx.textAlign = 'left';
   }
 
   private drawBackground(): void {
@@ -170,17 +262,21 @@ export class WaveformRenderer {
    * One column per CSS pixel. When peaks are unavailable — a track too large to decode, or a
    * host without CORS — the baseline alone is drawn and the markers remain fully editable.
    */
-  private drawTrace({ peaks, view }: WaveformScene): void {
+  private drawTrace({ peaks, view, playheadMs }: WaveformScene): void {
     if (!peaks) return;
 
     const columns = Math.floor(this.width);
     const values = peaksForWindow(peaks, view.startMs, view.endMs, columns);
     const mid = this.height / 2;
     const scale = this.height / 2;
+    // Columns left of the playhead have been heard; they take the "played" colour.
+    const playedColumns =
+      playheadMs > view.startMs ? Math.floor(msToX(playheadMs, view, this.width)) : 0;
 
-    this.ctx.fillStyle = this.theme.trace;
+    this.ctx.fillStyle = playedColumns > 0 ? this.theme.played : this.theme.trace;
 
     for (let column = 0; column < columns; column++) {
+      if (column === playedColumns) this.ctx.fillStyle = this.theme.trace;
       const min = values[column * 2];
       const max = values[column * 2 + 1];
       const top = mid - max * scale;
