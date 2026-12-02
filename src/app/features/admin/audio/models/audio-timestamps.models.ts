@@ -47,6 +47,8 @@ export interface EditorMarker {
   ms: number;
   /** Value as loaded, kept so the UI can show accumulated drift and detect dirtiness. */
   originalMs: number;
+  /** Handle text when it is not the ayah number (`2:3` for a word, `12` for a sentence). */
+  label?: string;
 }
 
 /** A rule violation found by `validateMarkers` — surfaced before save, never auto-fixed. */
