@@ -245,6 +245,54 @@ describe('AudioPlayback frame loop and ranges', () => {
     expect(playback.looping()).toBeTrue();
   });
 
+  it('a pause from outside (media keys, the element) ends the range', () => {
+    const frames = manualFrames();
+    const { media, playback } = playing(frames);
+    playback.playRange(1_000, 2_000, { loop: true });
+    playback.onPlay();
+
+    media.paused = true;
+    playback.onPause();
+
+    expect(playback.rangeActive()).toBeFalse();
+    expect(playback.looping()).toBeFalse();
+  });
+
+  it('a loop that runs to the end of the media starts over', () => {
+    const frames = manualFrames();
+    const media = fakeMedia({ duration: 60 }) as ReturnType<typeof fakeMedia> & { ended: boolean };
+    const playback = new AudioPlayback(frames.scheduler);
+    playback.attach(media);
+    playback.onLoadedMetadata();
+    playback.playRange(59_000, 60_400, { loop: true });
+    playback.onPlay();
+
+    media.currentTime = 60;
+    media.paused = true;
+    media.ended = true;
+    playback.onPause();
+
+    expect(playback.looping()).toBeTrue();
+    expect(media.currentTime).toBe(59);
+    expect(media.plays).toBe(2);
+  });
+
+  it('a range past the media end stops at the media end', () => {
+    const frames = manualFrames();
+    const media = fakeMedia({ duration: 60 });
+    const playback = new AudioPlayback(frames.scheduler);
+    playback.attach(media);
+    playback.onLoadedMetadata();
+    playback.playRange(59_000, 60_400);
+    playback.onPlay();
+
+    media.currentTime = 60;
+    frames.step();
+
+    expect(playback.rangeActive()).toBeFalse();
+    expect(playback.positionMs()).toBe(60_000);
+  });
+
   it('seek outside range cancels it', () => {
     const frames = manualFrames();
     const { playback } = playing(frames);
