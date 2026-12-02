@@ -3,7 +3,7 @@ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalService } from 'ng-zorro-antd/modal';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { AdminAuthService } from '../../../services/admin-auth.service';
 import { RecitationsService } from '../../../recitations/services/recitations.service';
 import type { RecitationSurahTrackListItem } from '../../../recitations/models/recitation-tracks.models';
@@ -653,6 +653,31 @@ describe('TimestampEditorComponent', () => {
 
         expect(timestamps.setReview).toHaveBeenCalledTimes(1);
       });
+    });
+
+    it('holds edits while a save is in flight', async () => {
+      await setup({ recitation: 'sample-recitation' });
+      const answer = new Subject<TrackTimings & { changed: string[] }>();
+      timestamps.saveTrackTimings.and.returnValue(answer);
+      component.selectMarker('ayah-2-start');
+      component.nudge(-100);
+
+      const saving = component.save();
+      // The answer replaces every marker, so anything moved now would silently vanish.
+      expect(component.canMoveMarkers()).toBeFalse();
+      component.nudge(-100);
+      component.onMarkerDragged({ markerId: 'ayah-1-end', ms: 8_000, unlink: false });
+      component.undo();
+      component.discardChanges();
+      expect(component.markers().find((m) => m.id === 'ayah-2-start')?.ms).toBe(9_900);
+      expect(component.markers().find((m) => m.id === 'ayah-1-end')?.ms).toBe(9_000);
+
+      answer.next(saved(9_900));
+      answer.complete();
+      await saving;
+
+      expect(component.canMoveMarkers()).toBeTrue();
+      expect(component.dirty()).toBeFalse();
     });
 
     it('does not call the API when nothing has changed', async () => {
