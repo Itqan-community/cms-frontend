@@ -6,9 +6,14 @@ import { callerShowsErrors } from '../../../../core/interceptors/caller-shows-er
 import type {
   ReviewResult,
   ReviewStatus,
+  SentenceRowIn,
   TimingAyah,
+  TimingLevel,
   TimingRowIn,
+  TimingSentence,
+  TimingWord,
   TrackTimings,
+  WordRowIn,
 } from '../models/audio-timestamps.models';
 
 interface TrackTimingAyahOut {
@@ -20,6 +25,29 @@ interface TrackTimingAyahOut {
   review_status: ReviewStatus | null;
   reviewed_by: string | null;
   reviewed_at: string | null;
+  confidence?: number | null;
+}
+
+interface TrackTimingWordOut {
+  ayah_key: string;
+  order: number;
+  position: number | null;
+  text: string;
+  start_ms: number;
+  end_ms: number;
+  confidence: number | null;
+  repetition_type: string;
+}
+
+interface TrackTimingSentenceOut {
+  index: number;
+  start_ayah: number;
+  end_ayah: number;
+  text: string;
+  start_ms: number;
+  end_ms: number;
+  confidence: number | null;
+  repetition_type: string;
 }
 
 interface TrackTimingsOut {
@@ -30,6 +58,9 @@ interface TrackTimingsOut {
   duration_ms: number | null;
   revision: string;
   ayahs: TrackTimingAyahOut[];
+  levels?: TimingLevel[];
+  words?: TrackTimingWordOut[];
+  sentences?: TrackTimingSentenceOut[];
 }
 
 interface TrackTimingsReviewOut {
@@ -50,11 +81,29 @@ export type TimingIssueCode =
   | 'duplicate_ayah'
   | 'start_not_before_end'
   | 'end_after_track'
-  | 'overlap';
+  | 'overlap'
+  | 'word_not_found'
+  | 'word_start_not_before_end'
+  | 'word_end_after_track'
+  | 'word_overlap'
+  | 'word_outside_ayah'
+  | 'sentence_start_not_before_end'
+  | 'sentence_end_after_track'
+  | 'sentence_overlap'
+  | 'sentence_ayahs_invalid';
 
-/** 400 `validation_error` with the ayahs the server refused and why. */
+/** One refused unit: its ayah, why, and for a word or sentence which one. */
+export interface TimingIssue {
+  ayahKey: string;
+  code: TimingIssueCode;
+  level?: TimingLevel;
+  order?: number;
+  index?: number;
+}
+
+/** 400 `validation_error` with the units the server refused and why. */
 export class TimingsInvalidError extends Error {
-  constructor(readonly issues: { ayahKey: string; code: TimingIssueCode }[]) {
+  constructor(readonly issues: TimingIssue[]) {
     super('timings invalid');
   }
 }
@@ -78,12 +127,31 @@ export class AudioTimestampsService {
   saveTrackTimings(
     trackId: number,
     revision: string,
-    rows: TimingRowIn[]
+    rows: TimingRowIn[],
+    finer: { words?: WordRowIn[]; sentences?: SentenceRowIn[] | null } = {}
   ): Observable<TrackTimings & { changed: string[] }> {
-    const body = {
+    const body: Record<string, unknown> = {
       revision,
       ayahs: rows.map((r) => ({ ayah_key: r.ayahKey, start_ms: r.startMs, end_ms: r.endMs })),
     };
+    if (finer.words?.length) {
+      body['words'] = finer.words.map((w) => ({
+        ayah_key: w.ayahKey,
+        order: w.order,
+        start_ms: w.startMs,
+        end_ms: w.endMs,
+      }));
+    }
+    // Sentences go as the whole list: a split or merge renumbers them.
+    if (finer.sentences) {
+      body['sentences'] = finer.sentences.map((s) => ({
+        start_ayah: s.startAyah,
+        end_ayah: s.endAyah,
+        start_ms: s.startMs,
+        end_ms: s.endMs,
+        text: s.text,
+      }));
+    }
     return this.http
       .put<TrackTimingsOut & { changed: string[] }>(this.timingsUrl(trackId), body, {
         context: callerShowsErrors(),
@@ -131,6 +199,36 @@ function toTrackTimings(out: TrackTimingsOut): TrackTimings {
     durationMs: out.duration_ms,
     revision: out.revision,
     ayahs: out.ayahs.map(toTimingAyah),
+    levels: out.levels ?? (out.ayahs.some((a) => a.start_ms != null) ? ['ayah'] : []),
+    words: (out.words ?? []).map(toTimingWord),
+    sentences: (out.sentences ?? []).map(toTimingSentence),
+  };
+}
+
+function toTimingWord(w: TrackTimingWordOut): TimingWord {
+  return {
+    ayahKey: w.ayah_key,
+    ayahNumber: Number(w.ayah_key.split(':')[1]),
+    order: w.order,
+    position: w.position,
+    text: w.text,
+    startMs: w.start_ms,
+    endMs: w.end_ms,
+    confidence: w.confidence,
+    repetitionType: w.repetition_type ?? '',
+  };
+}
+
+function toTimingSentence(s: TrackTimingSentenceOut): TimingSentence {
+  return {
+    index: s.index,
+    startAyah: s.start_ayah,
+    endAyah: s.end_ayah,
+    text: s.text,
+    startMs: s.start_ms,
+    endMs: s.end_ms,
+    confidence: s.confidence,
+    repetitionType: s.repetition_type ?? '',
   };
 }
 
@@ -144,6 +242,7 @@ function toTimingAyah(a: TrackTimingAyahOut): TimingAyah {
     reviewStatus: a.review_status,
     reviewedBy: a.reviewed_by,
     reviewedAt: a.reviewed_at,
+    confidence: a.confidence ?? null,
   };
 }
 
@@ -156,11 +255,26 @@ function asInvalid(error: unknown): TimingsInvalidError | null {
   const body = error.error as { error_name?: string; extra?: unknown } | null;
   if (body?.error_name !== 'validation_error' || !Array.isArray(body.extra)) return null;
   const issues = body.extra.filter(
-    (item): item is { ayah_key: string; code: TimingIssueCode } =>
-      typeof item?.ayah_key === 'string' && typeof item?.code === 'string'
+    (
+      item
+    ): item is {
+      ayah_key: string;
+      code: TimingIssueCode;
+      level?: TimingLevel;
+      order?: number;
+      index?: number;
+    } => typeof item?.ayah_key === 'string' && typeof item?.code === 'string'
   );
   return issues.length > 0 && issues.length === body.extra.length
-    ? new TimingsInvalidError(issues.map((i) => ({ ayahKey: i.ayah_key, code: i.code })))
+    ? new TimingsInvalidError(
+        issues.map((i) => ({
+          ayahKey: i.ayah_key,
+          code: i.code,
+          ...(i.level ? { level: i.level } : {}),
+          ...(i.order != null ? { order: i.order } : {}),
+          ...(i.index != null ? { index: i.index } : {}),
+        }))
+      )
     : null;
 }
 
