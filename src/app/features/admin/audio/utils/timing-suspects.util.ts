@@ -12,7 +12,9 @@ export type SuspectReason =
   | 'edge-in-sound'
   | 'duration-outlier'
   | 'too-short'
-  | 'long-gap';
+  | 'long-gap'
+  // Set by the editor from the aligner's own confidence, not detected here.
+  | 'low-confidence';
 
 export interface SuspectFinding {
   reason: SuspectReason;

@@ -39,6 +39,7 @@ import type {
   AyahListFilter,
   AyahReviewRow,
   EditorMarker,
+  RepetitionRow,
   ReviewStatus,
   TimingAyah,
   TimingLevel,
@@ -179,6 +180,8 @@ const PREF_KEYS = {
 
 /** Confidence thresholds (percent) the reviewer can pick. */
 export const CONFIDENCE_THRESHOLDS = [80, 85, 90, 95, 98] as const;
+/** How strongly a low aligner confidence ranks among the hints. */
+const LOW_CONFIDENCE_SEVERITY = 0.7;
 type ConfidenceThreshold = (typeof CONFIDENCE_THRESHOLDS)[number];
 
 /**
@@ -432,21 +435,88 @@ export class TimestampEditorComponent implements OnInit {
     )
   );
 
+  /** Ayahs whose aligner confidence, or any of whose words', is under the threshold. */
+  readonly lowConfidenceAyahs = computed(() => {
+    const threshold = this.confidenceThreshold() / 100;
+    const low = new Set<string>();
+    for (const ayah of this.ayahs()) {
+      if (ayah.confidence != null && ayah.confidence < threshold) low.add(ayah.ayahKey);
+    }
+    for (const word of this.words()) {
+      if (word.confidence != null && word.confidence < threshold) low.add(word.ayahKey);
+    }
+    return low;
+  });
+
   readonly reviewRows = computed<AyahReviewRow[]>(() => {
     const threshold = SENSITIVITY[this.sensitivity()];
     const suspicions = this.suspicions();
+    const lowConfidence = this.lowConfidenceAyahs();
     return this.liveAyahs().map((ayah) => {
       const suspicion = suspicions.get(ayah.ayahKey);
-      const suspect = isSuspect(suspicion, threshold);
+      const low = lowConfidence.has(ayah.ayahKey) && ayah.startMs != null;
+      const suspect = isSuspect(suspicion, threshold) || low;
+      const reasons = isSuspect(suspicion, threshold)
+        ? (suspicion?.findings ?? []).map((f) => ({ reason: f.reason, edge: f.edge }))
+        : [];
+      if (low) reasons.push({ reason: 'low-confidence', edge: null });
       return {
         ayah,
-        severity: suspicion?.severity ?? 0,
-        reasons: suspect
-          ? (suspicion?.findings ?? []).map((f) => ({ reason: f.reason, edge: f.edge }))
-          : [],
+        severity: Math.max(suspicion?.severity ?? 0, low ? LOW_CONFIDENCE_SEVERITY : 0),
+        reasons,
         suspect: suspect && ayah.reviewStatus !== 'approved',
       };
     });
+  });
+
+  /** The panel ayah's words, with their live times. */
+  readonly panelWords = computed(() => {
+    const key = this.panelRow()?.ayah.ayahKey;
+    return key ? this.liveWords().filter((w) => w.ayahKey === key) : [];
+  });
+
+  /**
+   * Repeated stretches, in time order: runs of repeated words of one ayah, or (without word
+   * timings) repeated sentences.
+   */
+  readonly repetitions = computed<RepetitionRow[]>(() => {
+    const rows: RepetitionRow[] = [];
+    const words = this.liveWords();
+    if (words.length > 0) {
+      for (const word of words) {
+        if (!word.repetitionType) continue;
+        const last = rows[rows.length - 1];
+        if (
+          last &&
+          last.ayahKey === word.ayahKey &&
+          last.type === word.repetitionType &&
+          word.startMs - last.endMs < 1_000
+        ) {
+          last.text = `${last.text} ${word.text}`;
+          last.endMs = word.endMs;
+        } else {
+          rows.push({
+            ayahKey: word.ayahKey,
+            text: word.text,
+            type: word.repetitionType,
+            startMs: word.startMs,
+            endMs: word.endMs,
+          });
+        }
+      }
+    } else {
+      for (const sentence of this.sentences()) {
+        if (!sentence.repetitionType) continue;
+        rows.push({
+          ayahKey: this.keyOf(sentence.startAyah),
+          text: sentence.text,
+          type: sentence.repetitionType,
+          startMs: sentence.startMs,
+          endMs: sentence.endMs,
+        });
+      }
+    }
+    return rows.sort((a, b) => a.startMs - b.startMs);
   });
 
   /** Suspects still waiting for a look, in recitation order — what N / Shift+N walk through. */
@@ -523,6 +593,64 @@ export class TimestampEditorComponent implements OnInit {
           : 'neutral',
       selected: selectedUnit === i + 1,
     }));
+  }
+
+  setConfidenceThreshold(threshold: number): void {
+    if (!(CONFIDENCE_THRESHOLDS as readonly number[]).includes(threshold)) return;
+    this.confidenceThreshold.set(threshold as ConfidenceThreshold);
+    writePref(PREF_KEYS.confidence, String(threshold));
+  }
+
+  /** True when the upload carried any aligner confidence. */
+  readonly hasConfidence = computed(
+    () =>
+      this.ayahs().some((a) => a.confidence != null) ||
+      this.words().some((w) => w.confidence != null)
+  );
+
+  playWord(word: TimingWord): void {
+    this.playback.playRange(word.startMs, word.endMs);
+  }
+
+  /** Next (1) or previous (-1) repetition from the playhead, wrapping around (R / Shift+R). */
+  goToRepetition(direction: 1 | -1): void {
+    const rows = this.repetitions();
+    if (rows.length === 0) return;
+    const at = this.playheadMs();
+    const row =
+      direction === 1
+        ? (rows.find((r) => r.startMs > at + 1) ?? rows[0])
+        : ([...rows].reverse().find((r) => r.startMs < at - 1) ?? rows[rows.length - 1]);
+    this.openRepetition(row);
+  }
+
+  /** Seeks to a repetition and selects it (its unit at word or sentence level, else its ayah). */
+  openRepetition(row: RepetitionRow): void {
+    this.gesture = null;
+    this.selectedAyahKey.set(row.ayahKey);
+    const unit = unitAt(this.activeMarkers(), row.startMs + 1);
+    this.selectedId.set(
+      this.level() !== 'ayah' && unit != null
+        ? `ayah-${unit}-start`
+        : this.level() === 'ayah'
+          ? `ayah-${Number(row.ayahKey.split(':')[1])}-start`
+          : null
+    );
+    this.seekTo(row.startMs);
+    this.view.update((view) => viewAround(view, this.durationMs(), row.startMs));
+  }
+
+  /** Edit / reset from the panel: the selected unit, or the panel's ayah at ayah level. */
+  editPanelTimes(): void {
+    this.openEditTimes(this.selectedUnit() ?? this.panelAyahUnit());
+  }
+
+  resetPanelTimes(): void {
+    this.resetUnit(this.selectedUnit() ?? this.panelAyahUnit());
+  }
+
+  private panelAyahUnit(): number | null {
+    return this.level() === 'ayah' ? (this.panelRow()?.ayah.number ?? null) : null;
   }
 
   /** The interface language as a signal, so a switch made while the editor is open applies. */
@@ -1571,6 +1699,8 @@ export class TimestampEditorComponent implements OnInit {
     s: () => this.splitSentence(),
     S: () => this.mergeSentence(),
     c: () => this.centerOnPlayhead(),
+    r: () => this.goToRepetition(1),
+    R: () => this.goToRepetition(-1),
     e: () => this.openEditTimes(),
     '?': () => this.shortcutsOpen.update((open) => !open),
     Escape: () => {
@@ -1600,6 +1730,7 @@ export class TimestampEditorComponent implements OnInit {
     { keys: 'S / ⇧S', label: 'SPLIT_MERGE' },
     { keys: 'E', label: 'EDIT_TIMES' },
     { keys: 'C', label: 'CENTER' },
+    { keys: 'R / ⇧R', label: 'REPETITION' },
     { keys: '⌘Z / ⌘⇧Z', label: 'UNDO' },
     { keys: '⌘S', label: 'SAVE' },
     { keys: 'Esc', label: 'ESCAPE' },

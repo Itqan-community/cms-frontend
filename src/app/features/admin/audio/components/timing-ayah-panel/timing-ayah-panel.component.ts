@@ -4,7 +4,7 @@ import { NgIcon } from '@ng-icons/core';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { map } from 'rxjs';
 import { NzButtonModule } from 'ng-zorro-antd/button';
-import type { AyahReviewRow } from '../../models/audio-timestamps.models';
+import type { AyahReviewRow, TimingWord } from '../../models/audio-timestamps.models';
 import { formatTimestamp } from '../../utils/timestamp-format.util';
 
 /**
@@ -25,6 +25,11 @@ export class TimingAyahPanelComponent {
   readonly looping = input(false);
   /** True when the panel follows playback rather than a selection. */
   readonly following = input(false);
+  /** The ayah's recited words with their live times (empty without word timings). */
+  readonly words = input<readonly TimingWord[]>([]);
+  readonly playheadMs = input(0);
+  /** Confidence below this percentage is marked. */
+  readonly confidenceThreshold = input(90);
 
   readonly playAyah = output<void>();
   readonly loop = output<void>();
@@ -32,12 +37,31 @@ export class TimingAyahPanelComponent {
   readonly approve = output<void>();
   readonly flag = output<void>();
   readonly approveNext = output<void>();
+  readonly playWord = output<TimingWord>();
+  readonly editTimes = output<void>();
+  readonly resetTimes = output<void>();
 
   readonly timed = computed(() => this.row()?.ayah.startMs != null);
   readonly durationMs = computed(() => {
     const ayah = this.row()?.ayah;
     return ayah?.startMs != null && ayah.endMs != null ? ayah.endMs - ayah.startMs : null;
   });
+
+  /** The word under the playhead (karaoke), by its place in `words`. */
+  readonly currentWord = computed(() => {
+    const ms = this.playheadMs();
+    return this.words().findIndex((w) => ms >= w.startMs && ms < w.endMs);
+  });
+
+  /** Aligner confidence as a whole percentage, or null. */
+  readonly confidencePercent = computed(() => {
+    const value = this.row()?.ayah.confidence;
+    return value == null ? null : Math.round(value * 100);
+  });
+
+  isLow(word: TimingWord): boolean {
+    return word.confidence != null && word.confidence * 100 < this.confidenceThreshold();
+  }
 
   private readonly translate = inject(TranslateService);
   private readonly uiLang = toSignal(this.translate.onLangChange.pipe(map((event) => event.lang)), {
