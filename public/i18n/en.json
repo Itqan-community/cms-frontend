@@ -2753,7 +2753,6 @@
         "MESSAGES": {
           "SAVE_OK": "Timestamps saved.",
           "SAVE_ERROR": "Could not save the timestamps. Try again.",
-          "SAVE_REJECTED": "Some of the timestamps were not applied.",
           "REVIEW_ERROR": "Could not save the review. Try again."
         },
         "WAVEFORM": "Waveform",
