@@ -147,6 +147,32 @@ describe('AssetFileStructureComponent', () => {
     expect(cells[3].getAttribute('title')).toBe(long);
   });
 
+  it('switches to a searchable select when there are too many languages for a segmented row', () => {
+    // Arrange: e.g. a tafsir in 23 languages, which overflowed the page as a segmented row
+    const fixture = render('text', 'ar');
+    fixture.componentRef.setInput('languages', ['ar', 'en', 'fr', 'id', 'ur', 'tr']);
+    httpMock.expectOne((r) => r.params.get('language') === 'ar').flush(QA);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    // Assert
+    expect(el.querySelector('nz-segmented')).toBeNull();
+    expect(el.querySelector('nz-select.file-structure__languages--select')).not.toBeNull();
+  });
+
+  it('keeps the segmented row for a few languages', () => {
+    // Arrange
+    const fixture = render('text', 'ar');
+    fixture.componentRef.setInput('languages', ['ar', 'en', 'fr', 'id']);
+    httpMock.expectOne((r) => r.params.get('language') === 'ar').flush(QA);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    // Assert
+    expect(el.querySelectorAll('nz-segmented .ant-segmented-item').length).toBe(4);
+    expect(el.querySelector('nz-select')).toBeNull();
+  });
+
   it('shows no language switch for a single-language asset', () => {
     // Arrange
     const fixture = render('text', 'ar');

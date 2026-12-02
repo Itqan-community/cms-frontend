@@ -4,14 +4,29 @@
       <ng-icon name="lucideFileText" />
       <h3 class="file-structure__title">{{ 'GALLERY.FILE_STRUCTURE.TITLE' | translate }}</h3>
       @if (languageOptions().length > 1) {
-        <nz-segmented
-          class="file-structure__languages"
-          nzSize="small"
-          [attr.aria-label]="'GALLERY.FILE_STRUCTURE.LANGUAGE' | translate"
-          [nzOptions]="languageOptions()"
-          [ngModel]="language()"
-          (ngModelChange)="language.set($event)"
-        ></nz-segmented>
+        @if (languageOptions().length <= maxSegmentedLanguages) {
+          <nz-segmented
+            class="file-structure__languages"
+            nzSize="small"
+            [attr.aria-label]="'GALLERY.FILE_STRUCTURE.LANGUAGE' | translate"
+            [nzOptions]="languageOptions()"
+            [ngModel]="language()"
+            (ngModelChange)="language.set($event)"
+          ></nz-segmented>
+        } @else {
+          <nz-select
+            class="file-structure__languages file-structure__languages--select"
+            nzSize="small"
+            nzShowSearch
+            [attr.aria-label]="'GALLERY.FILE_STRUCTURE.LANGUAGE' | translate"
+            [ngModel]="language()"
+            (ngModelChange)="language.set($event)"
+          >
+            @for (option of languageOptions(); track option.value) {
+              <nz-option [nzValue]="option.value" [nzLabel]="option.label ?? ''"></nz-option>
+            }
+          </nz-select>
+        }
       }
     </div>
     <p class="file-structure__format">
