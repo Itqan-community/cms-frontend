@@ -59,7 +59,7 @@ export class IssueDetailComponent implements OnInit {
   private issueId!: number;
 
   reporterLabel(issue: IssueReportOut): string {
-    return reporterLabel(issue.reporter, this.translate);
+    return reporterLabel(issue, this.translate);
   }
 
   /** "Al-Baqarah 2:255", "Page 12", …; empty when the report has no location. */

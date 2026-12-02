@@ -1971,7 +1971,9 @@
         "REPORTER_TAG": "المُبلِّغ",
         "UNNAMED_AUTHOR": "عضو",
         "DELETED_AUTHOR": "حساب محذوف"
-      }
+      },
+      "REPORTED_VIA": "عبر {{app}}",
+      "REPORTED_VIA_UNKNOWN_APP": "عبر تطبيق"
     },
     "MEMBERS": {
       "TITLE": "إدارة الأعضاء",

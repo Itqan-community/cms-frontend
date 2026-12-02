@@ -1971,7 +1971,9 @@
         "REPORTER_TAG": "Reporter",
         "UNNAMED_AUTHOR": "Member",
         "DELETED_AUTHOR": "Deleted account"
-      }
+      },
+      "REPORTED_VIA": "Via {{app}}",
+      "REPORTED_VIA_UNKNOWN_APP": "Via an app"
     },
     "MEMBERS": {
       "TITLE": "Members",
