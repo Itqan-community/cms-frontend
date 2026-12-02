@@ -1570,8 +1570,12 @@ export class TimestampEditorComponent implements OnInit {
     this.saving.set(true);
     try {
       // Waits for reviews asked for before it: their outcome decides which approvals to replay.
-      const reapprove = await this.serialize(() => this.sendSave(track.id));
-      if (reapprove.length > 0) await this.review(reapprove, 'approved');
+      // The replay goes out in the save's own turn, so a review asked for meanwhile comes after
+      // it and has the last word.
+      await this.serialize(async () => {
+        const reapprove = await this.sendSave(track.id);
+        if (reapprove.length > 0) await this.replayApproval(track.id, reapprove);
+      });
     } finally {
       this.saving.set(false);
     }
@@ -1813,6 +1817,20 @@ export class TimestampEditorComponent implements OnInit {
       )
     );
     return this.serialize(() => this.sendReview(track.id, keys, status, ticket, approvedTimes));
+  }
+
+  /**
+   * Re-approves ayahs a save reset. An ayah with a review still queued keeps showing that one:
+   * the replay only updates what the server confirmed, which is what that review falls back to.
+   */
+  private replayApproval(trackId: number, keys: string[]): Promise<boolean> {
+    const ticket = ++this.reviewTicket;
+    const claimed = new Set(keys.filter((key) => !this.reviewOwner.has(key)));
+    for (const key of claimed) this.reviewOwner.set(key, { ticket, status: 'approved' });
+    this.ayahs.update((ayahs) =>
+      ayahs.map((a) => (claimed.has(a.ayahKey) ? { ...a, reviewStatus: 'approved' } : a))
+    );
+    return this.sendReview(trackId, keys, 'approved', ticket, new Map());
   }
 
   private async sendReview(
