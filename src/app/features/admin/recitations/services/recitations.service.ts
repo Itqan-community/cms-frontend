@@ -303,6 +303,7 @@ export class RecitationsService {
       timing_status: row.timing_status,
       timed_ayahs_count: row.timed_ayahs_count,
       ayahs_count: row.ayahs_count,
+      reviewed_ayahs_count: row.reviewed_ayahs_count ?? 0,
     };
   }
 }
