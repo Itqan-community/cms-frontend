@@ -22,7 +22,12 @@ import {
   type WaveformView,
 } from '../../utils/waveform-geometry.util';
 import type { WaveformPeaks } from '../../utils/waveform-peaks.util';
-import { WaveformRenderer, type WaveformTheme } from './waveform-renderer';
+import {
+  WaveformRenderer,
+  type AyahRegion,
+  type WaveformScene,
+  type WaveformTheme,
+} from './waveform-renderer';
 
 /**
  * Presentational waveform. Draws peaks, boundary markers and the playhead, and reports what
@@ -37,6 +42,8 @@ import { WaveformRenderer, type WaveformTheme } from './waveform-renderer';
 export interface MarkerDragEvent {
   markerId: string;
   ms: number;
+  /** Shift held: move only this edge, splitting a joint. */
+  unlink: boolean;
 }
 
 /** CSS custom properties the theme is read from, so light and dark come for free. */
@@ -52,6 +59,10 @@ const THEME_PROPERTIES: Record<keyof WaveformTheme, string> = {
   labelBackground: '--admin-surface-white',
   playhead: '--color-action-delete',
   pauseBand: '--color-secondary-400',
+  approved: '--timing-approved',
+  suspect: '--timing-suspect',
+  flagged: '--timing-flagged',
+  played: '--timing-played',
 };
 
 const ZOOM_IN_FACTOR = 0.85;
@@ -105,6 +116,8 @@ export class WaveformCanvasComponent {
   readonly view = input.required<WaveformView>();
   readonly editable = input(true);
   readonly ariaLabel = input('Waveform');
+  readonly regions = input<readonly AyahRegion[]>([]);
+  readonly dragBadge = input<{ ms: number; unlinked: boolean } | null>(null);
 
   /** The pointer asked to move playback to this timestamp. */
   readonly seek = output<number>();
@@ -118,21 +131,19 @@ export class WaveformCanvasComponent {
 
   private renderer: WaveformRenderer | null = null;
   private gesture: Gesture | null = null;
+  private pendingFrame: number | null = null;
 
   constructor() {
     afterNextRender(() => this.initialise());
 
     // Signal inputs are read here, so any change to them repaints without manual plumbing.
+    // Several inputs change together during a drag or playback; one paint per frame is enough.
     effect(() => {
-      const scene = {
-        peaks: this.peaks(),
-        markers: this.markers(),
-        selectedId: this.selectedId(),
-        playheadMs: this.playheadMs(),
-        view: this.view(),
-      };
-
-      this.renderer?.draw(scene);
+      this.scene();
+      untracked(() => this.scheduleDraw());
+    });
+    this.destroyRef.onDestroy(() => {
+      if (this.pendingFrame != null) cancelAnimationFrame(this.pendingFrame);
     });
 
     // The palette comes from CSS tokens, so re-read it when the light/dark theme switches.
@@ -176,14 +187,28 @@ export class WaveformCanvasComponent {
     this.redraw();
   }
 
-  private redraw(): void {
-    this.renderer?.draw({
+  private scene(): WaveformScene {
+    return {
       peaks: this.peaks(),
       markers: this.markers(),
       selectedId: this.selectedId(),
       playheadMs: this.playheadMs(),
       view: this.view(),
+      regions: this.regions(),
+      dragBadge: this.dragBadge(),
+    };
+  }
+
+  private scheduleDraw(): void {
+    if (!this.renderer || this.pendingFrame != null) return;
+    this.pendingFrame = requestAnimationFrame(() => {
+      this.pendingFrame = null;
+      this.redraw();
     });
+  }
+
+  private redraw(): void {
+    this.renderer?.draw(this.scene());
   }
 
   /** Resolves theme tokens from CSS, so the canvas follows the app's light/dark palette. */
@@ -233,7 +258,11 @@ export class WaveformCanvasComponent {
 
     switch (gesture.kind) {
       case 'marker':
-        this.markerDragged.emit({ markerId: gesture.markerId, ms: this.msAt(x) });
+        this.markerDragged.emit({
+          markerId: gesture.markerId,
+          ms: this.msAt(x),
+          unlink: event.shiftKey,
+        });
         break;
       case 'scrub':
         this.seek.emit(this.msAt(x));
