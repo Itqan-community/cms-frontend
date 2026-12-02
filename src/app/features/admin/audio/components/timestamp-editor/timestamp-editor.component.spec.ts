@@ -1412,6 +1412,49 @@ describe('TimestampEditorComponent', () => {
       });
     });
 
+    it('the panel gets the sentences of its ayah', () => {
+      component.selectAyah(component.reviewRows()[1]);
+
+      expect(component.panelSentences().map((x) => x.index)).toEqual([2, 3]);
+    });
+
+    it('panel Edit with nothing selected edits the panel ayah’s first unit at this level', () => {
+      component.setLevel('word');
+      component.selectedAyahKey.set('1:2');
+
+      component.editPanelTimes();
+
+      expect(component.editingTimes()?.unit).toBe(3);
+    });
+
+    it('a refused word selects that word', async () => {
+      timestamps.saveTrackTimings.and.returnValue(
+        throwError(
+          () =>
+            new TimingsInvalidError([
+              { ayahKey: '1:2', code: 'word_overlap', level: 'word', order: 2 },
+            ])
+        )
+      );
+      component.setLevel('word');
+      component.selectMarker('ayah-2-start');
+      component.nudge(-100);
+
+      await component.save();
+
+      expect(component.level()).toBe('word');
+      expect(component.selectedId()).toBe('ayah-4-start');
+    });
+
+    it('typed times that had to be adjusted say so', () => {
+      const message = TestBed.inject(NzMessageService) as jasmine.SpyObj<NzMessageService>;
+      component.onEditAt(12_000); // ayah 2: 10 000–19 000; ayah 1 ends at 9 000
+
+      component.applyEditTimes('5', '18');
+
+      expect(message.info).toHaveBeenCalled();
+    });
+
     it('discarding resets every level', () => {
       component.setLevel('word');
       component.selectMarker('ayah-2-start');

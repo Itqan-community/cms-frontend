@@ -115,6 +115,52 @@ describe('TimingAyahPanelComponent', () => {
     });
   });
 
+  it('lists the ayah’s sentences with their text; a click plays one', () => {
+    fixture.componentRef.setInput('sentences', [
+      {
+        index: 4,
+        startAyah: 5,
+        endAyah: 5,
+        text: 'أُوْلَٰٓئِكَ',
+        startMs: 79_800,
+        endMs: 85_000,
+        confidence: null,
+        repetitionType: '',
+      },
+      {
+        index: 5,
+        startAyah: 5,
+        endAyah: 5,
+        text: 'عَلَىٰ هُدٗى',
+        startMs: 85_000,
+        endMs: 91_000,
+        confidence: null,
+        repetitionType: 'mystery_type',
+      },
+    ]);
+    const played = jasmine.createSpy('playSentence');
+    fixture.componentInstance.playSentence.subscribe(played);
+    fixture.detectChanges();
+
+    const items = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+      '.ayah-panel__sentence'
+    );
+    expect(items.length).toBe(2);
+    expect(items[1].textContent).toContain('عَلَىٰ هُدٗى');
+    expect(fixture.componentInstance.repetitionLabel('mystery_type')).toBe('mystery_type');
+    items[0].click();
+    expect(played).toHaveBeenCalledWith(jasmine.objectContaining({ index: 4 }));
+  });
+
+  it('shows a confidence of 0 %', () => {
+    fixture.componentRef.setInput('row', { ...ROW, ayah: { ...ROW.ayah, confidence: 0 } });
+    fixture.detectChanges();
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.ayah-panel__confidence')
+    ).not.toBeNull();
+  });
+
   it('shows the aligner confidence when there is one', () => {
     fixture.componentRef.setInput('row', { ...ROW, ayah: { ...ROW.ayah, confidence: 0.82 } });
     fixture.detectChanges();
