@@ -11,7 +11,10 @@ import { NzTagModule } from 'ng-zorro-antd/tag';
 import { PORTAL_PERMISSIONS } from '../../../constants/portal-permission.constants';
 import { IssueReportOut, IssueReportStatus } from '../../models/issues.models';
 import { IssuesService } from '../../services/issues.service';
-import { IssueCommentsComponent } from '../issue-comments/issue-comments.component';
+import {
+  IssueCommentsComponent,
+  IssueReplyReach,
+} from '../issue-comments/issue-comments.component';
 import { formatIssueContext } from '../../utils/issue-context.util';
 import { reporterLabel } from '../../utils/issue-reporter.util';
 
@@ -57,6 +60,12 @@ export class IssueDetailComponent implements OnInit {
   });
 
   private issueId!: number;
+
+  /** Who the thread's comments reach by email; an older backend without the flag means the reporter. */
+  replyReach(issue: IssueReportOut): IssueReplyReach {
+    if (issue.can_reply_by_email === false) return 'none';
+    return issue.reporter ? 'reporter' : 'app_user';
+  }
 
   reporterLabel(issue: IssueReportOut): string {
     return reporterLabel(issue, this.translate);
