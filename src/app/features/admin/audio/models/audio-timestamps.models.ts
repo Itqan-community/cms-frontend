@@ -51,6 +51,18 @@ export interface EditorMarker {
 
 /** A rule violation found by `validateMarkers` — surfaced before save, never auto-fixed. */
 export interface MarkerIssue {
+  /** The boundary to fix. */
   markerId: string;
-  reason: 'out-of-range' | 'crosses-neighbour' | 'zero-length';
+  reason: 'out-of-range' | 'end-before-start' | 'zero-length' | 'overlap';
+  /** Ayah the boundary belongs to; null for the two surah bounds. */
+  ayah: number | null;
+  /** Where the boundary sits. */
+  ms: number;
+  /**
+   * The time it is at odds with: the range's start (`end-before-start`, `zero-length`), the
+   * previous ayah's end (`overlap`), or the audio edge it lies beyond (`out-of-range`).
+   */
+  otherMs: number;
+  /** For `overlap`: the ayah whose end the boundary starts before. */
+  previousAyah?: number;
 }

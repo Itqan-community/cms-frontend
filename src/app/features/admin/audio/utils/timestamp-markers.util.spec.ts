@@ -305,7 +305,17 @@ describe('validateMarkers', () => {
     );
 
     expect(validateMarkers(markers, DURATION_MS)).toEqual([
-      { markerId: 'ayah-1-end', reason: 'out-of-range' },
+      { markerId: 'ayah-1-end', reason: 'out-of-range', ayah: 1, ms: 90_000, otherMs: DURATION_MS },
+    ]);
+  });
+
+  it('measures a marker before the start of the audio against zero', () => {
+    const markers = buildMarkers(
+      makeTimestamps({ surah: null, ayahs: [{ ayah: 1, start_ms: -500, end_ms: 9_000 }] })
+    );
+
+    expect(validateMarkers(markers, Number.POSITIVE_INFINITY)).toEqual([
+      { markerId: 'ayah-1-start', reason: 'out-of-range', ayah: 1, ms: -500, otherMs: 0 },
     ]);
   });
 
@@ -320,9 +330,44 @@ describe('validateMarkers', () => {
       })
     );
 
-    expect(
-      validateMarkers(markers, DURATION_MS).some((i) => i.reason === 'crosses-neighbour')
-    ).toBe(true);
+    expect(validateMarkers(markers, DURATION_MS)).toEqual([
+      {
+        markerId: 'ayah-2-start',
+        reason: 'overlap',
+        ayah: 2,
+        ms: 10_000,
+        otherMs: 12_000,
+        previousAyah: 1,
+      },
+    ]);
+  });
+
+  it('flags an ayah that ends before it starts', () => {
+    const markers = buildMarkers(
+      makeTimestamps({ surah: null, ayahs: [{ ayah: 4, start_ms: 8_000, end_ms: 7_000 }] })
+    );
+
+    expect(validateMarkers(markers, DURATION_MS)).toEqual([
+      { markerId: 'ayah-4-end', reason: 'end-before-start', ayah: 4, ms: 7_000, otherMs: 8_000 },
+    ]);
+  });
+
+  it('lists issues in recitation order, whatever rule found them', () => {
+    const markers = buildMarkers(
+      makeTimestamps({
+        surah: null,
+        ayahs: [
+          { ayah: 1, start_ms: 0, end_ms: 12_000 },
+          { ayah: 2, start_ms: 10_000, end_ms: 19_000 },
+          { ayah: 3, start_ms: 20_000, end_ms: 90_000 },
+        ],
+      })
+    );
+
+    expect(validateMarkers(markers, DURATION_MS).map((i) => i.markerId)).toEqual([
+      'ayah-2-start',
+      'ayah-3-end',
+    ]);
   });
 
   it('flags an ayah with no measurable length', () => {
@@ -331,7 +376,7 @@ describe('validateMarkers', () => {
     );
 
     expect(validateMarkers(markers, DURATION_MS)).toEqual([
-      { markerId: 'ayah-1-end', reason: 'zero-length' },
+      { markerId: 'ayah-1-end', reason: 'zero-length', ayah: 1, ms: 5_002, otherMs: 5_000 },
     ]);
   });
 
@@ -341,7 +386,13 @@ describe('validateMarkers', () => {
     );
 
     expect(validateMarkers(markers, DURATION_MS)).toEqual([
-      { markerId: 'surah-end', reason: 'crosses-neighbour' },
+      {
+        markerId: 'surah-end',
+        reason: 'end-before-start',
+        ayah: null,
+        ms: 20_000,
+        otherMs: 30_000,
+      },
     ]);
   });
 
@@ -351,7 +402,7 @@ describe('validateMarkers', () => {
     );
 
     expect(validateMarkers(markers, DURATION_MS)).toEqual([
-      { markerId: 'surah-end', reason: 'zero-length' },
+      { markerId: 'surah-end', reason: 'zero-length', ayah: null, ms: 20_002, otherMs: 20_000 },
     ]);
   });
 
