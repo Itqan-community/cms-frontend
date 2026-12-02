@@ -715,7 +715,12 @@ describe('TimestampEditorComponent', () => {
 
         await component.save();
 
-        expect(timestamps.setReview.calls.mostRecent().args).toEqual([12, ['1:2'], 'approved']);
+        expect(timestamps.setReview.calls.mostRecent().args).toEqual([
+          12,
+          ['1:2'],
+          'approved',
+          'rev-2',
+        ]);
         expect(component.reviewRows()[1].ayah.reviewStatus).toBe('approved');
       });
 
@@ -928,7 +933,7 @@ describe('TimestampEditorComponent', () => {
 
       await component.approveAndNext();
 
-      expect(timestamps.setReview).toHaveBeenCalledWith(12, ['1:1'], 'approved');
+      expect(timestamps.setReview).toHaveBeenCalledWith(12, ['1:1'], 'approved', 'rev-1');
       expect(component.selectedAyahKey()).toBe('1:7');
       expect(component.reviewRows()[0].ayah.reviewStatus).toBe('approved');
     });
@@ -975,6 +980,16 @@ describe('TimestampEditorComponent', () => {
       await approving;
 
       expect(component.reviewRows()[0].ayah.reviewStatus).toBe('flagged');
+    });
+
+    it('a review refused as stale opens the reload dialog and rolls back', async () => {
+      timestamps.setReview.and.returnValue(throwError(() => new TimingsConflictError('rev-9')));
+
+      const ok = await component.approve(component.reviewRows()[0]);
+
+      expect(ok).toBeFalse();
+      expect(component.reviewRows()[0].ayah.reviewStatus).toBe('unreviewed');
+      expect(modal.confirm).toHaveBeenCalled();
     });
 
     it('an approved suspect no longer counts', async () => {
@@ -1642,11 +1657,11 @@ describe('TimestampEditorComponent', () => {
 
       key('a');
       await fixture.whenStable();
-      expect(timestamps.setReview).toHaveBeenCalledWith(12, ['1:1'], 'approved');
+      expect(timestamps.setReview).toHaveBeenCalledWith(12, ['1:1'], 'approved', 'rev-1');
 
       key('f');
       await fixture.whenStable();
-      expect(timestamps.setReview).toHaveBeenCalledWith(12, ['1:1'], 'flagged');
+      expect(timestamps.setReview).toHaveBeenCalledWith(12, ['1:1'], 'flagged', 'rev-1');
 
       key('A', { shiftKey: true });
       await fixture.whenStable();
@@ -1682,7 +1697,7 @@ describe('TimestampEditorComponent', () => {
 
       key('ش', { code: 'KeyA' });
       await fixture.whenStable();
-      expect(timestamps.setReview).toHaveBeenCalledWith(12, ['1:2'], 'approved');
+      expect(timestamps.setReview).toHaveBeenCalledWith(12, ['1:2'], 'approved', 'rev-1');
     });
 
     it('Caps Lock does not turn A into Shift+A', () => {
@@ -1692,7 +1707,7 @@ describe('TimestampEditorComponent', () => {
       key('A', { code: 'KeyA' });
 
       expect(approveAndNext).not.toHaveBeenCalled();
-      expect(timestamps.setReview).toHaveBeenCalledWith(12, ['1:1'], 'approved');
+      expect(timestamps.setReview).toHaveBeenCalledWith(12, ['1:1'], 'approved', 'rev-1');
     });
 
     it('review keys act on the selected ayah only, not the one playing', () => {

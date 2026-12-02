@@ -165,14 +165,24 @@ export class AudioTimestampsService {
       );
   }
 
-  setReview(trackId: number, ayahKeys: string[], status: ReviewStatus): Observable<ReviewResult> {
+  /**
+   * Sets review state. `revision` is the one the reviewer read: if the timings changed since,
+   * the server refuses with 409 (`TimingsConflictError`), so an approval covers what was seen.
+   */
+  setReview(
+    trackId: number,
+    ayahKeys: string[],
+    status: ReviewStatus,
+    revision?: string
+  ): Observable<ReviewResult> {
+    const body: Record<string, unknown> = { ayah_keys: ayahKeys, status };
+    if (revision) body['revision'] = revision;
     return this.http
-      .post<TrackTimingsReviewOut>(
-        `${this.timingsUrl(trackId)}review/`,
-        { ayah_keys: ayahKeys, status },
-        { context: callerShowsErrors() }
-      )
+      .post<TrackTimingsReviewOut>(`${this.timingsUrl(trackId)}review/`, body, {
+        context: callerShowsErrors(),
+      })
       .pipe(
+        catchError((error: unknown) => throwError(() => asConflict(error) ?? error)),
         map((out) => ({
           ayahs: out.ayahs.map((a) => ({
             ayahKey: a.ayah_key,
