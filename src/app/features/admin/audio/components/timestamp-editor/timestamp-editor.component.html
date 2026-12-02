@@ -355,31 +355,68 @@
 
       <nz-dropdown-menu #unitMenu="nzDropdownMenu">
         <ul nz-menu>
-          <li nz-menu-item [nzDisabled]="menuUnit() === null" (click)="playUnit(menuUnit())">
+          <li
+            nz-menu-item
+            tabindex="0"
+            [nzDisabled]="menuUnit() === null"
+            (click)="playUnit(menuUnit())"
+            (keyup.enter)="playUnit(menuUnit())"
+          >
             {{ 'ADMIN.AUDIO.TIMESTAMPS.MENU.PLAY' | translate }}
           </li>
-          <li nz-menu-item (click)="playFrom(menuMs())">
+          <li
+            nz-menu-item
+            tabindex="0"
+            (click)="playFrom(menuMs())"
+            (keyup.enter)="playFrom(menuMs())"
+          >
             {{ 'ADMIN.AUDIO.TIMESTAMPS.MENU.PLAY_FROM' | translate }}
           </li>
-          <li nz-menu-item [nzDisabled]="menuUnit() === null" (click)="zoomToUnit(menuUnit())">
+          <li
+            nz-menu-item
+            tabindex="0"
+            [nzDisabled]="menuUnit() === null"
+            (click)="zoomToUnit(menuUnit())"
+            (keyup.enter)="zoomToUnit(menuUnit())"
+          >
             {{ 'ADMIN.AUDIO.TIMESTAMPS.MENU.ZOOM' | translate }}
           </li>
           @if (canMoveMarkers()) {
             <li nz-menu-divider></li>
-            <li nz-menu-item [nzDisabled]="menuUnit() === null" (click)="openEditTimes(menuUnit())">
+            <li
+              nz-menu-item
+              tabindex="0"
+              [nzDisabled]="menuUnit() === null"
+              (click)="openEditTimes(menuUnit())"
+              (keyup.enter)="openEditTimes(menuUnit())"
+            >
               {{ 'ADMIN.AUDIO.TIMESTAMPS.MENU.EDIT' | translate }}
             </li>
-            <li nz-menu-item [nzDisabled]="menuUnit() === null" (click)="resetUnit(menuUnit())">
+            <li
+              nz-menu-item
+              tabindex="0"
+              [nzDisabled]="menuUnit() === null"
+              (click)="resetUnit(menuUnit())"
+              (keyup.enter)="resetUnit(menuUnit())"
+            >
               {{ 'ADMIN.AUDIO.TIMESTAMPS.MENU.RESET' | translate }}
             </li>
             @if (level() === 'sentence') {
-              <li nz-menu-item [nzDisabled]="menuUnit() === null" (click)="splitSentence(menuMs())">
+              <li
+                nz-menu-item
+                tabindex="0"
+                [nzDisabled]="menuUnit() === null"
+                (click)="splitSentence(menuMs())"
+                (keyup.enter)="splitSentence(menuMs())"
+              >
                 {{ 'ADMIN.AUDIO.TIMESTAMPS.LEVELS.SPLIT_HERE' | translate }}
               </li>
               <li
                 nz-menu-item
+                tabindex="0"
                 [nzDisabled]="menuUnit() === null"
                 (click)="mergeSentence(menuUnit())"
+                (keyup.enter)="mergeSentence(menuUnit())"
               >
                 {{ 'ADMIN.AUDIO.TIMESTAMPS.LEVELS.MERGE' | translate }}
               </li>
