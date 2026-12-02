@@ -1161,6 +1161,10 @@ export class TimestampEditorComponent implements OnInit {
   @HostListener('document:keydown', ['$event'])
   onKeydown(event: KeyboardEvent): void {
     if (this.loadError() || isTypingTarget(event.target)) return;
+    // An open dialog owns the keyboard: ⌘S behind the conflict dialog would stack another.
+    if (document.querySelector('.ant-modal-wrap')) return;
+    // The review drawer closes itself on Esc; the selection behind it stays.
+    if (event.key === 'Escape' && this.reviewDrawerOpen()) return;
 
     if (isSaveShortcut(event)) {
       event.preventDefault();
