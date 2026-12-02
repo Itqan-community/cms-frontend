@@ -18,21 +18,22 @@ import { NzAlertModule } from 'ng-zorro-antd/alert';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
+import { NzPopoverModule } from 'ng-zorro-antd/popover';
+import { NzProgressModule } from 'ng-zorro-antd/progress';
 import { NzSkeletonModule } from 'ng-zorro-antd/skeleton';
 import { NzToolTipModule } from 'ng-zorro-antd/tooltip';
 import { firstValueFrom } from 'rxjs';
 import { resolveApiErrorMessage } from '../../../../../shared/utils/api-error-resolver.util';
 import { PORTAL_PERMISSIONS } from '../../../constants/portal-permission.constants';
-import type { RecitationDetailQualityRef } from '../../../recitations/models/recitation-qualities.models';
 import type { RecitationSurahTrackListItem } from '../../../recitations/models/recitation-tracks.models';
-import type { RecitationDetails } from '../../../recitations/models/recitations.models';
-import { buildTimingUploadSuccessDescription } from '../../../recitations/utils/timing-upload-result.format';
 import { RecitationsService } from '../../../recitations/services/recitations.service';
 import { AdminAuthService } from '../../../services/admin-auth.service';
 import type {
+  AyahListFilter,
+  AyahReviewRow,
   EditorMarker,
-  MarkerIssue,
-  TrackTimestamps,
+  ReviewStatus,
+  TimingAyah,
 } from '../../models/audio-timestamps.models';
 import {
   clampView,
@@ -54,22 +55,32 @@ import {
 } from '../waveform-canvas/waveform-canvas.component';
 import {
   AudioTimestampsService,
-  TimingUploadRejectedError,
+  TimingsConflictError,
 } from '../../services/audio-timestamps.service';
-import { AudioPlayback } from '../../utils/audio-playback';
+import { AudioPlayback, PLAYBACK_RATES, type PlaybackRate } from '../../utils/audio-playback';
+import { jointPartner, moveHandle, nearestHandle } from '../../utils/timestamp-joints.util';
+import {
+  SENSITIVITY,
+  detectSuspects,
+  isSuspect,
+  loudnessProfile,
+  type Sensitivity,
+} from '../../utils/timing-suspects.util';
+import { UndoStack } from '../../utils/undo-stack';
+import { TimingAyahListComponent } from '../timing-ayah-list/timing-ayah-list.component';
+import { TimingAyahPanelComponent } from '../timing-ayah-panel/timing-ayah-panel.component';
+import { TimingReviewDrawerComponent } from '../timing-review-drawer/timing-review-drawer.component';
+import type { AyahRegion, RegionTint } from '../waveform-canvas/waveform-renderer';
 import { formatDrift, formatNudgeStep, formatTimestamp } from '../../utils/timestamp-format.util';
 import {
   NUDGE_STEPS_MS,
-  applyMarkers,
   buildMarkers,
   groupByAyah,
   hasUnsavedChanges,
   markerAfter,
   markerBefore,
   markerDrift,
-  moveMarker,
   nearestMarker,
-  nudgeMarker,
   validateMarkers,
 } from '../../utils/timestamp-markers.util';
 
@@ -82,6 +93,28 @@ const SEEK_STEP_LARGE_MS = 5_000;
 
 /** Keys a focused control activates itself with — the global bindings must not take them. */
 const ACTIVATION_KEYS = new Set([' ', 'Enter']);
+
+/** "Play around a boundary" plays this much before and after it. */
+export const PREROLL_MS = 1_500;
+export const POSTROLL_MS = 1_500;
+
+/** The review endpoint takes at most this many ayahs per call. */
+const REVIEW_BATCH = 300;
+
+export const WAVEFORM_HEIGHTS = [160, 240, 360] as const;
+type WaveformHeight = (typeof WAVEFORM_HEIGHTS)[number];
+
+const LIST_FILTERS: readonly AyahListFilter[] = ['all', 'suspects', 'unreviewed', 'flagged'];
+
+/** Per-viewer conveniences, kept in this browser only. */
+const PREF_KEYS = {
+  sensitivity: 'fanar.timing.sensitivity',
+  rate: 'fanar.timing.rate',
+  follow: 'fanar.timing.follow',
+  height: 'fanar.timing.height',
+} as const;
+
+type MarkerSnapshot = ReadonlyMap<string, number>;
 
 /**
  * Ayah timestamp editor.
@@ -102,9 +135,14 @@ const ACTIVATION_KEYS = new Set([' ', 'Enter']);
     NzAlertModule,
     NzButtonModule,
     NzModalModule,
+    NzPopoverModule,
+    NzProgressModule,
     NzSkeletonModule,
     NzToolTipModule,
     WaveformCanvasComponent,
+    TimingAyahPanelComponent,
+    TimingAyahListComponent,
+    TimingReviewDrawerComponent,
   ],
   templateUrl: './timestamp-editor.component.html',
   styleUrl: './timestamp-editor.component.less',
@@ -122,6 +160,9 @@ export class TimestampEditorComponent implements OnInit {
   private readonly audioRef = viewChild<ElementRef<HTMLAudioElement>>('audio');
 
   readonly nudgeSteps = NUDGE_STEPS_MS;
+  readonly rates = PLAYBACK_RATES;
+  readonly heights = WAVEFORM_HEIGHTS;
+  readonly sensitivityLevels: Sensitivity[] = ['low', 'medium', 'high'];
 
   /** Owns the media element and everything about where playback sits. */
   private readonly playback = new AudioPlayback();
@@ -153,13 +194,30 @@ export class TimestampEditorComponent implements OnInit {
   private peaksAbort: AbortController | null = null;
   private recitationSlug = '';
   private quality: string | null = null;
-  private loadedTimestamps: TrackTimestamps | null = null;
-  /** Recitation id — what `POST /portal/timing/upload/` calls `asset_id`. Resolved on load. */
-  private assetId = 0;
-  /** Id of the quality named by the `quality` query param; null saves into the default quality. */
-  private qualityId: number | null = null;
-  /** Recitation-wide timing file, used when the track row carries no URL of its own. */
-  private recitationTimingsUrl: string | null = null;
+
+  /** Every ayah of the surah with its text and review state, as last loaded or saved. */
+  readonly ayahs = signal<TimingAyah[]>([]);
+  /** Sent back on save so a stale edit is refused instead of overwriting someone else's. */
+  private revision = '';
+  private readonly undoStack = new UndoStack<MarkerSnapshot>();
+  readonly canUndo = signal(false);
+  readonly canRedo = signal(false);
+  /** Set by the first move of a drag, so one drag is one undo step. */
+  private dragRecorded = false;
+  readonly dragBadge = signal<{ ms: number; unlinked: boolean } | null>(null);
+
+  readonly selectedAyahKey = signal<string | null>(null);
+  readonly reviewDrawerOpen = signal(false);
+  readonly listFilter = signal<AyahListFilter>('all');
+  readonly sensitivity = signal<Sensitivity>(
+    readPref(PREF_KEYS.sensitivity, ['low', 'medium', 'high'], 'medium')
+  );
+  readonly follow = signal<boolean>(readPref(PREF_KEYS.follow, ['on', 'off'], 'on') === 'on');
+  readonly waveformHeight = signal<WaveformHeight>(
+    Number(readPref(PREF_KEYS.height, WAVEFORM_HEIGHTS.map(String), '240')) as WaveformHeight
+  );
+  readonly rate = this.playback.rate;
+  readonly looping = this.playback.looping;
 
   readonly canEdit = computed(() =>
     this.adminAuth.hasPermission(PORTAL_PERMISSIONS.PORTAL_UPLOAD_TIMING)
@@ -200,14 +258,103 @@ export class TimestampEditorComponent implements OnInit {
     )
   );
 
-  /** Each issue spelled out for the list above the waveform: what is wrong, where, and when. */
-  readonly issueRows = computed(() => {
-    const surah = this.track()?.surah_number ?? null;
-    return this.issues().map((issue) => ({ issue, ...describeIssue(issue, surah) }));
-  });
-
   /** Ayah rows for the list beside the transport, in recitation order. */
   readonly ayahRows = computed(() => groupByAyah(this.markers()));
+
+  /** The canvas draws a joint as one handle: the closing edge of a joined pair is hidden. */
+  readonly canvasMarkers = computed(() => {
+    const markers = this.markers();
+    return markers.filter((m) => m.kind !== 'ayah-end' || !jointPartner(markers, m.id));
+  });
+
+  /** The ayahs with their edited (live) times, so hints follow the edits as they happen. */
+  readonly liveAyahs = computed<TimingAyah[]>(() => {
+    const byAyah = new Map(this.ayahRows().map((group) => [group.ayah, group]));
+    return this.ayahs().map((ayah) => {
+      const group = byAyah.get(ayah.number);
+      return group?.start && group.end
+        ? { ...ayah, startMs: group.start.ms, endMs: group.end.ms }
+        : ayah;
+    });
+  });
+
+  private readonly loudness = computed(() => {
+    const peaks = this.peaks();
+    return peaks ? loudnessProfile(peaks) : null;
+  });
+
+  readonly suspicions = computed(() =>
+    detectSuspects(
+      this.liveAyahs(),
+      this.issues(),
+      this.peaks(),
+      this.durationMs() || null,
+      this.loudness()
+    )
+  );
+
+  readonly reviewRows = computed<AyahReviewRow[]>(() => {
+    const threshold = SENSITIVITY[this.sensitivity()];
+    const suspicions = this.suspicions();
+    return this.liveAyahs().map((ayah) => {
+      const suspicion = suspicions.get(ayah.ayahKey);
+      const suspect = isSuspect(suspicion, threshold);
+      return {
+        ayah,
+        severity: suspicion?.severity ?? 0,
+        reasons: suspect
+          ? (suspicion?.findings ?? []).map((f) => ({ reason: f.reason, edge: f.edge }))
+          : [],
+        suspect: suspect && ayah.reviewStatus !== 'approved',
+      };
+    });
+  });
+
+  /** Suspects still waiting for a look, in recitation order — what N / Shift+N walk through. */
+  readonly suspectRows = computed(() => this.reviewRows().filter((row) => row.suspect));
+
+  readonly timedCount = computed(() => this.ayahs().filter((a) => a.startMs != null).length);
+  readonly reviewedCount = computed(
+    () => this.ayahs().filter((a) => a.reviewStatus === 'approved').length
+  );
+  readonly reviewedPercent = computed(() =>
+    this.timedCount() ? Math.round((this.reviewedCount() / this.timedCount()) * 100) : 0
+  );
+  readonly nonSuspectUnreviewed = computed(() =>
+    this.reviewRows().filter((r) => r.ayah.reviewStatus === 'unreviewed' && !r.suspect)
+  );
+
+  /** The ayah under the playhead; a pause belongs to the ayah before it. */
+  readonly playingAyahKey = computed(() => {
+    const ms = this.playheadMs();
+    let current: string | null = null;
+    for (const ayah of this.liveAyahs()) {
+      if (ayah.startMs == null) continue;
+      if (ayah.startMs > ms) break;
+      current = ayah.ayahKey;
+    }
+    return current;
+  });
+
+  /** The panel shows the selected ayah, or the one playing when nothing is selected. */
+  readonly panelRow = computed(() => {
+    const key = this.selectedAyahKey() ?? this.playingAyahKey();
+    return this.reviewRows().find((row) => row.ayah.ayahKey === key) ?? null;
+  });
+
+  readonly regions = computed<AyahRegion[]>(() => {
+    const selected = this.selectedAyahKey();
+    return this.reviewRows()
+      .filter((row) => row.ayah.startMs != null && row.ayah.endMs != null)
+      .map((row) => ({
+        startMs: row.ayah.startMs!,
+        endMs: row.ayah.endMs!,
+        tint: regionTint(row),
+        selected: row.ayah.ayahKey === selected,
+      }));
+  });
+
+  readonly isRtl = computed(() => this.translate.currentLang === 'ar');
 
   readonly backLink = computed(() =>
     this.recitationSlug ? ['/admin/recitations', this.recitationSlug] : ['/admin/recitations']
@@ -221,8 +368,11 @@ export class TimestampEditorComponent implements OnInit {
     // turn the page at the same zoom. Only the playhead is tracked, so a pan while paused stays.
     effect(() => {
       const ms = this.playheadMs();
+      if (!this.follow()) return;
       untracked(() => this.view.update((view) => followPlayhead(view, this.durationMs(), ms)));
     });
+
+    this.destroyRef.onDestroy(() => this.playback.dispose());
   }
 
   ngOnInit(): void {
@@ -236,6 +386,14 @@ export class TimestampEditorComponent implements OnInit {
       return;
     }
 
+    const show = this.route.snapshot.queryParamMap.get('show');
+    if (show && (LIST_FILTERS as readonly string[]).includes(show)) {
+      this.listFilter.set(show as AyahListFilter);
+    }
+    this.playback.setRate(
+      Number(readPref(PREF_KEYS.rate, PLAYBACK_RATES.map(String), '1')) as PlaybackRate
+    );
+
     void this.load(trackId);
   }
 
@@ -243,12 +401,7 @@ export class TimestampEditorComponent implements OnInit {
     this.loading.set(true);
 
     try {
-      // The recitation carries both ids the save needs, so it is fetched before the track
-      // rather than on demand: a save must not be the first call that can fail on them.
-      const recitation = await firstValueFrom(this.recitations.getDetail(this.recitationSlug));
-      this.assetId = recitation.id;
-      this.qualityId = this.resolveQualityId(recitation.qualities);
-      this.recitationTimingsUrl = this.resolveRecitationTimingsUrl(recitation);
+      // The track row carries the audio and waveform URLs; timings come from their own call.
       this.track.set(await this.fetchTrack(trackId));
     } catch (error) {
       this.loadError.set(this.errorMessage(error, 'ERRORS.TRACK_LOAD_FAILED'));
@@ -355,45 +508,12 @@ export class TimestampEditorComponent implements OnInit {
     this.resetZoom();
   }
 
-  /**
-   * The route carries a quality slug (or name); the upload API wants its id. No quality means the
-   * default one — the same quality the track lookup falls back to, so the read and the write stay
-   * on the same set of tracks. A quality that matches nothing is an error rather than a silent
-   * save into the default quality.
-   */
-  private resolveQualityId(qualities: RecitationDetailQualityRef[] | undefined): number | null {
-    if (!this.quality) return null;
-
-    const match = qualities?.find((f) => f.slug === this.quality || f.name === this.quality);
-    if (!match) throw new TrackNotFoundError();
-    return match.id;
-  }
-
-  /**
-   * The recitation-wide timing file to fall back on, or null when it would be the wrong one.
-   *
-   * `ayah_timings_url` is the **default quality's** export — the model says so, and the detail
-   * page's download button treats it the same way. A non-default quality's timings are not on
-   * that field, so reading it there would show another quality's boundaries, which is worse than
-   * showing none.
-   */
-  private resolveRecitationTimingsUrl(recitation: RecitationDetails): string | null {
-    // No quality in the route means the track lookup itself falls back to the default quality.
-    if (!this.quality) return recitation.ayah_timings_url ?? null;
-
-    const active = recitation.qualities?.find(
-      (f) => f.slug === this.quality || f.name === this.quality
-    );
-
-    return active?.is_default ? (recitation.ayah_timings_url ?? null) : null;
-  }
-
   /** One request covers a whole recitation, so finding the track never needs to page. */
   private async fetchTrack(trackId: number): Promise<RecitationSurahTrackListItem> {
     const page = await firstValueFrom(
       this.recitations.recitationTracksList({
         recitation_slug: this.recitationSlug,
-        asset_id: this.assetId,
+        asset_id: 0,
         page: 1,
         page_size: TRACK_LOOKUP_PAGE_SIZE,
         quality: this.quality ?? undefined,
@@ -408,23 +528,30 @@ export class TimestampEditorComponent implements OnInit {
 
   /**
    * Boundary data is loaded separately and failure is not fatal: an admin can still play the
-   * track and see its metadata, which is exactly what they need while the API contract settles.
+   * track and see its metadata.
    */
   private async loadTimestamps(): Promise<void> {
     const track = this.track();
     if (!track) return;
 
     try {
-      const loaded = await firstValueFrom(this.timestamps.load(track, this.recitationTimingsUrl));
-
-      this.loadedTimestamps = loaded;
-      this.markers.set(buildMarkers(loaded));
+      const loaded = await firstValueFrom(this.timestamps.loadTrackTimings(track.id));
+      this.adoptTimings(loaded.ayahs, loaded.revision);
+      this.undoStack.clear();
+      this.syncUndoFlags();
       this.timestampsError.set(null);
     } catch (error) {
-      this.loadedTimestamps = null;
+      this.ayahs.set([]);
       this.markers.set([]);
       this.timestampsError.set(this.errorMessage(error, 'ERRORS.TIMESTAMPS_LOAD_FAILED'));
     }
+  }
+
+  /** Takes a server answer as the new baseline: markers are rebuilt with fresh original values. */
+  private adoptTimings(ayahs: TimingAyah[], revision: string): void {
+    this.ayahs.set(ayahs);
+    this.revision = revision;
+    this.markers.set(buildMarkers(toTrackTimestamps(this.track()?.id ?? 0, ayahs)));
   }
 
   // --- transport ---
@@ -465,10 +592,66 @@ export class TimestampEditorComponent implements OnInit {
     this.playback.seekBy(deltaMs, this.durationMs());
   }
 
+  setRate(rate: PlaybackRate): void {
+    this.playback.setRate(rate);
+    writePref(PREF_KEYS.rate, String(rate));
+  }
+
+  toggleFollow(): void {
+    this.follow.update((on) => !on);
+    writePref(PREF_KEYS.follow, this.follow() ? 'on' : 'off');
+  }
+
+  setWaveformHeight(height: WaveformHeight): void {
+    this.waveformHeight.set(height);
+    writePref(PREF_KEYS.height, String(height));
+  }
+
+  /** Plays the selected (or playing) ayah from its start to its end. */
+  playAyah(row: AyahReviewRow | null = this.panelRow(), loop = false): void {
+    const { startMs, endMs } = row?.ayah ?? {};
+    if (startMs == null || endMs == null) return;
+    this.playback.playRange(startMs, endMs, { loop });
+  }
+
+  toggleLoop(): void {
+    if (this.looping()) {
+      this.playback.pause();
+      return;
+    }
+    this.playAyah(this.panelRow(), true);
+  }
+
+  /** Plays around one edge of the panel's ayah, or around the selected handle. */
+  playEdge(edge?: 'start' | 'end'): void {
+    const ms =
+      edge != null
+        ? edge === 'start'
+          ? this.panelRow()?.ayah.startMs
+          : this.panelRow()?.ayah.endMs
+        : this.selectedMarker()?.ms;
+    if (ms == null) return;
+    this.playback.playRange(
+      Math.max(0, ms - PREROLL_MS),
+      Math.min(this.durationMs(), ms + POSTROLL_MS)
+    );
+  }
+
   // --- markers ---
 
   selectMarker(markerId: string): void {
     this.selectedId.set(markerId);
+    const ayah = this.markers().find((m) => m.id === markerId)?.ayah;
+    if (ayah != null) this.selectedAyahKey.set(this.keyOf(ayah));
+  }
+
+  /** A list row or a review card: select the ayah, its opening handle, and bring it into view. */
+  selectAyah(row: AyahReviewRow, seek = true): void {
+    this.selectedAyahKey.set(row.ayah.ayahKey);
+    if (row.ayah.startMs == null) return;
+    this.selectedId.set(`ayah-${row.ayah.number}-start`);
+    if (seek) this.seekTo(row.ayah.startMs);
+    this.view.update((view) => viewAround(view, this.durationMs(), row.ayah.startMs!));
   }
 
   /** Selects a marker and moves the playhead to it, so the boundary can be heard immediately. */
@@ -478,32 +661,93 @@ export class TimestampEditorComponent implements OnInit {
     this.view.update((view) => viewAround(view, this.durationMs(), marker.ms));
   }
 
-  /** Jumps to the boundary an issue names and selects it, ready to drag or nudge. */
-  goToIssue(issue: MarkerIssue): void {
-    const marker = this.markers().find((m) => m.id === issue.markerId);
-    if (marker) this.playFromMarker(marker);
-  }
-
   nudge(deltaMs: number): void {
     const id = this.selectedId();
-    if (!id || !this.canMoveMarkers()) return;
+    const current = this.selectedMarker();
+    if (!id || !current || !this.canMoveMarkers()) return;
 
-    this.markers.update((markers) => nudgeMarker(markers, id, deltaMs, this.durationMs()));
+    this.edit((markers) =>
+      moveHandle(markers, id, current.ms + deltaMs, this.durationMs(), { unlink: false })
+    );
   }
 
-  /** Moves the selected marker to wherever playback currently sits. */
+  /** Moves the selected handle to wherever playback currently sits. */
   snapToPlayhead(): void {
     const id = this.selectedId();
     if (!id || !this.canMoveMarkers()) return;
 
-    this.markers.update((markers) => moveMarker(markers, id, this.playheadMs(), this.durationMs()));
+    this.edit((markers) =>
+      moveHandle(markers, id, this.playheadMs(), this.durationMs(), { unlink: false })
+    );
+  }
+
+  /** The handle nearest the playhead jumps to it — a tap-along fix that keeps the audio playing. */
+  moveNearestToPlayhead(): void {
+    if (!this.canMoveMarkers()) return;
+    const id = nearestHandle(this.markers(), this.playheadMs());
+    if (!id) return;
+    this.selectMarker(id);
+    this.edit((markers) =>
+      moveHandle(markers, id, this.playheadMs(), this.durationMs(), { unlink: false })
+    );
   }
 
   /** The canvas proposes a position; the marker rules decide what is actually legal. */
-  onMarkerDragged({ markerId, ms }: MarkerDragEvent): void {
+  onMarkerDragged({ markerId, ms, unlink }: MarkerDragEvent): void {
     if (!this.canMoveMarkers()) return;
 
-    this.markers.update((markers) => moveMarker(markers, markerId, ms, this.durationMs()));
+    if (!this.dragRecorded) {
+      this.recordUndo();
+      this.dragRecorded = true;
+    }
+    this.markers.update((markers) =>
+      moveHandle(markers, markerId, ms, this.durationMs(), { unlink })
+    );
+    const moved = this.markers().find((m) => m.id === markerId);
+    this.dragBadge.set(moved ? { ms: moved.ms, unlinked: unlink } : null);
+  }
+
+  onMarkerReleased(): void {
+    this.dragRecorded = false;
+    this.dragBadge.set(null);
+  }
+
+  // --- undo ---
+
+  undo(): void {
+    const previous = this.undoStack.undo(snapshotOf(this.markers()));
+    if (previous) this.restore(previous);
+  }
+
+  redo(): void {
+    const next = this.undoStack.redo(snapshotOf(this.markers()));
+    if (next) this.restore(next);
+  }
+
+  /** One undoable edit: the state before it is recorded, then the change applied. */
+  private edit(change: (markers: EditorMarker[]) => EditorMarker[]): void {
+    const before = this.markers();
+    const after = change(before);
+    if (after.every((m, i) => m.ms === before[i]?.ms)) return;
+    this.recordUndo();
+    this.markers.set(after);
+  }
+
+  private recordUndo(): void {
+    this.undoStack.push(snapshotOf(this.markers()));
+    this.syncUndoFlags();
+  }
+
+  private restore(snapshot: MarkerSnapshot): void {
+    this.markers.update((markers) =>
+      markers.map((m) => ({ ...m, ms: snapshot.get(m.id) ?? m.ms }))
+    );
+    this.syncUndoFlags();
+  }
+
+  private syncUndoFlags(): void {
+    this.canUndo.set(this.undoStack.canUndo);
+    this.canRedo.set(this.undoStack.canRedo);
   }
 
   onViewChanged(view: WaveformView): void {
@@ -536,42 +780,167 @@ export class TimestampEditorComponent implements OnInit {
   // --- saving ---
 
   async save(): Promise<void> {
-    const base = this.loadedTimestamps;
     const track = this.track();
-    if (!base || !track || !this.canEdit() || this.saving() || !this.dirty()) return;
-
-    const saved = applyMarkers(this.markers(), base);
+    if (!track || !this.canEdit() || this.saving() || !this.dirty()) return;
 
     this.saving.set(true);
     try {
-      await firstValueFrom(
-        this.timestamps.save({
-          assetId: this.assetId,
-          qualityId: this.qualityId,
-          track,
-          timestamps: saved,
-        })
+      const saved = await firstValueFrom(
+        this.timestamps.saveTrackTimings(track.id, this.revision, this.changedRows())
       );
-
-      // The ingest answers with a per-file report, not with the stored timings, so what was
-      // just sent becomes the new baseline. Re-reading the file would race its own write.
-      this.loadedTimestamps = saved;
-      this.markers.set(buildMarkers(saved));
-      this.selectedId.set(null);
+      // The answer is the stored state; it becomes the baseline. Undo history is kept, so an
+      // edit can still be taken back (which makes the page dirty again).
+      const selected = this.selectedId();
+      this.adoptTimings(saved.ayahs, saved.revision);
+      this.selectedId.set(selected);
       this.message.success(this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.MESSAGES.SAVE_OK'));
     } catch (error) {
-      this.message.error(this.errorMessage(error, 'MESSAGES.SAVE_ERROR'));
+      if (error instanceof TimingsConflictError) {
+        this.confirmReloadAfterConflict();
+      } else {
+        this.message.error(this.errorMessage(error, 'MESSAGES.SAVE_ERROR'));
+      }
     } finally {
       this.saving.set(false);
     }
   }
 
-  discardChanges(): void {
-    const base = this.loadedTimestamps;
-    if (!base) return;
+  /** Only ayahs whose start or end moved are sent. */
+  private changedRows() {
+    return groupByAyah(this.markers())
+      .filter(
+        (g) =>
+          g.start && g.end && (g.start.ms !== g.start.originalMs || g.end.ms !== g.end.originalMs)
+      )
+      .map((g) => ({ ayahKey: this.keyOf(g.ayah), startMs: g.start!.ms, endMs: g.end!.ms }));
+  }
 
-    this.markers.set(buildMarkers(base));
-    this.selectedId.set(null);
+  private confirmReloadAfterConflict(): void {
+    this.modal.confirm({
+      nzTitle: this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.CONFLICT.TITLE'),
+      nzContent: this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.CONFLICT.CONTENT'),
+      nzOkText: this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.CONFLICT.RELOAD'),
+      nzOkDanger: true,
+      nzCancelText: this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.CONFLICT.KEEP'),
+      nzDirection: this.isRtl() ? 'rtl' : 'ltr',
+      nzOnOk: () => void this.loadTimestamps(),
+    });
+  }
+
+  discardChanges(): void {
+    if (!this.dirty()) return;
+    this.recordUndo();
+    this.markers.update((markers) => markers.map((m) => ({ ...m, ms: m.originalMs })));
+  }
+
+  // --- review ---
+
+  setSensitivity(level: Sensitivity): void {
+    this.sensitivity.set(level);
+    writePref(PREF_KEYS.sensitivity, level);
+  }
+
+  setListFilter(filter: AyahListFilter): void {
+    this.listFilter.set(filter);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { show: filter === 'all' ? null : filter },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  approve(row: AyahReviewRow | null = this.panelRow()): Promise<boolean> {
+    return this.review(row ? [row.ayah.ayahKey] : [], 'approved');
+  }
+
+  /** Flags the ayah, or clears the flag when it is already flagged. */
+  toggleFlag(row: AyahReviewRow | null = this.panelRow()): void {
+    if (!row) return;
+    void this.review(
+      [row.ayah.ayahKey],
+      row.ayah.reviewStatus === 'flagged' ? 'unreviewed' : 'flagged'
+    );
+  }
+
+  /** Approve, then go to the next suspect still waiting (or the next unreviewed ayah). */
+  async approveAndNext(): Promise<void> {
+    const row = this.panelRow();
+    if (!row) return;
+    const number = row.ayah.number;
+    if (!(await this.approve(row))) return;
+    const next =
+      this.firstAfter(this.suspectRows(), number) ??
+      this.firstAfter(
+        this.reviewRows().filter((r) => r.ayah.reviewStatus === 'unreviewed'),
+        number
+      );
+    if (next) this.selectAyah(next);
+  }
+
+  approveNonSuspects(): void {
+    const keys = this.nonSuspectUnreviewed().map((r) => r.ayah.ayahKey);
+    if (keys.length === 0) return;
+    this.modal.confirm({
+      nzTitle: this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE_NON_SUSPECTS_TITLE', {
+        count: keys.length,
+      }),
+      nzContent: this.translate.instant(
+        'ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE_NON_SUSPECTS_CONTENT'
+      ),
+      nzOkText: this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE'),
+      nzDirection: this.isRtl() ? 'rtl' : 'ltr',
+      nzOnOk: async () => {
+        for (let i = 0; i < keys.length; i += REVIEW_BATCH) {
+          if (!(await this.review(keys.slice(i, i + REVIEW_BATCH), 'approved'))) break;
+        }
+      },
+    });
+  }
+
+  /** Next (or previous) suspect from the selected / playing ayah, wrapping around. */
+  goToSuspect(direction: 1 | -1): void {
+    const suspects = this.suspectRows();
+    if (suspects.length === 0) return;
+    const from = this.panelRow()?.ayah.number ?? 0;
+    const next =
+      direction === 1
+        ? (this.firstAfter(suspects, from) ?? suspects[0])
+        : ([...suspects].reverse().find((r) => r.ayah.number < from) ??
+          suspects[suspects.length - 1]);
+    this.selectAyah(next);
+  }
+
+  /** Optimistic: the list updates at once and rolls back if the server refuses. */
+  private async review(keys: string[], status: ReviewStatus): Promise<boolean> {
+    const track = this.track();
+    if (!track || keys.length === 0 || !this.canEdit()) return false;
+
+    const before = this.ayahs();
+    const wanted = new Set(keys);
+    this.ayahs.update((ayahs) =>
+      ayahs.map((a) =>
+        wanted.has(a.ayahKey) && a.startMs != null ? { ...a, reviewStatus: status } : a
+      )
+    );
+    try {
+      const result = await firstValueFrom(this.timestamps.setReview(track.id, keys, status));
+      const updates = new Map(result.ayahs.map((a) => [a.ayahKey, a]));
+      this.ayahs.update((ayahs) => ayahs.map((a) => ({ ...a, ...(updates.get(a.ayahKey) ?? {}) })));
+      return true;
+    } catch (error) {
+      this.ayahs.set(before);
+      this.message.error(this.errorMessage(error, 'MESSAGES.REVIEW_ERROR'));
+      return false;
+    }
+  }
+
+  private firstAfter(rows: readonly AyahReviewRow[], number: number): AyahReviewRow | null {
+    return rows.find((r) => r.ayah.number > number) ?? null;
+  }
+
+  private keyOf(ayahNumber: number): string {
+    return `${this.track()?.surah_number ?? 0}:${ayahNumber}`;
   }
 
   canDeactivate(): Promise<boolean> | boolean {
@@ -595,6 +964,12 @@ export class TimestampEditorComponent implements OnInit {
     void this.router.navigate(this.backLink());
   }
 
+  /** Closing or reloading the tab with unsaved edits asks first (the route guard covers in-app). */
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.dirty()) event.preventDefault();
+  }
+
   // --- keyboard ---
 
   /**
@@ -605,6 +980,8 @@ export class TimestampEditorComponent implements OnInit {
     ' ': () => this.togglePlay(),
     ArrowLeft: (e) => this.seekBy(e.shiftKey ? -SEEK_STEP_LARGE_MS : -SEEK_STEP_MS),
     ArrowRight: (e) => this.seekBy(e.shiftKey ? SEEK_STEP_LARGE_MS : SEEK_STEP_MS),
+    ArrowUp: () => this.stepAyah(-1),
+    ArrowDown: () => this.stepAyah(1),
     '[': () => this.goToPreviousMarker(),
     ']': () => this.goToNextMarker(),
     ',': () => this.nudge(-10),
@@ -612,8 +989,55 @@ export class TimestampEditorComponent implements OnInit {
     '<': () => this.nudge(-100),
     '>': () => this.nudge(100),
     Enter: () => this.snapToPlayhead(),
-    Escape: () => this.selectedId.set(null),
+    m: () => this.moveNearestToPlayhead(),
+    p: () => this.playAyah(),
+    l: () => this.toggleLoop(),
+    b: () => this.playEdge(),
+    n: () => this.goToSuspect(1),
+    N: () => this.goToSuspect(-1),
+    a: () => void this.approve(),
+    A: () => void this.approveAndNext(),
+    f: () => this.toggleFlag(),
+    '?': () => this.shortcutsOpen.update((open) => !open),
+    Escape: () => {
+      if (this.looping()) this.playback.pause();
+      this.selectedId.set(null);
+      this.selectedAyahKey.set(null);
+    },
   };
+
+  readonly shortcutsOpen = signal(false);
+
+  /** Rows of the "?" popover — the same bindings as `keyBindings`. */
+  readonly shortcutRows: { keys: string; label: string }[] = [
+    { keys: 'Space', label: 'PLAY_PAUSE' },
+    { keys: '← / →', label: 'SEEK' },
+    { keys: '↑ / ↓', label: 'AYAH' },
+    { keys: '[ / ]', label: 'HANDLE' },
+    { keys: ', . / < >', label: 'NUDGE' },
+    { keys: 'Enter', label: 'SNAP' },
+    { keys: 'M', label: 'MOVE_NEAREST' },
+    { keys: 'P', label: 'PLAY_AYAH' },
+    { keys: 'L', label: 'LOOP' },
+    { keys: 'B', label: 'PLAY_BOUNDARY' },
+    { keys: 'N / ⇧N', label: 'SUSPECT' },
+    { keys: 'A / ⇧A', label: 'APPROVE' },
+    { keys: 'F', label: 'FLAG' },
+    { keys: '⌘Z / ⌘⇧Z', label: 'UNDO' },
+    { keys: '⌘S', label: 'SAVE' },
+    { keys: 'Esc', label: 'ESCAPE' },
+  ];
+
+  /** ↑ / ↓: the previous / next ayah, selected and sought to. */
+  private stepAyah(direction: 1 | -1): void {
+    const rows = this.reviewRows().filter((r) => r.ayah.startMs != null);
+    const current = this.panelRow()?.ayah.number ?? 0;
+    const next =
+      direction === 1
+        ? rows.find((r) => r.ayah.number > current)
+        : [...rows].reverse().find((r) => r.ayah.number < current);
+    if (next) this.selectAyah(next);
+  }
 
   @HostListener('document:keydown', ['$event'])
   onKeydown(event: KeyboardEvent): void {
@@ -625,6 +1049,14 @@ export class TimestampEditorComponent implements OnInit {
       return;
     }
 
+    const undo = undoShortcut(event);
+    if (undo) {
+      event.preventDefault();
+      if (undo === 'undo') this.undo();
+      else this.redo();
+      return;
+    }
+
     if (event.metaKey || event.ctrlKey || event.altKey) return;
 
     // Space and Enter belong to whatever holds focus. Claiming them globally would stop every
@@ -632,7 +1064,8 @@ export class TimestampEditorComponent implements OnInit {
     // since `preventDefault` here cancels the activation the browser would have performed.
     if (ACTIVATION_KEYS.has(event.key) && isActivationTarget(event.target)) return;
 
-    const handler = this.keyBindings[event.key];
+    // Letters are matched case-sensitively so Shift+N / Shift+A mean "previous" / "and next".
+    const handler = this.keyBindings[event.key] ?? this.keyBindings[event.key.toLowerCase()];
     if (!handler) return;
 
     // Escape keeps its default so it can still dismiss an open modal or dropdown.
@@ -651,15 +1084,6 @@ export class TimestampEditorComponent implements OnInit {
   private errorMessage(error: unknown, fallbackKey: string): string {
     if (error instanceof TrackNotFoundError) {
       return this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.ERRORS.TRACK_NOT_FOUND');
-    }
-
-    // A rejected upload answered 200, so there is no API error body to resolve — the reason
-    // is in the report itself, and saying "try again" over it would be wrong advice.
-    if (error instanceof TimingUploadRejectedError) {
-      const detail = buildTimingUploadSuccessDescription(error.result, this.translate);
-      const headline = this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.MESSAGES.SAVE_REJECTED');
-
-      return detail ? `${headline}\n${detail}` : headline;
     }
 
     return resolveApiErrorMessage(
@@ -695,40 +1119,51 @@ function isTypingTarget(target: EventTarget | null): boolean {
   );
 }
 
-/** Translation keys and params that say what an issue is and which boundary it is on. */
-function describeIssue(
-  issue: MarkerIssue,
-  surah: number | null
-): {
-  whereKey: string;
-  whereParams: Record<string, unknown>;
-  whatKey: string;
-  whatParams: Record<string, unknown>;
-} {
-  const prefix = 'ADMIN.AUDIO.TIMESTAMPS.ISSUE.';
-  const surahLabel = surah ?? '?';
-  const whereKey =
-    issue.ayah != null
-      ? 'WHERE_AYAH'
-      : issue.markerId === 'surah-start'
-        ? 'WHERE_SURAH_START'
-        : 'WHERE_SURAH_END';
-  const whatKeys: Record<MarkerIssue['reason'], string> = {
-    'out-of-range': issue.ms < 0 ? 'BEFORE_START' : 'PAST_END',
-    'end-before-start': 'END_BEFORE_START',
-    'zero-length': 'ZERO_LENGTH',
-    overlap: 'OVERLAP',
-  };
+function undoShortcut(event: KeyboardEvent): 'undo' | 'redo' | null {
+  if (!(event.metaKey || event.ctrlKey)) return null;
+  const key = event.key.toLowerCase();
+  if (key === 'z') return event.shiftKey ? 'redo' : 'undo';
+  if (key === 'y' && event.ctrlKey) return 'redo';
+  return null;
+}
 
+function snapshotOf(markers: readonly EditorMarker[]): MarkerSnapshot {
+  return new Map(markers.map((m) => [m.id, m.ms]));
+}
+
+function toTrackTimestamps(trackId: number, ayahs: readonly TimingAyah[]) {
   return {
-    whereKey: prefix + whereKey,
-    whereParams: { surah: surahLabel, ayah: issue.ayah },
-    whatKey: prefix + whatKeys[issue.reason],
-    whatParams: {
-      at: formatTimestamp(issue.ms),
-      other: formatTimestamp(issue.otherMs),
-      surah: surahLabel,
-      previous: issue.previousAyah,
-    },
+    track_id: trackId,
+    surah_number: 0,
+    surah: null,
+    ayahs: ayahs
+      .filter((a) => a.startMs != null && a.endMs != null)
+      .map((a) => ({ ayah: a.number, start_ms: a.startMs!, end_ms: a.endMs! })),
   };
+}
+
+function regionTint(row: AyahReviewRow): RegionTint {
+  if (row.ayah.reviewStatus === 'flagged') return 'flagged';
+  if (row.ayah.reviewStatus === 'approved') return 'approved';
+  return row.suspect ? 'suspect' : 'neutral';
+}
+
+/** A stored preference, or the fallback when storage is unavailable or holds something else. */
+function readPref<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
+  try {
+    const value = localStorage.getItem(key);
+    return value != null && (allowed as readonly string[]).includes(value)
+      ? (value as T)
+      : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writePref(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Private mode or blocked storage: the preference simply is not remembered.
+  }
 }

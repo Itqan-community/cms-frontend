@@ -1,0 +1,106 @@
+<nz-drawer
+  [nzVisible]="visible()"
+  [nzPlacement]="rtl() ? 'left' : 'right'"
+  [nzWidth]="420"
+  [nzMask]="false"
+  [nzTitle]="'ADMIN.AUDIO.TIMESTAMPS.REVIEW.DRAWER_TITLE' | translate"
+  (nzOnClose)="closed.emit()"
+>
+  <ng-container *nzDrawerContent>
+    <div class="review-drawer">
+      <p class="review-drawer__intro">
+        {{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.DRAWER_INTRO' | translate }}
+      </p>
+
+      <div class="review-drawer__controls">
+        <span>{{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.SENSITIVITY' | translate }}</span>
+        <span class="review-drawer__segmented" role="group">
+          @for (s of sensitivities; track s) {
+            <button
+              nz-button
+              nzSize="small"
+              type="button"
+              [nzType]="sensitivity() === s ? 'primary' : 'default'"
+              [attr.aria-pressed]="sensitivity() === s"
+              (click)="sensitivityChange.emit(s)"
+            >
+              {{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.SENSITIVITY_' + s | translate }}
+            </button>
+          }
+        </span>
+      </div>
+
+      <div class="review-drawer__controls">
+        <span>{{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.SORT' | translate }}</span>
+        <span class="review-drawer__segmented" role="group">
+          @for (o of sortOrders; track o) {
+            <button
+              nz-button
+              nzSize="small"
+              type="button"
+              [nzType]="sort() === o ? 'primary' : 'default'"
+              [attr.aria-pressed]="sort() === o"
+              (click)="sort.set(o)"
+            >
+              {{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.SORT_' + o.toUpperCase() | translate }}
+            </button>
+          }
+        </span>
+      </div>
+
+      @if (canEdit() && nonSuspectCount() > 0) {
+        <button nz-button type="button" nzBlock (click)="approveNonSuspects.emit()">
+          <ng-icon name="lucideCheck" />
+          {{
+            'ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE_NON_SUSPECTS'
+              | translate: { count: nonSuspectCount() }
+          }}
+        </button>
+      }
+
+      @if (sorted().length === 0) {
+        <p class="review-drawer__empty">{{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.NONE' | translate }}</p>
+      }
+
+      <ul class="review-drawer__cards">
+        @for (row of sorted(); track row.ayah.ayahKey) {
+          <li class="review-drawer__card">
+            <div class="review-drawer__card-head">
+              <span class="admin-mono review-drawer__key">{{ row.ayah.ayahKey }}</span>
+              <span class="review-drawer__bar" [style.--sev]="severityPercent(row) + '%'"></span>
+            </div>
+            <ul class="review-drawer__reasons">
+              @for (reason of row.reasons; track $index) {
+                <li>
+                  {{ 'ADMIN.AUDIO.TIMESTAMPS.SUSPECT.' + reason.reason | translate }}
+                  @if (reason.edge) {
+                    ({{ 'ADMIN.AUDIO.TIMESTAMPS.SUSPECT.EDGE_' + reason.edge | translate }})
+                  }
+                </li>
+              }
+            </ul>
+            <div class="review-drawer__actions">
+              <button nz-button nzSize="small" type="button" (click)="listen.emit(row)">
+                <ng-icon name="lucidePlay" />
+                {{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.LISTEN' | translate }}
+              </button>
+              <button nz-button nzSize="small" type="button" (click)="goTo.emit(row)">
+                {{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.GO_TO' | translate }}
+              </button>
+              @if (canEdit()) {
+                <button nz-button nzSize="small" type="button" (click)="approve.emit(row)">
+                  <ng-icon name="lucideCheck" />
+                  {{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE' | translate }}
+                </button>
+                <button nz-button nzSize="small" type="button" (click)="flag.emit(row)">
+                  <ng-icon name="lucideFlag" />
+                  {{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.FLAG' | translate }}
+                </button>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    </div>
+  </ng-container>
+</nz-drawer>
