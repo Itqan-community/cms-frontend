@@ -256,6 +256,18 @@ describe('AudioTimestampsService', () => {
     await expectAsync(result).toBeRejectedWith(jasmine.objectContaining({ status: 400 }));
   });
 
+  it('setReview sends the revision the reviewer read', async () => {
+    const result = firstValueFrom(service.setReview(12, ['2:1'], 'approved', 'rev-7'));
+    const req = http.expectOne(`${URL}review/`);
+    expect(req.request.body).toEqual({ ayah_keys: ['2:1'], status: 'approved', revision: 'rev-7' });
+    req.flush(
+      { error_name: 'timings_conflict', message: 'x', extra: { revision: 'rev-8' } },
+      { status: 409, statusText: 'Conflict' }
+    );
+
+    await expectAsync(result).toBeRejectedWith(jasmine.any(TimingsConflictError));
+  });
+
   it('setReview POSTs keys and status', async () => {
     const result = firstValueFrom(service.setReview(12, ['2:1'], 'flagged'));
     const req = http.expectOne(`${URL}review/`);
