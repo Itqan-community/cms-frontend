@@ -246,7 +246,10 @@ export class TimestampEditorComponent implements OnInit {
   );
 
   /** Permission alone is not enough to move a marker — the track length must be known too. */
-  readonly canMoveMarkers = computed(() => this.canEdit() && this.durationMs() > 0);
+  /** Not while a save is in flight: its answer replaces every marker, so a move made now would vanish. */
+  readonly canMoveMarkers = computed(
+    () => this.canEdit() && this.durationMs() > 0 && !this.saving()
+  );
 
   readonly selectedMarker = computed(() => {
     const id = this.selectedId();
@@ -742,11 +745,13 @@ export class TimestampEditorComponent implements OnInit {
   // --- undo ---
 
   undo(): void {
+    if (this.saving()) return;
     const previous = this.undoStack.undo(snapshotOf(this.markers()));
     if (previous) this.restore(previous);
   }
 
   redo(): void {
+    if (this.saving()) return;
     const next = this.undoStack.redo(snapshotOf(this.markers()));
     if (next) this.restore(next);
   }
@@ -869,7 +874,7 @@ export class TimestampEditorComponent implements OnInit {
   }
 
   discardChanges(): void {
-    if (!this.dirty()) return;
+    if (!this.dirty() || this.saving()) return;
     this.recordUndo();
     this.gesture = null;
     this.markers.update((markers) => markers.map((m) => ({ ...m, ms: m.originalMs })));
