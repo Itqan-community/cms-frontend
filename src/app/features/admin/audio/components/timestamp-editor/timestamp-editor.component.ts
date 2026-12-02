@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
   type ElementRef,
 } from '@angular/core';
@@ -31,6 +32,7 @@ import { AdminAuthService } from '../../../services/admin-auth.service';
 import type { EditorMarker, TrackTimestamps } from '../../models/audio-timestamps.models';
 import {
   clampView,
+  followPlayhead,
   viewAround,
   zoomView,
   type WaveformView,
@@ -204,6 +206,13 @@ export class TimestampEditorComponent implements OnInit {
   constructor() {
     // The element lives behind the loading branch, so it arrives after the first render.
     effect(() => this.playback.attach(this.audioRef()?.nativeElement ?? null));
+
+    // Page scroll, as in a video editor: when playback or a seek takes the playhead off screen,
+    // turn the page at the same zoom. Only the playhead is tracked, so a pan while paused stays.
+    effect(() => {
+      const ms = this.playheadMs();
+      untracked(() => this.view.update((view) => followPlayhead(view, this.durationMs(), ms)));
+    });
   }
 
   ngOnInit(): void {

@@ -409,6 +409,29 @@ describe('TimestampEditorComponent', () => {
     });
   });
 
+  describe('following the playhead', () => {
+    it('turns the page when a seek takes the playhead off screen, keeping the zoom', async () => {
+      await setup({ recitation: 'sample-recitation' });
+      component.view.set({ startMs: 0, endMs: 2_000 });
+
+      component.seekTo(5_000);
+      fixture.detectChanges();
+
+      expect(component.view()).toEqual({ startMs: 4_800, endMs: 6_800 });
+    });
+
+    it('keeps a pan made while the playhead stays put', async () => {
+      await setup({ recitation: 'sample-recitation' });
+      component.seekTo(1_000);
+      fixture.detectChanges();
+
+      component.onViewChanged({ startMs: 3_000, endMs: 5_000 });
+      fixture.detectChanges();
+
+      expect(component.view()).toEqual({ startMs: 3_000, endMs: 5_000 });
+    });
+  });
+
   describe('keyboard shortcuts', () => {
     function press(key: string, target: EventTarget): KeyboardEvent {
       const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
