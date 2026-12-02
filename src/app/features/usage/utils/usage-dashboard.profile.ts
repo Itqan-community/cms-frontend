@@ -105,11 +105,11 @@ export function dashboardProfile(
       return {
         ...base,
         text: true,
-        headline: [...TEXT_HEADLINE, 'latest_version_share'],
+        headline: [...TEXT_HEADLINE, 'integrating_apps', 'latest_version_share'],
         metrics: TEXT_METRICS,
         defaultMetric: 'installs',
-        splits: ['version', 'language', 'channel', 'country'],
-        panels: [TEXT_SURAH_PANEL, bar('version'), donut('channel'), bar('country')],
+        splits: ['version', 'language', 'channel', 'country', 'app'],
+        panels: [TEXT_SURAH_PANEL, bar('version'), bar('app'), donut('channel'), bar('country')],
       };
     }
     if (category === 'recitation') {
@@ -139,14 +139,14 @@ export function dashboardProfile(
     const text = TEXT_CATEGORIES.has(category ?? '');
     return {
       ...base,
-      headline: FILE_HEADLINE,
+      headline: text ? [...FILE_HEADLINE, 'integrating_apps'] : FILE_HEADLINE,
       metrics: FILE_METRICS,
       defaultMetric: 'downloads',
       splits: text
-        ? ['version', 'language', 'channel', 'country']
+        ? ['version', 'language', 'channel', 'country', 'app']
         : ['version', 'channel', 'platform', 'country'],
       panels: text
-        ? [bar('version'), donut('language'), donut('channel'), bar('country')]
+        ? [bar('version'), donut('language'), bar('app'), donut('channel'), bar('country')]
         : [bar('version'), donut('channel'), donut('platform'), bar('country')],
     };
   }
@@ -175,11 +175,11 @@ export function dashboardProfile(
       ...base,
       showCategoryFilter: true,
       text: true,
-      headline: TEXT_HEADLINE,
+      headline: [...TEXT_HEADLINE, 'integrating_apps'],
       metrics: TEXT_METRICS,
       defaultMetric: 'installs',
-      splits: ['asset', 'version', 'language', 'channel', 'country'],
-      panels: [bar('asset'), TEXT_SURAH_PANEL, donut('language'), bar('country')],
+      splits: ['asset', 'version', 'language', 'channel', 'country', 'app'],
+      panels: [bar('asset'), TEXT_SURAH_PANEL, bar('app'), donut('language'), bar('country')],
     };
   }
   if (scope === 'developer') {
