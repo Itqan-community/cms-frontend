@@ -246,4 +246,47 @@
     font-size: 10px;
     opacity: 0.7;
   }
+
+  // A malformed file can carry many faults; the list scrolls rather than pushing the editor down.
+  &__issues {
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+    max-height: 200px;
+    overflow-y: auto;
+  }
+
+  &__issue {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    width: 100%;
+    background: none;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    padding: 4px 8px;
+    font-size: 13px;
+    color: inherit;
+    cursor: pointer;
+    text-align: start;
+    font-variant-numeric: tabular-nums;
+
+    &:hover {
+      background-color: var(--admin-surface-100);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-primary-600);
+      outline-offset: 1px;
+    }
+
+    &--selected {
+      border-color: var(--color-primary-600);
+    }
+  }
+
+  &__issue-where {
+    font-weight: 600;
+    white-space: nowrap;
+  }
 }

@@ -2720,7 +2720,10 @@
           "BEFORE_START": "خارج الصوت: قبل بداية المقطع.",
           "END_BEFORE_START": "تنتهي عند {{at}} قبل أن تبدأ عند {{other}}.",
           "ZERO_LENGTH": "بلا مدة: تبدأ عند {{other}} وتنتهي عند {{at}}.",
-          "OVERLAP": "تتداخل مع الآية {{surah}}:{{previous}}: تبدأ عند {{at}} قبل أن تنتهي تلك الآية عند {{other}}."
+          "OVERLAP": "تتداخل مع الآية {{surah}}:{{previous}}: تبدأ عند {{at}} قبل أن تنتهي تلك الآية عند {{other}}.",
+          "WHERE_WORD": "الكلمة {{label}}",
+          "WHERE_SENTENCE": "الجملة {{label}}",
+          "OVERLAP_UNIT": "تتداخل مع {{previous}}: تبدأ عند {{at}} قبل أن تنتهي تلك عند {{other}}."
         },
         "PLAY": "تشغيل",
         "PAUSE": "إيقاف مؤقت",

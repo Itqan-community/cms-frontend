@@ -134,7 +134,16 @@ describe('timing suspects', () => {
   it('invalid issue is a suspect at any threshold', () => {
     const found = detectSuspects(
       [ayah(1, 0, 1_000), ayah(2, 900, 2_000)],
-      [{ markerId: 'ayah-2-start', reason: 'crosses-neighbour' }],
+      [
+        {
+          markerId: 'ayah-2-start',
+          reason: 'overlap',
+          ayah: 2,
+          ms: 900,
+          otherMs: 1_000,
+          previousAyah: 1,
+        },
+      ],
       null,
       null
     );

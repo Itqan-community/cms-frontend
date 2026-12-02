@@ -170,10 +170,30 @@
       <nz-alert
         nzType="warning"
         [nzMessage]="'ADMIN.AUDIO.TIMESTAMPS.ISSUES' | translate: { count: activeIssues().length }"
-        [nzDescription]="'ADMIN.AUDIO.TIMESTAMPS.ISSUES_HINT' | translate"
+        [nzDescription]="issueListTpl"
         nzShowIcon
       />
     }
+
+    <ng-template #issueListTpl>
+      <ul class="timestamp-editor__issues">
+        @for (row of issueRows(); track row.issue.markerId + row.issue.reason) {
+          <li>
+            <button
+              type="button"
+              class="timestamp-editor__issue"
+              [class.timestamp-editor__issue--selected]="selectedId() === row.issue.markerId"
+              (click)="goToIssue(row.issue)"
+            >
+              <span class="timestamp-editor__issue-where">
+                {{ row.whereKey | translate: row.whereParams }}
+              </span>
+              <span>{{ row.whatKey | translate: row.whatParams }}</span>
+            </button>
+          </li>
+        }
+      </ul>
+    </ng-template>
 
     <!-- Hidden: the page renders its own transport so millisecond values stay visible. -->
     <audio
