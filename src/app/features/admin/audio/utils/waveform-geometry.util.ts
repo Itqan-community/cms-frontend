@@ -136,3 +136,22 @@ export function markerAtX(
     current.distance < closest.distance ? current : closest
   ).marker;
 }
+
+/** Steps the time ruler may use, finest first. */
+const RULER_STEPS_MS = [
+  100, 200, 500, 1_000, 2_000, 5_000, 10_000, 30_000, 60_000, 120_000, 300_000, 600_000, 1_200_000,
+];
+/** Ruler ticks stay at least this far apart. */
+export const RULER_MIN_SPACING_PX = 60;
+
+/** Tick times for the time ruler: the finest step that keeps ticks readable apart. */
+export function rulerTicks(view: WaveformView, width: number): { stepMs: number; ms: number[] } {
+  const span = view.endMs - view.startMs;
+  if (span <= 0 || width <= 0) return { stepMs: 0, ms: [] };
+  const stepMs =
+    RULER_STEPS_MS.find((step) => (step / span) * width >= RULER_MIN_SPACING_PX) ??
+    RULER_STEPS_MS[RULER_STEPS_MS.length - 1];
+  const ms: number[] = [];
+  for (let t = Math.ceil(view.startMs / stepMs) * stepMs; t <= view.endMs; t += stepMs) ms.push(t);
+  return { stepMs, ms };
+}

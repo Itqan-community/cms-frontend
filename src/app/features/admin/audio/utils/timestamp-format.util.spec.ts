@@ -1,4 +1,10 @@
-import { formatDrift, formatNudgeStep, formatTimestamp } from './timestamp-format.util';
+import {
+  formatDrift,
+  formatNudgeStep,
+  formatTimestamp,
+  formatRulerLabel,
+  parseTimestamp,
+} from './timestamp-format.util';
 
 describe('formatTimestamp', () => {
   it('always shows milliseconds, because milliseconds are what is edited', () => {
@@ -46,5 +52,30 @@ describe('formatNudgeStep', () => {
   it('signs the step shown on the control', () => {
     expect(formatNudgeStep(10)).toBe('+10');
     expect(formatNudgeStep(-100)).toBe('-100');
+  });
+});
+
+describe('parseTimestamp', () => {
+  it('reads hh:mm:ss.mmm, mm:ss.mmm and plain seconds', () => {
+    expect(parseTimestamp('00:01:19.800')).toBe(79_800);
+    expect(parseTimestamp('1:19.8')).toBe(79_800);
+    expect(parseTimestamp('79.8')).toBe(79_800);
+    expect(parseTimestamp(' 79,812 ')).toBe(79_812);
+    expect(parseTimestamp('٧٩٫٨')).toBe(79_800);
+  });
+
+  it('refuses anything else', () => {
+    expect(parseTimestamp('')).toBeNull();
+    expect(parseTimestamp('abc')).toBeNull();
+    expect(parseTimestamp('1:75')).toBeNull();
+    expect(parseTimestamp('-3')).toBeNull();
+  });
+});
+
+describe('formatRulerLabel', () => {
+  it('shows m:ss, with tenths when ticks are under a second apart', () => {
+    expect(formatRulerLabel(79_000, 1_000)).toBe('1:19');
+    expect(formatRulerLabel(79_500, 500)).toBe('1:19.5');
+    expect(formatRulerLabel(3_600_000, 60_000)).toBe('60:00');
   });
 });
