@@ -2753,7 +2753,8 @@
         "MESSAGES": {
           "SAVE_OK": "Timestamps saved.",
           "SAVE_ERROR": "Could not save the timestamps. Try again.",
-          "REVIEW_ERROR": "Could not save the review. Try again."
+          "REVIEW_ERROR": "Could not save the review. Try again.",
+          "SAVE_INVALID": "Not saved. Fix these ayahs first:"
         },
         "WAVEFORM": "Waveform",
         "WAVEFORM_LOADING": "Decoding audio…",
@@ -2859,6 +2860,13 @@
           "UNDO": "Undo / redo",
           "SAVE": "Save",
           "ESCAPE": "Stop loop and deselect"
+        },
+        "INVALID": {
+          "AYAH_NOT_IN_SURAH": "not an ayah of this surah",
+          "DUPLICATE_AYAH": "sent twice",
+          "START_NOT_BEFORE_END": "ends before it starts",
+          "END_AFTER_TRACK": "ends after the audio",
+          "OVERLAP": "overlaps the ayah before it"
         }
       }
     },

@@ -56,6 +56,7 @@ import {
 import {
   AudioTimestampsService,
   TimingsConflictError,
+  TimingsInvalidError,
 } from '../../services/audio-timestamps.service';
 import { AudioPlayback, PLAYBACK_RATES, type PlaybackRate } from '../../utils/audio-playback';
 import {
@@ -870,6 +871,8 @@ export class TimestampEditorComponent implements OnInit {
     } catch (error) {
       if (error instanceof TimingsConflictError) {
         this.confirmReloadAfterConflict();
+      } else if (error instanceof TimingsInvalidError) {
+        this.showRefusedAyahs(error);
       } else {
         this.message.error(this.errorMessage(error, 'MESSAGES.SAVE_ERROR'));
       }
@@ -891,6 +894,26 @@ export class TimestampEditorComponent implements OnInit {
           g.start && g.end && (g.start.ms !== g.start.originalMs || g.end.ms !== g.end.originalMs)
       )
       .map((g) => ({ ayahKey: this.keyOf(g.ayah), startMs: g.start!.ms, endMs: g.end!.ms }));
+  }
+
+  /** Names each refused ayah and why, and selects the first so it can be fixed. */
+  private showRefusedAyahs(error: TimingsInvalidError): void {
+    const issues = [...error.issues].sort(
+      (a, b) => Number(a.ayahKey.split(':')[1]) - Number(b.ayahKey.split(':')[1])
+    );
+    const list = issues
+      .map(
+        (issue) =>
+          `${issue.ayahKey} (${this.translate.instant(
+            `ADMIN.AUDIO.TIMESTAMPS.INVALID.${issue.code.toUpperCase()}`
+          )})`
+      )
+      .join(this.isRtl() ? '، ' : ', ');
+    this.message.error(
+      `${this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.MESSAGES.SAVE_INVALID')} ${list}`
+    );
+    const first = this.reviewRows().find((row) => row.ayah.ayahKey === issues[0]?.ayahKey);
+    if (first) this.selectAyah(first);
   }
 
   private confirmReloadAfterConflict(): void {
