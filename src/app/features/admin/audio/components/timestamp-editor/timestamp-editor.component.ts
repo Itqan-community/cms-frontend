@@ -1474,12 +1474,18 @@ export class TimestampEditorComponent implements OnInit {
       (a, b) => Number(a.ayahKey.split(':')[1]) - Number(b.ayahKey.split(':')[1])
     );
     const list = issues
-      .map(
-        (issue) =>
-          `${issue.ayahKey} (${this.translate.instant(
-            `ADMIN.AUDIO.TIMESTAMPS.INVALID.${issue.code.toUpperCase()}`
-          )})`
-      )
+      .map((issue) => {
+        const unit =
+          issue.level === 'word' && issue.order != null
+            ? `${issue.ayahKey} · ${issue.order}`
+            : issue.level === 'sentence' && issue.index != null
+              ? `#${issue.index}`
+              : issue.ayahKey;
+        const why = this.translate.instant(
+          `ADMIN.AUDIO.TIMESTAMPS.INVALID.${issue.code.toUpperCase()}`
+        );
+        return `${unit} (${why})`;
+      })
       .join(this.isRtl() ? '، ' : ', ');
     this.message.error(
       `${this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.MESSAGES.SAVE_INVALID')} ${list}`

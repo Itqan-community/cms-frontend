@@ -2878,7 +2878,16 @@
           "DUPLICATE_AYAH": "أُرسلت مرتين",
           "START_NOT_BEFORE_END": "تنتهي قبل أن تبدأ",
           "END_AFTER_TRACK": "تنتهي بعد نهاية الصوت",
-          "OVERLAP": "تتداخل مع الآية التي قبلها"
+          "OVERLAP": "تتداخل مع الآية التي قبلها",
+          "WORD_NOT_FOUND": "الكلمة غير موجودة",
+          "WORD_START_NOT_BEFORE_END": "الكلمة تنتهي قبل أن تبدأ",
+          "WORD_END_AFTER_TRACK": "الكلمة تنتهي بعد نهاية الصوت",
+          "WORD_OVERLAP": "الكلمة تتداخل مع جارتها",
+          "WORD_OUTSIDE_AYAH": "الكلمة خارج آيتها",
+          "SENTENCE_START_NOT_BEFORE_END": "الجملة تنتهي قبل أن تبدأ",
+          "SENTENCE_END_AFTER_TRACK": "الجملة تنتهي بعد نهاية الصوت",
+          "SENTENCE_OVERLAP": "الجملة تتداخل مع جارتها",
+          "SENTENCE_AYAHS_INVALID": "آيات الجملة غير صحيحة"
         },
         "LEVELS": {
           "LABEL": "مستوى التوقيت",
