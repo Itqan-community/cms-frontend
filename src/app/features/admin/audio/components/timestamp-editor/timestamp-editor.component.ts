@@ -205,6 +205,12 @@ export class TimestampEditorComponent implements OnInit {
   /** Set by the first move of a drag, so one drag is one undo step. */
   private dragRecorded = false;
   /**
+   * Whether the handle being moved is a joint is decided when the gesture starts (pointer down,
+   * or the first nudge of the selected handle). Re-reading it on every move would let a lone
+   * edge brought within the joint distance suddenly drag its neighbour along.
+   */
+  private gesture: { id: string; partner: string | null } | null = null;
+  /**
    * Ayahs approved while they had unsaved edits, with the times they were approved at. The save
    * resets an approved ayah whose times change, so these are approved again once it lands.
    */
@@ -554,6 +560,7 @@ export class TimestampEditorComponent implements OnInit {
 
   /** Takes a server answer as the new baseline: markers are rebuilt with fresh original values. */
   private adoptTimings(ayahs: TimingAyah[], revision: string): void {
+    this.gesture = null;
     this.approvedUnsaved.clear();
     this.ayahs.set(ayahs);
     this.revision = revision;
@@ -646,6 +653,7 @@ export class TimestampEditorComponent implements OnInit {
   // --- markers ---
 
   selectMarker(markerId: string): void {
+    this.gesture = null;
     this.selectedId.set(markerId);
     const ayah = this.markers().find((m) => m.id === markerId)?.ayah;
     if (ayah != null) this.selectedAyahKey.set(this.keyOf(ayah));
@@ -653,6 +661,7 @@ export class TimestampEditorComponent implements OnInit {
 
   /** A list row or a review card: select the ayah, its opening handle, and bring it into view. */
   selectAyah(row: AyahReviewRow, seek = true): void {
+    this.gesture = null;
     this.selectedAyahKey.set(row.ayah.ayahKey);
     if (row.ayah.startMs == null) return;
     this.selectedId.set(`ayah-${row.ayah.number}-start`);
@@ -672,8 +681,9 @@ export class TimestampEditorComponent implements OnInit {
     const current = this.selectedMarker();
     if (!id || !current || !this.canMoveMarkers()) return;
 
+    const partner = this.gesturePartner(id);
     this.edit((markers) =>
-      moveHandle(markers, id, current.ms + deltaMs, this.durationMs(), { unlink: false })
+      moveHandle(markers, id, current.ms + deltaMs, this.durationMs(), { unlink: false, partner })
     );
   }
 
@@ -682,6 +692,7 @@ export class TimestampEditorComponent implements OnInit {
     const id = this.selectedId();
     if (!id || !this.canMoveMarkers()) return;
 
+    this.gesture = null;
     this.edit((markers) =>
       moveHandle(markers, id, this.playheadMs(), this.durationMs(), { unlink: false })
     );
@@ -693,6 +704,7 @@ export class TimestampEditorComponent implements OnInit {
     const id = nearestHandle(this.markers(), this.playheadMs());
     if (!id) return;
     this.selectMarker(id);
+    this.gesture = null;
     this.edit((markers) =>
       moveHandle(markers, id, this.playheadMs(), this.durationMs(), { unlink: false })
     );
@@ -705,9 +717,11 @@ export class TimestampEditorComponent implements OnInit {
     if (!this.dragRecorded) {
       this.recordUndo();
       this.dragRecorded = true;
+      this.gesture = null;
     }
+    const partner = this.gesturePartner(markerId);
     this.markers.update((markers) =>
-      moveHandle(markers, markerId, ms, this.durationMs(), { unlink })
+      moveHandle(markers, markerId, ms, this.durationMs(), { unlink, partner })
     );
     const moved = this.markers().find((m) => m.id === markerId);
     this.dragBadge.set(moved ? { ms: moved.ms, unlinked: unlink } : null);
@@ -715,7 +729,14 @@ export class TimestampEditorComponent implements OnInit {
 
   onMarkerReleased(): void {
     this.dragRecorded = false;
+    this.gesture = null;
     this.dragBadge.set(null);
+  }
+
+  /** The joint partner of `id` as it was when the current gesture on it began. */
+  private gesturePartner(id: string): string | null {
+    if (this.gesture?.id !== id) this.gesture = { id, partner: jointPartner(this.markers(), id) };
+    return this.gesture.partner;
   }
 
   // --- undo ---
@@ -745,6 +766,7 @@ export class TimestampEditorComponent implements OnInit {
   }
 
   private restore(snapshot: MarkerSnapshot): void {
+    this.gesture = null;
     this.markers.update((markers) =>
       markers.map((m) => ({ ...m, ms: snapshot.get(m.id) ?? m.ms }))
     );
@@ -849,6 +871,7 @@ export class TimestampEditorComponent implements OnInit {
   discardChanges(): void {
     if (!this.dirty()) return;
     this.recordUndo();
+    this.gesture = null;
     this.markers.update((markers) => markers.map((m) => ({ ...m, ms: m.originalMs })));
   }
 
