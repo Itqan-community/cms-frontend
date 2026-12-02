@@ -29,7 +29,11 @@ import type { RecitationDetails } from '../../../recitations/models/recitations.
 import { buildTimingUploadSuccessDescription } from '../../../recitations/utils/timing-upload-result.format';
 import { RecitationsService } from '../../../recitations/services/recitations.service';
 import { AdminAuthService } from '../../../services/admin-auth.service';
-import type { EditorMarker, TrackTimestamps } from '../../models/audio-timestamps.models';
+import type {
+  EditorMarker,
+  MarkerIssue,
+  TrackTimestamps,
+} from '../../models/audio-timestamps.models';
 import {
   clampView,
   followPlayhead,
@@ -195,6 +199,12 @@ export class TimestampEditorComponent implements OnInit {
       this.durationMs() > 0 ? this.durationMs() : Number.POSITIVE_INFINITY
     )
   );
+
+  /** Each issue spelled out for the list above the waveform: what is wrong, where, and when. */
+  readonly issueRows = computed(() => {
+    const surah = this.track()?.surah_number ?? null;
+    return this.issues().map((issue) => ({ issue, ...describeIssue(issue, surah) }));
+  });
 
   /** Ayah rows for the list beside the transport, in recitation order. */
   readonly ayahRows = computed(() => groupByAyah(this.markers()));
@@ -468,6 +478,12 @@ export class TimestampEditorComponent implements OnInit {
     this.view.update((view) => viewAround(view, this.durationMs(), marker.ms));
   }
 
+  /** Jumps to the boundary an issue names and selects it, ready to drag or nudge. */
+  goToIssue(issue: MarkerIssue): void {
+    const marker = this.markers().find((m) => m.id === issue.markerId);
+    if (marker) this.playFromMarker(marker);
+  }
+
   nudge(deltaMs: number): void {
     const id = this.selectedId();
     if (!id || !this.canMoveMarkers()) return;
@@ -677,4 +693,42 @@ function isTypingTarget(target: EventTarget | null): boolean {
     target.tagName === 'TEXTAREA' ||
     target.tagName === 'SELECT'
   );
+}
+
+/** Translation keys and params that say what an issue is and which boundary it is on. */
+function describeIssue(
+  issue: MarkerIssue,
+  surah: number | null
+): {
+  whereKey: string;
+  whereParams: Record<string, unknown>;
+  whatKey: string;
+  whatParams: Record<string, unknown>;
+} {
+  const prefix = 'ADMIN.AUDIO.TIMESTAMPS.ISSUE.';
+  const surahLabel = surah ?? '?';
+  const whereKey =
+    issue.ayah != null
+      ? 'WHERE_AYAH'
+      : issue.markerId === 'surah-start'
+        ? 'WHERE_SURAH_START'
+        : 'WHERE_SURAH_END';
+  const whatKeys: Record<MarkerIssue['reason'], string> = {
+    'out-of-range': issue.ms < 0 ? 'BEFORE_START' : 'PAST_END',
+    'end-before-start': 'END_BEFORE_START',
+    'zero-length': 'ZERO_LENGTH',
+    overlap: 'OVERLAP',
+  };
+
+  return {
+    whereKey: prefix + whereKey,
+    whereParams: { surah: surahLabel, ayah: issue.ayah },
+    whatKey: prefix + whatKeys[issue.reason],
+    whatParams: {
+      at: formatTimestamp(issue.ms),
+      other: formatTimestamp(issue.otherMs),
+      surah: surahLabel,
+      previous: issue.previousAyah,
+    },
+  };
 }
