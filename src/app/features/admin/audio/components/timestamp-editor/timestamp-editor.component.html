@@ -134,10 +134,10 @@
       <nz-alert nzType="warning" [nzMessage]="timestampsError()" nzShowIcon />
     }
 
-    @if (issues().length > 0) {
+    @if (activeIssues().length > 0) {
       <nz-alert
         nzType="warning"
-        [nzMessage]="'ADMIN.AUDIO.TIMESTAMPS.ISSUES' | translate: { count: issues().length }"
+        [nzMessage]="'ADMIN.AUDIO.TIMESTAMPS.ISSUES' | translate: { count: activeIssues().length }"
         [nzDescription]="'ADMIN.AUDIO.TIMESTAMPS.ISSUES_HINT' | translate"
         nzShowIcon
       />
@@ -182,6 +182,26 @@
         </span>
 
         <div class="timestamp-editor__toolbar">
+          @if (levels().length > 1) {
+            <span
+              class="timestamp-editor__levels"
+              role="group"
+              [attr.aria-label]="'ADMIN.AUDIO.TIMESTAMPS.LEVELS.LABEL' | translate"
+            >
+              @for (l of levels(); track l) {
+                <button
+                  nz-button
+                  nzSize="small"
+                  type="button"
+                  [nzType]="level() === l ? 'primary' : 'default'"
+                  [attr.aria-pressed]="level() === l"
+                  (click)="setLevel(l)"
+                >
+                  {{ 'ADMIN.AUDIO.TIMESTAMPS.LEVELS.' + l.toUpperCase() | translate }}
+                </button>
+              }
+            </span>
+          }
           <span
             class="timestamp-editor__rates"
             role="group"
@@ -384,6 +404,19 @@
         >
           {{ 'ADMIN.AUDIO.TIMESTAMPS.SNAP' | translate }}
         </button>
+        @if (level() === 'sentence') {
+          <button nz-button type="button" [disabled]="!canMoveMarkers()" (click)="splitSentence()">
+            {{ 'ADMIN.AUDIO.TIMESTAMPS.LEVELS.SPLIT' | translate }} <kbd>S</kbd>
+          </button>
+          <button
+            nz-button
+            type="button"
+            [disabled]="!canMoveMarkers() || selectedUnit() === null"
+            (click)="mergeSentence()"
+          >
+            {{ 'ADMIN.AUDIO.TIMESTAMPS.LEVELS.MERGE' | translate }} <kbd>⇧S</kbd>
+          </button>
+        }
       </div>
 
       <div class="timestamp-editor__readout admin-mono">
@@ -394,7 +427,7 @@
               {{
                 'ADMIN.AUDIO.TIMESTAMPS.BOUNDARY_' +
                   (marker.kind === 'ayah-start' ? 'START' : 'END')
-                  | translate: { number: marker.ayah }
+                  | translate: { number: marker.label ?? marker.ayah }
               }}
             </b>
           </span>
