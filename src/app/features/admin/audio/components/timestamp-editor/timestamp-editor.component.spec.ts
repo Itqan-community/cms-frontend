@@ -11,6 +11,7 @@ import type { TimingAyah, TrackTimings } from '../../models/audio-timestamps.mod
 import {
   AudioTimestampsService,
   TimingsConflictError,
+  TimingsInvalidError,
 } from '../../services/audio-timestamps.service';
 import { TimestampEditorComponent } from './timestamp-editor.component';
 
@@ -701,6 +702,31 @@ describe('TimestampEditorComponent', () => {
 
       expect(component.canMoveMarkers()).toBeTrue();
       expect(component.dirty()).toBeFalse();
+    });
+
+    it('a refused save names the ayahs and selects the first', async () => {
+      await setup({ recitation: 'sample-recitation' });
+      const message = TestBed.inject(NzMessageService) as jasmine.SpyObj<NzMessageService>;
+      timestamps.saveTrackTimings.and.returnValue(
+        throwError(
+          () =>
+            new TimingsInvalidError([
+              { ayahKey: '1:2', code: 'overlap' },
+              { ayahKey: '1:1', code: 'end_after_track' },
+            ])
+        )
+      );
+      component.selectMarker('ayah-2-start');
+      component.nudge(-100);
+      component.selectedAyahKey.set(null);
+
+      await component.save();
+
+      expect(message.error).toHaveBeenCalledTimes(1);
+      expect(message.error.calls.mostRecent().args[0]).toContain('1:1');
+      expect(message.error.calls.mostRecent().args[0]).toContain('1:2');
+      expect(component.selectedAyahKey()).toBe('1:1');
+      expect(component.dirty()).toBeTrue();
     });
 
     it('does not call the API when nothing has changed', async () => {

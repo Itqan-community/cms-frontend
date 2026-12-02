@@ -45,6 +45,20 @@ export class TimingsConflictError extends Error {
   }
 }
 
+export type TimingIssueCode =
+  | 'ayah_not_in_surah'
+  | 'duplicate_ayah'
+  | 'start_not_before_end'
+  | 'end_after_track'
+  | 'overlap';
+
+/** 400 `validation_error` with the ayahs the server refused and why. */
+export class TimingsInvalidError extends Error {
+  constructor(readonly issues: { ayahKey: string; code: TimingIssueCode }[]) {
+    super('timings invalid');
+  }
+}
+
 /**
  * The timing review editor's API: one track's ayah timings, read and saved through the portal
  * (`/portal/recitation-tracks/{id}/timings/`), and their review state. Every call shows its own
@@ -76,7 +90,9 @@ export class AudioTimestampsService {
       })
       .pipe(
         map((out) => ({ ...toTrackTimings(out), changed: out.changed })),
-        catchError((error: unknown) => throwError(() => asConflict(error) ?? error))
+        catchError((error: unknown) =>
+          throwError(() => asConflict(error) ?? asInvalid(error) ?? error)
+        )
       );
   }
 
@@ -129,6 +145,23 @@ function toTimingAyah(a: TrackTimingAyahOut): TimingAyah {
     reviewedBy: a.reviewed_by,
     reviewedAt: a.reviewed_at,
   };
+}
+
+/**
+ * The per-ayah list the save validation sends. A schema-level 400 (pydantic's own error list)
+ * has no `ayah_key`s and passes through untouched.
+ */
+function asInvalid(error: unknown): TimingsInvalidError | null {
+  if (!(error instanceof HttpErrorResponse) || error.status !== 400) return null;
+  const body = error.error as { error_name?: string; extra?: unknown } | null;
+  if (body?.error_name !== 'validation_error' || !Array.isArray(body.extra)) return null;
+  const issues = body.extra.filter(
+    (item): item is { ayah_key: string; code: TimingIssueCode } =>
+      typeof item?.ayah_key === 'string' && typeof item?.code === 'string'
+  );
+  return issues.length > 0 && issues.length === body.extra.length
+    ? new TimingsInvalidError(issues.map((i) => ({ ayahKey: i.ayah_key, code: i.code })))
+    : null;
 }
 
 function asConflict(error: unknown): TimingsConflictError | null {
