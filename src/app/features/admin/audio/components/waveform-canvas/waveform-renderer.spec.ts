@@ -74,6 +74,10 @@ const THEME: WaveformTheme = {
   labelBackground: 'labelBg',
   playhead: 'playhead',
   pauseBand: 'pause',
+  approved: 'approved',
+  suspect: 'suspect',
+  flagged: 'flagged',
+  played: 'played',
 };
 
 function marker(id: string, ms: number, overrides: Partial<EditorMarker> = {}): EditorMarker {
@@ -353,5 +357,49 @@ describe('WaveformRenderer', () => {
     renderer.draw(scene());
 
     expect(rects[0].fill).toBe('dark-bg');
+  });
+
+  describe('review editor additions', () => {
+    function drawn(overrides: Partial<WaveformScene>) {
+      const { ctx, rects, texts } = stubContext();
+      const renderer = new WaveformRenderer(ctx, THEME);
+      renderer.resize(100, 50, 1);
+      renderer.draw(scene(overrides));
+      return { rects, texts };
+    }
+
+    it('approved region uses the approved token', () => {
+      const { rects } = drawn({
+        regions: [{ startMs: 100, endMs: 500, tint: 'approved', selected: false }],
+      });
+      const region = rects.find((r) => r.fill === 'approved');
+      expect(region).toEqual(jasmine.objectContaining({ x: 10, w: 40, h: 50 }));
+    });
+
+    it('neutral regions are not tinted, a selected one is framed', () => {
+      const { rects } = drawn({
+        regions: [{ startMs: 100, endMs: 500, tint: 'neutral', selected: true }],
+      });
+      expect(rects.some((r) => r.fill === 'approved' || r.fill === 'suspect')).toBeFalse();
+      expect(rects.filter((r) => r.fill === 'selected' && r.w === 40).length).toBe(2);
+    });
+
+    it('badge text is mm:ss.mmm at the handle', () => {
+      const { texts, rects } = drawn({ dragBadge: { ms: 500, unlinked: false } });
+      expect(texts).toContain('00:00:00.500');
+      expect(rects.some((r) => r.fill === 'selected')).toBeTrue();
+    });
+
+    it('an unlinked drag badge uses the suspect colour', () => {
+      const { rects } = drawn({ dragBadge: { ms: 500, unlinked: true } });
+      expect(rects.some((r) => r.fill === 'suspect')).toBeTrue();
+    });
+
+    it('peaks left of playedUntilMs use the played token', () => {
+      const { rects } = drawn({ peaks: peaks(), playheadMs: 300 });
+      const traceColumns = rects.filter((r) => r.fill === 'played' || r.fill === 'trace');
+      expect(traceColumns.filter((r) => r.fill === 'played').length).toBe(30);
+      expect(traceColumns.find((r) => r.x === 30)?.fill).toBe('trace');
+    });
   });
 });
