@@ -35,6 +35,10 @@ import type {
   EditorMarker,
   ReviewStatus,
   TimingAyah,
+  TimingLevel,
+  TimingSentence,
+  TimingWord,
+  TrackTimings,
 } from '../../models/audio-timestamps.models';
 import {
   clampView,
@@ -75,6 +79,19 @@ import {
   type Sensitivity,
 } from '../../utils/timing-suspects.util';
 import { UndoStack } from '../../utils/undo-stack';
+import {
+  changedWordRows,
+  mergeSentences,
+  sentenceMarkers,
+  sentenceRows,
+  sentencesChanged,
+  sentencesFromMarkers,
+  sortWords,
+  splitSentence as splitSentenceAt,
+  unitAt,
+  wordMarkers,
+  wordsFromMarkers,
+} from '../../utils/timing-levels.util';
 import { TimingAyahListComponent } from '../timing-ayah-list/timing-ayah-list.component';
 import { TimingAyahPanelComponent } from '../timing-ayah-panel/timing-ayah-panel.component';
 import { TimingReviewDrawerComponent } from '../timing-review-drawer/timing-review-drawer.component';
@@ -117,6 +134,8 @@ const NO_REPEAT_KEYS = new Set([
   'L',
   'b',
   'B',
+  's',
+  'S',
   '?',
   'Enter',
 ]);
@@ -139,9 +158,23 @@ const PREF_KEYS = {
   rate: 'fanar.timing.rate',
   follow: 'fanar.timing.follow',
   height: 'fanar.timing.height',
+  confidence: 'fanar.timing.confidence',
 } as const;
 
-type MarkerSnapshot = ReadonlyMap<string, number>;
+/** Confidence thresholds (percent) the reviewer can pick. */
+export const CONFIDENCE_THRESHOLDS = [80, 85, 90, 95, 98] as const;
+type ConfidenceThreshold = (typeof CONFIDENCE_THRESHOLDS)[number];
+
+/**
+ * The state before one edit, at every level. Arrays are immutable and shared between snapshots
+ * while unchanged, so a snapshot costs three references.
+ */
+interface EditSnapshot {
+  level: TimingLevel;
+  ayah: readonly EditorMarker[];
+  word: readonly EditorMarker[];
+  sentences: readonly TimingSentence[];
+}
 
 /**
  * Ayah timestamp editor.
@@ -226,7 +259,19 @@ export class TimestampEditorComponent implements OnInit {
   readonly ayahs = signal<TimingAyah[]>([]);
   /** Sent back on save so a stale edit is refused instead of overwriting someone else's. */
   private revision = '';
-  private readonly undoStack = new UndoStack<MarkerSnapshot>();
+  private readonly undoStack = new UndoStack<EditSnapshot>();
+
+  /** Levels this track has timings for, coarsest first. */
+  readonly levels = signal<TimingLevel[]>(['ayah']);
+  /** The level the waveform edits. */
+  readonly level = signal<TimingLevel>('ayah');
+  /** Words as loaded or last saved, in recitation order; unit `i` is `words()[i - 1]`. */
+  readonly words = signal<TimingWord[]>([]);
+  private readonly wordMarkerList = signal<EditorMarker[]>([]);
+  /** Sentences as loaded or last saved. */
+  readonly loadedSentences = signal<TimingSentence[]>([]);
+  /** Sentences as edited (split, merged, moved). */
+  readonly sentences = signal<TimingSentence[]>([]);
   readonly canUndo = signal(false);
   readonly canRedo = signal(false);
   /** Set by the first move of a drag, so one drag is one undo step. */
@@ -254,6 +299,12 @@ export class TimestampEditorComponent implements OnInit {
   readonly waveformHeight = signal<WaveformHeight>(
     Number(readPref(PREF_KEYS.height, WAVEFORM_HEIGHTS.map(String), '240')) as WaveformHeight
   );
+  /** Below this aligner confidence (percent) an ayah or word is hinted. */
+  readonly confidenceThreshold = signal<ConfidenceThreshold>(
+    Number(
+      readPref(PREF_KEYS.confidence, CONFIDENCE_THRESHOLDS.map(String), '90')
+    ) as ConfidenceThreshold
+  );
   readonly rate = this.playback.rate;
   readonly looping = this.playback.looping;
 
@@ -278,9 +329,24 @@ export class TimestampEditorComponent implements OnInit {
     () => this.canEdit() && this.durationMs() > 0 && !this.saving()
   );
 
+  /** The markers of the level being edited; ayah markers stay in `markers`. */
+  readonly activeMarkers = computed<EditorMarker[]>(() => {
+    switch (this.level()) {
+      case 'word':
+        return this.wordMarkerList();
+      case 'sentence':
+        return sentenceMarkers(this.sentences(), this.loadedSentences());
+      default:
+        return this.markers();
+    }
+  });
+
+  /** Words with their edited times. */
+  readonly liveWords = computed(() => wordsFromMarkers(this.words(), this.wordMarkerList()));
+
   readonly selectedMarker = computed(() => {
     const id = this.selectedId();
-    return id ? (this.markers().find((m) => m.id === id) ?? null) : null;
+    return id ? (this.activeMarkers().find((m) => m.id === id) ?? null) : null;
   });
 
   readonly selectedDriftMs = computed(() => {
@@ -288,7 +354,22 @@ export class TimestampEditorComponent implements OnInit {
     return marker ? markerDrift(marker) : 0;
   });
 
-  readonly dirty = computed(() => hasUnsavedChanges(this.markers()));
+  readonly dirty = computed(
+    () =>
+      hasUnsavedChanges(this.markers()) ||
+      hasUnsavedChanges(this.wordMarkerList()) ||
+      sentencesChanged(this.sentences(), this.loadedSentences())
+  );
+
+  /** Boundary faults at the level being edited (the alert above the waveform). */
+  readonly activeIssues = computed(() =>
+    this.level() === 'ayah'
+      ? this.issues()
+      : validateMarkers(
+          this.activeMarkers(),
+          this.durationMs() > 0 ? this.durationMs() : Number.POSITIVE_INFINITY
+        )
+  );
 
   // An unknown duration has no upper bound to test against. Passing 0 would flag every marker
   // as out of range and bury the length and overlap faults that are still worth reporting.
@@ -304,7 +385,7 @@ export class TimestampEditorComponent implements OnInit {
 
   /** The canvas draws a joint as one handle: the closing edge of a joined pair is hidden. */
   readonly canvasMarkers = computed(() => {
-    const markers = this.markers();
+    const markers = this.activeMarkers();
     const hidden = hiddenJointEnds(markers);
     return markers.filter((m) => !hidden.has(m.id));
   });
@@ -391,6 +472,8 @@ export class TimestampEditorComponent implements OnInit {
   });
 
   readonly regions = computed<AyahRegion[]>(() => {
+    const level = this.level();
+    if (level !== 'ayah') return this.unitRegions(level);
     const selected = this.selectedAyahKey();
     return this.reviewRows()
       .filter((row) => row.ayah.startMs != null && row.ayah.endMs != null)
@@ -402,6 +485,29 @@ export class TimestampEditorComponent implements OnInit {
         selected: row.ayah.ayahKey === selected,
       }));
   });
+
+  /** Sentence or word regions: repetitions purple, low-confidence words as hints. */
+  private unitRegions(level: 'sentence' | 'word'): AyahRegion[] {
+    const selectedUnit = this.selectedMarker()?.ayah ?? null;
+    const threshold = this.confidenceThreshold() / 100;
+    const units: {
+      startMs: number;
+      endMs: number;
+      repetitionType: string;
+      confidence: number | null;
+    }[] = level === 'word' ? this.liveWords() : this.sentences();
+    return units.map((unit, i) => ({
+      ayah: i + 1,
+      startMs: unit.startMs,
+      endMs: unit.endMs,
+      tint: unit.repetitionType
+        ? 'repetition'
+        : unit.confidence != null && unit.confidence < threshold
+          ? 'suspect'
+          : 'neutral',
+      selected: selectedUnit === i + 1,
+    }));
+  }
 
   /** The interface language as a signal, so a switch made while the editor is open applies. */
   private readonly uiLang = toSignal(this.translate.onLangChange.pipe(map((event) => event.lang)), {
@@ -589,24 +695,75 @@ export class TimestampEditorComponent implements OnInit {
 
     try {
       const loaded = await firstValueFrom(this.timestamps.loadTrackTimings(track.id));
-      this.adoptTimings(loaded.ayahs, loaded.revision);
+      this.adoptTimings(loaded);
       this.undoStack.clear();
       this.syncUndoFlags();
       this.timestampsError.set(null);
     } catch (error) {
       this.ayahs.set([]);
       this.markers.set([]);
+      this.words.set([]);
+      this.wordMarkerList.set([]);
+      this.loadedSentences.set([]);
+      this.sentences.set([]);
       this.timestampsError.set(this.errorMessage(error, 'ERRORS.TIMESTAMPS_LOAD_FAILED'));
     }
   }
 
   /** Takes a server answer as the new baseline: markers are rebuilt with fresh original values. */
-  private adoptTimings(ayahs: TimingAyah[], revision: string): void {
+  private adoptTimings(timings: TrackTimings): void {
     this.gesture = null;
     this.approvedUnsaved.clear();
-    this.ayahs.set(ayahs);
-    this.revision = revision;
-    this.markers.set(buildMarkers(toTrackTimestamps(this.track()?.id ?? 0, ayahs)));
+    this.ayahs.set(timings.ayahs);
+    this.revision = timings.revision;
+    this.markers.set(buildMarkers(toTrackTimestamps(this.track()?.id ?? 0, timings.ayahs)));
+    const words = sortWords(timings.words ?? []);
+    this.words.set(words);
+    this.wordMarkerList.set(wordMarkers(words));
+    const sentences = [...(timings.sentences ?? [])].sort((a, b) => a.index - b.index);
+    this.loadedSentences.set(sentences);
+    this.sentences.set(sentences);
+    const levels = (['ayah', 'sentence', 'word'] as const).filter(
+      (level) => level === 'ayah' || (level === 'word' ? words.length > 0 : sentences.length > 0)
+    );
+    this.levels.set(levels);
+    if (!levels.includes(this.level())) this.level.set('ayah');
+  }
+
+  /** Switches the level the waveform edits; the selection does not carry over. */
+  setLevel(level: TimingLevel): void {
+    if (!this.levels().includes(level) || level === this.level()) return;
+    this.gesture = null;
+    this.level.set(level);
+    this.selectedId.set(null);
+  }
+
+  /** Writes markers back to the level being edited. */
+  private setActiveMarkers(next: EditorMarker[]): void {
+    switch (this.level()) {
+      case 'word':
+        this.wordMarkerList.set(next);
+        return;
+      case 'sentence':
+        this.sentences.set(sentencesFromMarkers(this.sentences(), next));
+        return;
+      default:
+        this.markers.set(next);
+    }
+  }
+
+  /** The ayah key a unit of the current level belongs to (its first ayah for a sentence). */
+  ayahKeyOfUnit(unit: number): string | null {
+    switch (this.level()) {
+      case 'word':
+        return this.words()[unit - 1]?.ayahKey ?? null;
+      case 'sentence': {
+        const sentence = this.sentences()[unit - 1];
+        return sentence ? this.keyOf(sentence.startAyah) : null;
+      }
+      default:
+        return this.keyOf(unit);
+    }
   }
 
   // --- transport ---
@@ -697,10 +854,11 @@ export class TimestampEditorComponent implements OnInit {
   /** Selects a handle; a joint's hidden closing edge selects the start drawn in its place. */
   selectMarker(markerId: string): void {
     this.gesture = null;
-    markerId = drawnHandle(this.markers(), markerId);
+    markerId = drawnHandle(this.activeMarkers(), markerId);
     this.selectedId.set(markerId);
-    const ayah = this.markers().find((m) => m.id === markerId)?.ayah;
-    if (ayah != null) this.selectedAyahKey.set(this.keyOf(ayah));
+    const unit = this.activeMarkers().find((m) => m.id === markerId)?.ayah;
+    const key = unit != null ? this.ayahKeyOfUnit(unit) : null;
+    if (key) this.selectedAyahKey.set(key);
   }
 
   /** A list row or a review card: select the ayah, its opening handle, and bring it into view. */
@@ -708,9 +866,26 @@ export class TimestampEditorComponent implements OnInit {
     this.gesture = null;
     this.selectedAyahKey.set(row.ayah.ayahKey);
     if (row.ayah.startMs == null) return;
-    this.selectedId.set(`ayah-${row.ayah.number}-start`);
+    const unit = this.firstUnitOfAyah(row.ayah.number);
+    this.selectedId.set(unit != null ? `ayah-${unit}-start` : null);
     if (seek) this.seekTo(row.ayah.startMs);
     this.view.update((view) => viewAround(view, this.durationMs(), row.ayah.startMs!));
+  }
+
+  /** The first unit of the current level inside ayah `number`. */
+  private firstUnitOfAyah(number: number): number | null {
+    switch (this.level()) {
+      case 'word': {
+        const i = this.words().findIndex((w) => w.ayahNumber === number);
+        return i < 0 ? null : i + 1;
+      }
+      case 'sentence': {
+        const i = this.sentences().findIndex((s) => s.startAyah <= number && number <= s.endAyah);
+        return i < 0 ? null : i + 1;
+      }
+      default:
+        return number;
+    }
   }
 
   /** Selects a marker and moves the playhead to it, so the boundary can be heard immediately. */
@@ -745,7 +920,7 @@ export class TimestampEditorComponent implements OnInit {
   /** The handle nearest the playhead jumps to it — a tap-along fix that keeps the audio playing. */
   moveNearestToPlayhead(): void {
     if (!this.canMoveMarkers()) return;
-    const id = nearestHandle(this.markers(), this.playheadMs());
+    const id = nearestHandle(this.activeMarkers(), this.playheadMs());
     if (!id) return;
     this.selectMarker(id);
     this.gesture = null;
@@ -764,10 +939,10 @@ export class TimestampEditorComponent implements OnInit {
       this.gesture = null;
     }
     const partner = this.gesturePartner(markerId);
-    this.markers.update((markers) =>
-      moveHandle(markers, markerId, ms, this.durationMs(), { unlink, partner })
+    this.setActiveMarkers(
+      moveHandle(this.activeMarkers(), markerId, ms, this.durationMs(), { unlink, partner })
     );
-    const moved = this.markers().find((m) => m.id === markerId);
+    const moved = this.activeMarkers().find((m) => m.id === markerId);
     this.dragBadge.set(moved ? { ms: moved.ms, unlinked: unlink } : null);
   }
 
@@ -777,9 +952,37 @@ export class TimestampEditorComponent implements OnInit {
     this.dragBadge.set(null);
   }
 
+  /** The unit (1-based) of the selected handle at the current level. */
+  readonly selectedUnit = computed(() => this.selectedMarker()?.ayah ?? null);
+
+  /** Splits the selected sentence (or the one under the playhead) at the playhead (S). */
+  splitSentence(atMs = this.playheadMs()): void {
+    if (this.level() !== 'sentence' || !this.canMoveMarkers()) return;
+    const unit = this.selectedUnit() ?? unitAt(this.activeMarkers(), atMs);
+    if (unit == null) return;
+    const next = splitSentenceAt(this.sentences(), unit, atMs, this.liveWords());
+    if (!next) {
+      this.message.info(this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.LEVELS.SPLIT_OUTSIDE'));
+      return;
+    }
+    this.editSentences(next);
+    this.selectedId.set(`ayah-${unit + 1}-start`);
+  }
+
+  /** Merges the selected sentence with the next one (Shift+S). */
+  mergeSentence(unit = this.selectedUnit()): void {
+    if (this.level() !== 'sentence' || !this.canMoveMarkers() || unit == null) return;
+    const next = mergeSentences(this.sentences(), unit);
+    if (!next) return;
+    this.editSentences(next);
+    this.selectedId.set(`ayah-${unit}-start`);
+  }
+
   /** The joint partner of `id` as it was when the current gesture on it began. */
   private gesturePartner(id: string): string | null {
-    if (this.gesture?.id !== id) this.gesture = { id, partner: jointPartner(this.markers(), id) };
+    if (this.gesture?.id !== id) {
+      this.gesture = { id, partner: jointPartner(this.activeMarkers(), id) };
+    }
     return this.gesture.partner;
   }
 
@@ -787,35 +990,60 @@ export class TimestampEditorComponent implements OnInit {
 
   undo(): void {
     if (this.saving()) return;
-    const previous = this.undoStack.undo(snapshotOf(this.markers()));
+    const previous = this.undoStack.undo(this.snapshot());
     if (previous) this.restore(previous);
   }
 
   redo(): void {
     if (this.saving()) return;
-    const next = this.undoStack.redo(snapshotOf(this.markers()));
+    const next = this.undoStack.redo(this.snapshot());
     if (next) this.restore(next);
   }
 
   /** One undoable edit: the state before it is recorded, then the change applied. */
   private edit(change: (markers: EditorMarker[]) => EditorMarker[]): void {
-    const before = this.markers();
+    const before = this.activeMarkers();
     const after = change(before);
-    if (after.every((m, i) => m.ms === before[i]?.ms)) return;
+    if (after.length === before.length && after.every((m, i) => m.ms === before[i]?.ms)) return;
     this.recordUndo();
-    this.markers.set(after);
+    this.setActiveMarkers(after);
+  }
+
+  /** A change to the sentence list itself (split, merge) as one undo step. */
+  private editSentences(next: TimingSentence[]): void {
+    this.recordUndo();
+    this.gesture = null;
+    this.sentences.set(next);
+  }
+
+  private snapshot(): EditSnapshot {
+    return {
+      level: this.level(),
+      ayah: this.markers(),
+      word: this.wordMarkerList(),
+      sentences: this.sentences(),
+    };
   }
 
   private recordUndo(): void {
-    this.undoStack.push(snapshotOf(this.markers()));
+    this.undoStack.push(this.snapshot());
     this.syncUndoFlags();
   }
 
-  private restore(snapshot: MarkerSnapshot): void {
+  /**
+   * Puts a snapshot back. Ayah and word markers take back their times only, so what counts as
+   * "changed" stays measured from the latest save; sentences come back whole (a split or merge
+   * changed the list itself).
+   */
+  private restore(snapshot: EditSnapshot): void {
     this.gesture = null;
-    this.markers.update((markers) =>
-      markers.map((m) => ({ ...m, ms: snapshot.get(m.id) ?? m.ms }))
-    );
+    this.markers.update((markers) => withTimesOf(markers, snapshot.ayah));
+    this.wordMarkerList.update((markers) => withTimesOf(markers, snapshot.word));
+    this.sentences.set([...snapshot.sentences]);
+    if (snapshot.level !== this.level() && this.levels().includes(snapshot.level)) {
+      this.level.set(snapshot.level);
+      this.selectedId.set(null);
+    }
     this.syncUndoFlags();
   }
 
@@ -837,17 +1065,17 @@ export class TimestampEditorComponent implements OnInit {
   }
 
   goToPreviousMarker(): void {
-    const marker = markerBefore(this.markers(), this.playheadMs());
+    const marker = markerBefore(this.activeMarkers(), this.playheadMs());
     if (marker) this.playFromMarker(marker);
   }
 
   goToNextMarker(): void {
-    const marker = markerAfter(this.markers(), this.playheadMs());
+    const marker = markerAfter(this.activeMarkers(), this.playheadMs());
     if (marker) this.playFromMarker(marker);
   }
 
   selectNearestMarker(): void {
-    const marker = nearestMarker(this.markers(), this.playheadMs());
+    const marker = nearestMarker(this.activeMarkers(), this.playheadMs());
     if (marker) this.selectMarker(marker.id);
   }
 
@@ -860,7 +1088,12 @@ export class TimestampEditorComponent implements OnInit {
     this.saving.set(true);
     try {
       const saved = await firstValueFrom(
-        this.timestamps.saveTrackTimings(track.id, this.revision, this.changedRows())
+        this.timestamps.saveTrackTimings(track.id, this.revision, this.changedRows(), {
+          words: changedWordRows(this.words(), this.wordMarkerList()),
+          sentences: sentencesChanged(this.sentences(), this.loadedSentences())
+            ? sentenceRows(this.sentences())
+            : null,
+        })
       );
       // The answer is the stored state; it becomes the baseline. Undo history is kept, so an
       // edit can still be taken back (which makes the page dirty again).
@@ -872,7 +1105,7 @@ export class TimestampEditorComponent implements OnInit {
             this.approvedUnsaved.get(a.ayahKey) === timesKey(a.startMs, a.endMs)
         )
         .map((a) => a.ayahKey);
-      this.adoptTimings(saved.ayahs, saved.revision);
+      this.adoptTimings(saved);
       this.selectedId.set(selected);
       this.message.success(this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.MESSAGES.SAVE_OK'));
       if (reapprove.length > 0) await this.review(reapprove, 'approved');
@@ -941,6 +1174,8 @@ export class TimestampEditorComponent implements OnInit {
     this.recordUndo();
     this.gesture = null;
     this.markers.update((markers) => markers.map((m) => ({ ...m, ms: m.originalMs })));
+    this.wordMarkerList.update((markers) => markers.map((m) => ({ ...m, ms: m.originalMs })));
+    this.sentences.set(this.loadedSentences());
   }
 
   // --- review ---
@@ -1130,6 +1365,8 @@ export class TimestampEditorComponent implements OnInit {
     a: () => this.withSelectedRow((row) => void this.approve(row)),
     A: () => this.withSelectedRow(() => void this.approveAndNext()),
     f: () => this.withSelectedRow((row) => this.toggleFlag(row)),
+    s: () => this.splitSentence(),
+    S: () => this.mergeSentence(),
     '?': () => this.shortcutsOpen.update((open) => !open),
     Escape: () => {
       if (this.looping()) this.playback.pause();
@@ -1155,6 +1392,7 @@ export class TimestampEditorComponent implements OnInit {
     { keys: 'N / ⇧N', label: 'SUSPECT' },
     { keys: 'A / ⇧A', label: 'APPROVE' },
     { keys: 'F', label: 'FLAG' },
+    { keys: 'S / ⇧S', label: 'SPLIT_MERGE' },
     { keys: '⌘Z / ⌘⇧Z', label: 'UNDO' },
     { keys: '⌘S', label: 'SAVE' },
     { keys: 'Esc', label: 'ESCAPE' },
@@ -1310,8 +1548,14 @@ function timesKey(startMs: number | null, endMs: number | null): string {
   return `${startMs}:${endMs}`;
 }
 
-function snapshotOf(markers: readonly EditorMarker[]): MarkerSnapshot {
-  return new Map(markers.map((m) => [m.id, m.ms]));
+/** `markers` with the times `from` holds for the same ids (unchanged when it is the same list). */
+function withTimesOf(markers: EditorMarker[], from: readonly EditorMarker[]): EditorMarker[] {
+  if (markers === from) return markers;
+  const times = new Map(from.map((m) => [m.id, m.ms]));
+  return markers.map((m) => {
+    const ms = times.get(m.id);
+    return ms == null || ms === m.ms ? m : { ...m, ms };
+  });
 }
 
 function toTrackTimestamps(trackId: number, ayahs: readonly TimingAyah[]) {
