@@ -21,6 +21,14 @@ export const ISSUE_COMMENT_MAX_LENGTH = 2000;
  * An issue report's comment thread. Publisher members reach the reporter here: each comment is
  * emailed to them by the backend, so the reporter's address stays hidden.
  */
+export type IssueReplyReach = 'reporter' | 'app_user' | 'none';
+
+const HINT_KEYS: Record<IssueReplyReach, string> = {
+  reporter: 'ADMIN.ISSUES.COMMENTS.HINT',
+  app_user: 'ADMIN.ISSUES.COMMENTS.HINT_APP_USER',
+  none: 'ADMIN.ISSUES.COMMENTS.HINT_NO_ONE',
+};
+
 @Component({
   selector: 'app-issue-comments',
   standalone: true,
@@ -47,6 +55,12 @@ export class IssueCommentsComponent implements OnInit {
   readonly issueId = input.required<number>();
   /** Whether the viewer may post; the thread is shown either way. */
   readonly canComment = input(true);
+  /**
+   * Who a comment reaches by email: the reporter's account, an app user's address, or no one (an app
+   * report whose user left no address). It only changes the hint under the box.
+   */
+  readonly replyReach = input<IssueReplyReach>('reporter');
+  readonly hintKey = computed(() => HINT_KEYS[this.replyReach()]);
 
   readonly maxLength = ISSUE_COMMENT_MAX_LENGTH;
   readonly comments = signal<IssueReportComment[]>([]);

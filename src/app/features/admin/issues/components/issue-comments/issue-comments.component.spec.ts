@@ -151,4 +151,31 @@ describe('IssueCommentsComponent', () => {
     // Assert
     expect(fixture.nativeElement.querySelector('form')).toBeNull();
   });
+
+  it('warns that a comment reaches no one when an app user left no address', () => {
+    // Arrange
+    service.listComments.and.returnValue(of([]));
+    const fixture = TestBed.createComponent(IssueCommentsComponent);
+    fixture.componentRef.setInput('issueId', 42);
+    fixture.componentRef.setInput('replyReach', 'none');
+
+    // Act
+    fixture.detectChanges();
+
+    // Assert
+    const hint = fixture.nativeElement.querySelector('.issue-comments__hint') as HTMLElement;
+    expect(hint.textContent).toContain('ADMIN.ISSUES.COMMENTS.HINT_NO_ONE');
+  });
+
+  it('says the reporter gets the comment by default', () => {
+    // Arrange
+    service.listComments.and.returnValue(of([]));
+
+    // Act
+    const fixture = create();
+
+    // Assert
+    const hint = fixture.nativeElement.querySelector('.issue-comments__hint') as HTMLElement;
+    expect(hint.textContent?.trim()).toBe('ADMIN.ISSUES.COMMENTS.HINT');
+  });
 });

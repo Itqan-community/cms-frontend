@@ -85,7 +85,11 @@
       }
     </div>
 
-    <app-issue-comments [issueId]="issue()!.id" [canComment]="canUpdateIssue()" />
+    <app-issue-comments
+      [issueId]="issue()!.id"
+      [canComment]="canUpdateIssue()"
+      [replyReach]="replyReach(issue()!)"
+    />
 
     <div class="admin-back">
       <a routerLink="/admin/issues">
