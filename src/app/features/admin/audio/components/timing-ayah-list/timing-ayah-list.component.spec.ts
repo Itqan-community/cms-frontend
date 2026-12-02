@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import type { AyahReviewRow } from '../../models/audio-timestamps.models';
-import { TimingAyahListComponent } from './timing-ayah-list.component';
+import { TimingAyahListComponent, rowNeedsScroll } from './timing-ayah-list.component';
 
 function row(number: number, suspect = false): AyahReviewRow {
   return {
@@ -65,5 +65,23 @@ describe('TimingAyahListComponent', () => {
     expect(selected).toHaveBeenCalledWith(
       jasmine.objectContaining({ ayah: jasmine.objectContaining({ ayahKey: '2:2' }) })
     );
+  });
+});
+
+describe('rowNeedsScroll', () => {
+  // 56 px rows in a 560 px viewport: ten rows on screen. The CDK renders a buffer beyond them,
+  // so the rendered range is no guide to what the reviewer can actually see.
+  it('scrolls to a row below the visible rows even when it is already rendered', () => {
+    expect(rowNeedsScroll(12, 0, 560, 56)).toBeTrue();
+    expect(rowNeedsScroll(9, 0, 560, 56)).toBeTrue();
+  });
+
+  it('leaves a row in the visible middle alone', () => {
+    expect(rowNeedsScroll(5, 0, 560, 56)).toBeFalse();
+    expect(rowNeedsScroll(25, 20 * 56, 560, 56)).toBeFalse();
+  });
+
+  it('scrolls to a row above the visible rows', () => {
+    expect(rowNeedsScroll(18, 20 * 56, 560, 56)).toBeTrue();
   });
 });
