@@ -56,6 +56,17 @@ describe('TimingAyahListComponent', () => {
     expect(meta).toContain('00:02.900');
   });
 
+  it('status and hint icons carry text for screen readers', async () => {
+    const approved = row(1, true);
+    approved.ayah.reviewStatus = 'approved';
+    await render([approved]);
+
+    const text = renderedRows()[0].querySelectorAll('.sr-only');
+    const said = [...text].map((el) => el.textContent?.trim());
+    expect(said).toContain('ADMIN.AUDIO.TIMESTAMPS.REVIEW.STATUS.approved');
+    expect(said).toContain('ADMIN.AUDIO.TIMESTAMPS.SUSPECT.too-short');
+  });
+
   it('renders fewer than 50 rows for 286 ayahs', async () => {
     await render(Array.from({ length: 286 }, (_, i) => row(i + 1)));
 
