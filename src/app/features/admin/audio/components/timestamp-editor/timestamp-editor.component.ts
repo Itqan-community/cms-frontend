@@ -311,6 +311,9 @@ export class TimestampEditorComponent implements OnInit {
    * resets an approved ayah whose times change, so these are approved again once it lands.
    */
   private readonly approvedUnsaved = new Map<string, string>();
+  /** The latest review request per ayah, so a late answer cannot undo a newer review. */
+  private readonly reviewOwner = new Map<string, number>();
+  private reviewTicket = 0;
   readonly dragBadge = signal<{ ms: number; unlinked: boolean } | null>(null);
 
   readonly selectedAyahKey = signal<string | null>(null);
@@ -885,7 +888,7 @@ export class TimestampEditorComponent implements OnInit {
    * Boundary data is loaded separately and failure is not fatal: an admin can still play the
    * track and see its metadata.
    */
-  private async loadTimestamps(): Promise<void> {
+  private async loadTimestamps(reload = false): Promise<void> {
     const track = this.track();
     if (!track) return;
 
@@ -896,6 +899,11 @@ export class TimestampEditorComponent implements OnInit {
       this.syncUndoFlags();
       this.timestampsError.set(null);
     } catch (error) {
+      // A reload that fails keeps the draft and its baseline: nothing replaced them.
+      if (reload) {
+        this.message.error(this.errorMessage(error, 'ERRORS.TIMESTAMPS_LOAD_FAILED'));
+        return;
+      }
       this.ayahs.set([]);
       this.markers.set([]);
       this.words.set([]);
@@ -1101,7 +1109,11 @@ export class TimestampEditorComponent implements OnInit {
   selectAyah(row: AyahReviewRow, seek = true): void {
     this.gesture = null;
     this.selectedAyahKey.set(row.ayah.ayahKey);
-    if (row.ayah.startMs == null) return;
+    if (row.ayah.startMs == null) {
+      // An untimed ayah has no handle; keys must not move the previous one.
+      this.selectedId.set(null);
+      return;
+    }
     const unit = this.firstUnitOfAyah(row.ayah.number);
     this.selectedId.set(unit != null ? `ayah-${unit}-start` : null);
     if (seek) this.seekTo(row.ayah.startMs);
@@ -1633,7 +1645,7 @@ export class TimestampEditorComponent implements OnInit {
       nzOkDanger: true,
       nzCancelText: this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.CONFLICT.KEEP'),
       nzDirection: this.isRtl() ? 'rtl' : 'ltr',
-      nzOnOk: () => void this.loadTimestamps(),
+      nzOnOk: () => this.loadTimestamps(true),
     });
   }
 
@@ -1745,6 +1757,12 @@ export class TimestampEditorComponent implements OnInit {
         .filter((a) => wanted.has(a.ayahKey))
         .map((a) => [a.ayahKey, a] as const)
     );
+    // The times being approved are the ones on screen now, not after edits made meanwhile.
+    const approvedTimes = this.unsavedTimes();
+    // The latest review of an ayah owns it: an earlier answer arriving late is ignored.
+    const ticket = ++this.reviewTicket;
+    for (const key of keys) this.reviewOwner.set(key, ticket);
+    const owned = (key: string) => this.reviewOwner.get(key) === ticket;
     this.ayahs.update((ayahs) =>
       ayahs.map((a) =>
         wanted.has(a.ayahKey) && a.startMs != null ? { ...a, reviewStatus: status } : a
@@ -1752,17 +1770,20 @@ export class TimestampEditorComponent implements OnInit {
     );
     try {
       const result = await firstValueFrom(this.timestamps.setReview(track.id, keys, status));
-      const updates = new Map(result.ayahs.map((a) => [a.ayahKey, a]));
-      const unsaved = this.unsavedTimes();
-      for (const key of keys) {
-        const times = unsaved.get(key);
+      const updates = new Map(
+        result.ayahs.filter((a) => owned(a.ayahKey)).map((a) => [a.ayahKey, a])
+      );
+      for (const key of keys.filter(owned)) {
+        const times = approvedTimes.get(key);
         if (status === 'approved' && times) this.approvedUnsaved.set(key, times);
         else this.approvedUnsaved.delete(key);
       }
       this.ayahs.update((ayahs) => ayahs.map((a) => ({ ...a, ...(updates.get(a.ayahKey) ?? {}) })));
       return true;
     } catch (error) {
-      this.ayahs.update((ayahs) => ayahs.map((a) => before.get(a.ayahKey) ?? a));
+      this.ayahs.update((ayahs) =>
+        ayahs.map((a) => (owned(a.ayahKey) ? (before.get(a.ayahKey) ?? a) : a))
+      );
       this.message.error(this.errorMessage(error, 'MESSAGES.REVIEW_ERROR'));
       return false;
     }
