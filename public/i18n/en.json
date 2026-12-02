@@ -2792,7 +2792,8 @@
           "PLAY_START_EDGE": "Around the start",
           "PLAY_END_EDGE": "Around the end",
           "WORDS": "Words of this ayah",
-          "CONFIDENCE": "Confidence {{percent}}%"
+          "CONFIDENCE": "Confidence {{percent}}%",
+          "SENTENCES": "Sentences of this ayah"
         },
         "LIST": {
           "all": "All",
@@ -2928,18 +2929,21 @@
           "NOT_A_TIME": "Type a time such as 01:19.800 or 79.8.",
           "END_BEFORE_START": "The end must come after the start.",
           "AFTER_TRACK": "The end is after the end of the audio.",
-          "BUTTON": "Edit times"
+          "BUTTON": "Edit times",
+          "ADJUSTED": "Applied as {{start}} → {{end}}: a boundary cannot pass its neighbour."
         },
         "RESET_UNIT": "Reset",
         "REPETITION": {
-          "waqf_ibtida": "Repeated after a stop",
-          "verse_retake": "Ayah recited again",
           "TAB": "Repetitions",
           "NONE": "No repetitions in this surah.",
           "PREVIOUS": "Previous repetition (Shift+R)",
           "NEXT": "Next repetition (R)",
           "GO_TO": "Go to",
-          "COUNT": "Repetitions: {{count}}"
+          "COUNT": "Repetitions: {{count}}",
+          "TYPES": {
+            "waqf_ibtida": "Repeated after a stop",
+            "verse_retake": "Ayah recited again"
+          }
         }
       }
     },

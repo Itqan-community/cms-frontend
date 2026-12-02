@@ -16,6 +16,33 @@
 
     <p class="ayah-panel__text" dir="rtl" lang="ar">{{ r.ayah.text || '—' }}</p>
 
+    @if (sentences().length > 0) {
+      <ol
+        class="ayah-panel__sentences"
+        [attr.aria-label]="'ADMIN.AUDIO.TIMESTAMPS.PANEL.SENTENCES' | translate"
+      >
+        @for (s of sentences(); track s.index) {
+          <li>
+            <button
+              type="button"
+              class="ayah-panel__sentence"
+              [class.ayah-panel__sentence--repetition]="!!s.repetitionType"
+              [title]="
+                formatMs(s.startMs) +
+                ' → ' +
+                formatMs(s.endMs) +
+                (s.repetitionType ? ' · ' + repetitionLabel(s.repetitionType) : '')
+              "
+              (click)="playSentence.emit(s)"
+            >
+              <span class="admin-mono ayah-panel__sentence-index">#{{ s.index }}</span>
+              <span dir="rtl" lang="ar">{{ s.text || '—' }}</span>
+            </button>
+          </li>
+        }
+      </ol>
+    }
+
     @if (words().length > 0) {
       <div
         class="ayah-panel__words"
@@ -36,9 +63,7 @@
               ' → ' +
               formatMs(w.endMs) +
               (w.confidence !== null ? ' · ' + (w.confidence * 100).toFixed(0) + '%' : '') +
-              (w.repetitionType
-                ? ' · ' + ('ADMIN.AUDIO.TIMESTAMPS.REPETITION.' + w.repetitionType | translate)
-                : '')
+              (w.repetitionType ? ' · ' + repetitionLabel(w.repetitionType) : '')
             "
             (click)="playWord.emit(w)"
           >
@@ -52,12 +77,15 @@
       <p class="ayah-panel__times admin-mono">
         {{ formatMs(r.ayah.startMs) }} → {{ formatMs(r.ayah.endMs) }}
         <span class="ayah-panel__duration">({{ ((durationMs() ?? 0) / 1000).toFixed(2) }} s)</span>
-        @if (confidencePercent(); as percent) {
+        @if (confidencePercent() !== null) {
           <span
             class="ayah-panel__confidence"
-            [class.ayah-panel__confidence--low]="percent < confidenceThreshold()"
+            [class.ayah-panel__confidence--low]="confidencePercent()! < confidenceThreshold()"
           >
-            {{ 'ADMIN.AUDIO.TIMESTAMPS.PANEL.CONFIDENCE' | translate: { percent } }}
+            {{
+              'ADMIN.AUDIO.TIMESTAMPS.PANEL.CONFIDENCE'
+                | translate: { percent: confidencePercent() }
+            }}
           </span>
         }
       </p>

@@ -176,7 +176,7 @@
               </div>
               <p class="review-drawer__repetition-text" dir="rtl" lang="ar">{{ rep.text }}</p>
               <p class="review-drawer__intro">
-                {{ 'ADMIN.AUDIO.TIMESTAMPS.REPETITION.' + rep.type | translate }}
+                {{ repetitionLabel(rep.type) }}
               </p>
               <div class="review-drawer__actions">
                 <button nz-button nzSize="small" type="button" (click)="openRepetition.emit(rep)">
