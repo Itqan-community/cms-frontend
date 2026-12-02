@@ -74,10 +74,30 @@ export class TimingAyahListComponent {
     if (!viewport) return;
     const index = this.visibleRows().findIndex((row) => row.ayah.ayahKey === key);
     if (index < 0) return;
-    const { start, end } = viewport.getRenderedRange();
-    // Only scroll when the row is outside the comfortable middle of the list.
-    if (index <= start + 1 || index >= end - 2) viewport.scrollToIndex(Math.max(0, index - 2));
+    const needsScroll = rowNeedsScroll(
+      index,
+      viewport.measureScrollOffset(),
+      viewport.getViewportSize(),
+      this.itemSize
+    );
+    if (needsScroll) viewport.scrollToIndex(Math.max(0, index - 2));
   }
+}
+
+/**
+ * Whether row `index` sits outside the comfortable middle of what is on screen (one row in from
+ * either edge). Measured from the scroll offset, not the CDK's rendered range, which includes
+ * buffer rows the reviewer cannot see.
+ */
+export function rowNeedsScroll(
+  index: number,
+  scrollOffsetPx: number,
+  viewportPx: number,
+  itemSizePx: number
+): boolean {
+  const first = Math.floor(scrollOffsetPx / itemSizePx);
+  const last = Math.floor((scrollOffsetPx + viewportPx) / itemSizePx) - 1;
+  return index < first + 1 || index > last - 1;
 }
 
 function matches(row: AyahReviewRow, filter: AyahListFilter): boolean {
