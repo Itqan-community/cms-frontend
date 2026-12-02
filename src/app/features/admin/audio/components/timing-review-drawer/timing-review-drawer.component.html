@@ -49,13 +49,25 @@
       </div>
 
       @if (canEdit() && nonSuspectCount() > 0) {
-        <button nz-button type="button" nzBlock (click)="approveNonSuspects.emit()">
+        <button
+          nz-button
+          type="button"
+          nzBlock
+          class="review-drawer__approve-all"
+          [disabled]="!soundChecked()"
+          (click)="approveNonSuspects.emit()"
+        >
           <ng-icon name="lucideCheck" />
           {{
             'ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE_NON_SUSPECTS'
               | translate: { count: nonSuspectCount() }
           }}
         </button>
+        @if (!soundChecked()) {
+          <p class="review-drawer__approve-all-wait">
+            {{ 'ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE_NON_SUSPECTS_WAIT' | translate }}
+          </p>
+        }
       }
 
       @if (sorted().length === 0) {

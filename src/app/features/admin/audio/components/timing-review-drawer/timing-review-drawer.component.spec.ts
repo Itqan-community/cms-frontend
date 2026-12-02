@@ -48,6 +48,27 @@ describe('TimingReviewDrawerComponent', () => {
     expect(fixture.componentInstance.sorted().map((r) => r.ayah.number)).toEqual([1, 2, 3]);
   });
 
+  it('holds "approve all non-suspects" until the sound check has run', async () => {
+    const fixture = create();
+    fixture.componentRef.setInput('visible', true);
+    fixture.componentRef.setInput('canEdit', true);
+    fixture.componentRef.setInput('nonSuspectCount', 4);
+    fixture.componentRef.setInput('soundChecked', false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const approveAll = () =>
+      document.querySelector<HTMLButtonElement>('.review-drawer__approve-all');
+
+    expect(approveAll()?.disabled).toBeTrue();
+    expect(document.querySelector('.review-drawer__approve-all-wait')).not.toBeNull();
+
+    fixture.componentRef.setInput('soundChecked', true);
+    fixture.detectChanges();
+
+    expect(approveAll()?.disabled).toBeFalse();
+    expect(document.querySelector('.review-drawer__approve-all-wait')).toBeNull();
+  });
+
   it('sensitivity change emits', () => {
     const fixture = create();
     const changed = jasmine.createSpy('sensitivityChange');
