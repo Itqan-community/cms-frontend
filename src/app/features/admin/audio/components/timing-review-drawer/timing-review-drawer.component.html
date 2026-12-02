@@ -79,7 +79,15 @@
           <li class="review-drawer__card">
             <div class="review-drawer__card-head">
               <span class="admin-mono review-drawer__key">{{ row.ayah.ayahKey }}</span>
-              <span class="review-drawer__bar" [style.--sev]="severityPercent(row) + '%'"></span>
+              <span
+                class="review-drawer__bar"
+                role="img"
+                [attr.aria-label]="
+                  'ADMIN.AUDIO.TIMESTAMPS.REVIEW.SEVERITY'
+                    | translate: { percent: severityPercent(row) }
+                "
+                [style.--sev]="severityPercent(row) + '%'"
+              ></span>
             </div>
             <ul class="review-drawer__reasons">
               @for (reason of row.reasons; track $index) {

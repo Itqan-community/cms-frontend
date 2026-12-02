@@ -193,6 +193,7 @@
                 nzSize="small"
                 type="button"
                 [nzType]="rate() === r ? 'primary' : 'default'"
+                [attr.aria-pressed]="rate() === r"
                 (click)="setRate(r)"
               >
                 {{ r }}×
@@ -204,6 +205,7 @@
             nzSize="small"
             type="button"
             [nzType]="follow() ? 'primary' : 'default'"
+            [attr.aria-pressed]="follow()"
             nz-tooltip
             [nzTooltipTitle]="'ADMIN.AUDIO.TIMESTAMPS.FOLLOW_HINT' | translate"
             (click)="toggleFollow()"
@@ -221,6 +223,7 @@
                 nzSize="small"
                 type="button"
                 [nzType]="waveformHeight() === h ? 'primary' : 'default'"
+                [attr.aria-pressed]="waveformHeight() === h"
                 (click)="setWaveformHeight(h)"
               >
                 {{ 'ADMIN.AUDIO.TIMESTAMPS.HEIGHT_' + i | translate }}
