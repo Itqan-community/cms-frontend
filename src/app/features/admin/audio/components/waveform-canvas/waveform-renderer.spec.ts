@@ -368,9 +368,21 @@ describe('WaveformRenderer', () => {
       return { rects, texts };
     }
 
+    it('a suspect ayah carries a ⚠ on its handle', () => {
+      const { texts } = drawn({
+        markers: [marker('ayah-1-start', 100), marker('ayah-2-start', 600, { ayah: 2 })],
+        regions: [
+          { ayah: 1, startMs: 100, endMs: 500, tint: 'suspect', selected: false },
+          { ayah: 2, startMs: 600, endMs: 900, tint: 'neutral', selected: false },
+        ],
+      });
+      expect(texts).toContain('⚠ 1');
+      expect(texts).toContain('2');
+    });
+
     it('approved region uses the approved token', () => {
       const { rects } = drawn({
-        regions: [{ startMs: 100, endMs: 500, tint: 'approved', selected: false }],
+        regions: [{ ayah: 1, startMs: 100, endMs: 500, tint: 'approved', selected: false }],
       });
       const region = rects.find((r) => r.fill === 'approved');
       expect(region).toEqual(jasmine.objectContaining({ x: 10, w: 40, h: 50 }));
@@ -378,7 +390,7 @@ describe('WaveformRenderer', () => {
 
     it('neutral regions are not tinted, a selected one is framed', () => {
       const { rects } = drawn({
-        regions: [{ startMs: 100, endMs: 500, tint: 'neutral', selected: true }],
+        regions: [{ ayah: 1, startMs: 100, endMs: 500, tint: 'neutral', selected: true }],
       });
       expect(rects.some((r) => r.fill === 'approved' || r.fill === 'suspect')).toBeFalse();
       expect(rects.filter((r) => r.fill === 'selected' && r.w === 40).length).toBe(2);
