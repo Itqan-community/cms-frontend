@@ -593,9 +593,12 @@ describe('TimestampEditorComponent', () => {
       component.nudge(-100);
       await component.save();
 
-      expect(timestamps.saveTrackTimings).toHaveBeenCalledWith(12, 'rev-1', [
-        { ayahKey: '1:2', startMs: 9_900, endMs: 19_000 },
-      ]);
+      expect(timestamps.saveTrackTimings).toHaveBeenCalledWith(
+        12,
+        'rev-1',
+        [{ ayahKey: '1:2', startMs: 9_900, endMs: 19_000 }],
+        { words: [], sentences: null }
+      );
       expect(component.dirty()).toBeFalse();
     });
 
@@ -1010,6 +1013,163 @@ describe('TimestampEditorComponent', () => {
       component.onMarkerDragged({ markerId: 'ayah-1-end', ms: 9_500, unlink: false });
 
       expect(ms('ayah-2-start')).toBe(9_500);
+    });
+  });
+
+  describe('word and sentence levels', () => {
+    function w(ayah: number, order: number, startMs: number, endMs: number, rep = '') {
+      return {
+        ayahKey: `1:${ayah}`,
+        ayahNumber: ayah,
+        order,
+        position: order,
+        text: `w${ayah}${order}`,
+        startMs,
+        endMs,
+        confidence: 1,
+        repetitionType: rep,
+      };
+    }
+    function sen(index: number, ayah: number, startMs: number, endMs: number) {
+      return {
+        index,
+        startAyah: ayah,
+        endAyah: ayah,
+        text: `s${index}`,
+        startMs,
+        endMs,
+        confidence: null,
+        repetitionType: '',
+      };
+    }
+    const LEVELED: TrackTimings = {
+      ...TIMINGS,
+      levels: ['ayah', 'sentence', 'word'],
+      words: [
+        w(1, 1, 0, 4_000),
+        w(1, 2, 4_500, 9_000),
+        w(2, 1, 10_000, 14_000),
+        w(2, 2, 14_200, 15_000, 'waqf_ibtida'),
+        w(2, 3, 15_100, 19_000),
+      ],
+      sentences: [sen(1, 1, 0, 9_000), sen(2, 2, 10_000, 14_000), sen(3, 2, 14_200, 19_000)],
+    };
+    const ms = (id: string) => component.activeMarkers().find((m) => m.id === id)?.ms;
+
+    beforeEach(async () => {
+      await setup({ recitation: 'sample-recitation' }, { timings: LEVELED });
+    });
+
+    it('offers every level the track has and starts on ayahs', () => {
+      expect(component.levels()).toEqual(['ayah', 'sentence', 'word']);
+      expect(component.level()).toBe('ayah');
+    });
+
+    it('a track with ayah timings only stays on ayahs', async () => {
+      TestBed.resetTestingModule();
+      await setup({ recitation: 'sample-recitation' });
+
+      component.setLevel('word');
+
+      expect(component.levels()).toEqual(['ayah']);
+      expect(component.level()).toBe('ayah');
+    });
+
+    it('at word level the handles are the words, labelled ayah:order', () => {
+      component.setLevel('word');
+
+      expect(component.activeMarkers().length).toBe(10);
+      expect(component.activeMarkers()[2].label).toBe('1:2');
+      expect(component.regions()[3].tint).toBe('repetition');
+    });
+
+    it('selecting a word selects its ayah', () => {
+      component.setLevel('word');
+
+      component.selectMarker('ayah-4-start');
+
+      expect(component.selectedAyahKey()).toBe('1:2');
+    });
+
+    it('a moved word is saved on its own, the ayahs untouched', async () => {
+      timestamps.saveTrackTimings.and.returnValue(of({ ...LEVELED, changed: ['1:1'] }));
+      component.setLevel('word');
+      component.selectMarker('ayah-2-start');
+      component.nudge(-100);
+      expect(component.dirty()).toBeTrue();
+
+      await component.save();
+
+      expect(timestamps.saveTrackTimings).toHaveBeenCalledWith(12, 'rev-1', [], {
+        words: [{ ayahKey: '1:1', order: 2, startMs: 4_400, endMs: 9_000 }],
+        sentences: null,
+      });
+    });
+
+    it('splits a sentence at the playhead and merges it back, each one undo step', () => {
+      component.setLevel('sentence');
+      component.selectMarker('ayah-1-start');
+      component.seekTo(4_000);
+
+      component.splitSentence();
+      expect(component.sentences().map((x) => [x.startMs, x.endMs])).toEqual([
+        [0, 4_000],
+        [4_000, 9_000],
+        [10_000, 14_000],
+        [14_200, 19_000],
+      ]);
+
+      component.mergeSentence();
+      expect(component.sentences().length).toBe(3);
+
+      component.undo();
+      expect(component.sentences().length).toBe(4);
+      component.undo();
+      expect(component.sentences().length).toBe(3);
+      expect(component.dirty()).toBeFalse();
+    });
+
+    it('a changed sentence list is saved whole', async () => {
+      timestamps.saveTrackTimings.and.returnValue(of({ ...LEVELED, changed: ['1:2'] }));
+      component.setLevel('sentence');
+      component.selectMarker('ayah-2-start');
+      component.mergeSentence();
+
+      await component.save();
+
+      const finer = timestamps.saveTrackTimings.calls.mostRecent().args[3]!;
+      expect(finer.words).toEqual([]);
+      expect(finer.sentences!.map((x) => [x.startMs, x.endMs, x.text])).toEqual([
+        [0, 9_000, 's1'],
+        [10_000, 19_000, 's2 s3'],
+      ]);
+    });
+
+    it('undo goes back to the level the edit was made at', () => {
+      component.setLevel('word');
+      component.selectMarker('ayah-2-start');
+      component.nudge(-100);
+      component.setLevel('ayah');
+
+      component.undo();
+
+      expect(component.level()).toBe('word');
+      expect(ms('ayah-2-start')).toBe(4_500);
+    });
+
+    it('discarding resets every level', () => {
+      component.setLevel('word');
+      component.selectMarker('ayah-2-start');
+      component.nudge(-100);
+      component.setLevel('sentence');
+      component.selectMarker('ayah-1-start');
+      component.seekTo(4_000);
+      component.splitSentence();
+
+      component.discardChanges();
+
+      expect(component.dirty()).toBeFalse();
+      expect(component.sentences().length).toBe(3);
     });
   });
 
