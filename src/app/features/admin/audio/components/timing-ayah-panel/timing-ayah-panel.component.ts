@@ -4,7 +4,11 @@ import { NgIcon } from '@ng-icons/core';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { map } from 'rxjs';
 import { NzButtonModule } from 'ng-zorro-antd/button';
-import type { AyahReviewRow, TimingWord } from '../../models/audio-timestamps.models';
+import type {
+  AyahReviewRow,
+  TimingSentence,
+  TimingWord,
+} from '../../models/audio-timestamps.models';
 import { formatTimestamp } from '../../utils/timestamp-format.util';
 
 /**
@@ -27,6 +31,8 @@ export class TimingAyahPanelComponent {
   readonly following = input(false);
   /** The ayah's recited words with their live times (empty without word timings). */
   readonly words = input<readonly TimingWord[]>([]);
+  /** Sentences that cover this ayah (empty without sentence timings). */
+  readonly sentences = input<readonly TimingSentence[]>([]);
   readonly playheadMs = input(0);
   /** Confidence below this percentage is marked. */
   readonly confidenceThreshold = input(90);
@@ -38,6 +44,7 @@ export class TimingAyahPanelComponent {
   readonly flag = output<void>();
   readonly approveNext = output<void>();
   readonly playWord = output<TimingWord>();
+  readonly playSentence = output<TimingSentence>();
   readonly editTimes = output<void>();
   readonly resetTimes = output<void>();
 
@@ -58,6 +65,11 @@ export class TimingAyahPanelComponent {
     const value = this.row()?.ayah.confidence;
     return value == null ? null : Math.round(value * 100);
   });
+
+  /** A repetition type in words; an unknown type is shown as it came. */
+  repetitionLabel(type: string): string {
+    return repetitionLabel(this.translate, type);
+  }
 
   isLow(word: TimingWord): boolean {
     return word.confidence != null && word.confidence * 100 < this.confidenceThreshold();
@@ -81,4 +93,11 @@ export class TimingAyahPanelComponent {
   });
 
   readonly formatMs = formatTimestamp;
+}
+
+/** A repetition type in words; an unknown type is shown as it came. */
+export function repetitionLabel(translate: TranslateService, type: string): string {
+  const key = `ADMIN.AUDIO.TIMESTAMPS.REPETITION.TYPES.${type}`;
+  const text = translate.instant(key);
+  return text === key ? type : text;
 }

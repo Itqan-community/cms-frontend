@@ -69,6 +69,7 @@ import {
   AudioTimestampsService,
   TimingsConflictError,
   TimingsInvalidError,
+  type TimingIssue,
 } from '../../services/audio-timestamps.service';
 import { AudioPlayback, PLAYBACK_RATES, type PlaybackRate } from '../../utils/audio-playback';
 import {
@@ -480,6 +481,18 @@ export class TimestampEditorComponent implements OnInit {
     });
   });
 
+  /** Sentences that cover the panel ayah, as edited. */
+  readonly panelSentences = computed(() => {
+    const number = this.panelRow()?.ayah.number;
+    return number == null
+      ? []
+      : this.sentences().filter((s) => s.startAyah <= number && number <= s.endAyah);
+  });
+
+  playSentence(sentence: TimingSentence): void {
+    this.playback.playRange(sentence.startMs, sentence.endMs);
+  }
+
   /** The panel ayah's words, with their live times. */
   readonly panelWords = computed(() => {
     const key = this.panelRow()?.ayah.ayahKey;
@@ -660,8 +673,10 @@ export class TimestampEditorComponent implements OnInit {
     this.resetUnit(this.selectedUnit() ?? this.panelAyahUnit());
   }
 
+  /** The panel ayah's own unit at ayah level, else its first sentence or word. */
   private panelAyahUnit(): number | null {
-    return this.level() === 'ayah' ? (this.panelRow()?.ayah.number ?? null) : null;
+    const number = this.panelRow()?.ayah.number;
+    return number == null ? null : this.firstUnitOfAyah(number);
   }
 
   /** The interface language as a signal, so a switch made while the editor is open applies. */
@@ -686,7 +701,10 @@ export class TimestampEditorComponent implements OnInit {
       untracked(() => this.view.update((view) => followPlayhead(view, this.durationMs(), ms)));
     });
 
-    this.destroyRef.onDestroy(() => this.playback.dispose());
+    this.destroyRef.onDestroy(() => {
+      this.playback.dispose();
+      this.stopResize?.();
+    });
   }
 
   ngOnInit(): void {
@@ -981,19 +999,33 @@ export class TimestampEditorComponent implements OnInit {
     event.preventDefault?.();
     const startY = event.clientY;
     const startHeight = this.waveformHeight();
+    this.stopResize?.();
     const move = (e: PointerEvent) =>
       this.waveformHeight.set(clampHeight(startHeight + e.clientY - startY));
     const end = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', end);
       window.removeEventListener('pointercancel', end);
+      this.stopResize = null;
       writePref(PREF_KEYS.height, String(this.waveformHeight()));
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', end);
     window.addEventListener('pointercancel', end);
-    this.destroyRef.onDestroy(end);
+    this.stopResize = end;
   }
+
+  /** Arrow keys on the resize handle: 20 px a press. */
+  onResizeKey(event: KeyboardEvent): void {
+    const step = event.key === 'ArrowUp' ? -20 : event.key === 'ArrowDown' ? 20 : 0;
+    if (!step) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.setWaveformHeight(this.waveformHeight() + step);
+  }
+
+  /** Ends a resize drag still in progress (the page went away mid-drag). */
+  private stopResize: (() => void) | null = null;
 
   /** Brings the playhead to the middle of the view at the same zoom (C). */
   centerOnPlayhead(): void {
@@ -1215,6 +1247,15 @@ export class TimestampEditorComponent implements OnInit {
       setUnitTimes(markers, editing.unit, startMs, endMs, this.durationMs(), this.joinRule())
     );
     this.editingTimes.set(null);
+    const applied = this.unitTimes(editing.unit);
+    if (applied && (applied.startMs !== startMs || applied.endMs !== endMs)) {
+      this.message.info(
+        this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.EDIT_TIMES.ADJUSTED', {
+          start: formatTimestamp(applied.startMs),
+          end: formatTimestamp(applied.endMs),
+        })
+      );
+    }
     return true;
   }
 
@@ -1532,8 +1573,33 @@ export class TimestampEditorComponent implements OnInit {
     this.message.error(
       `${this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.MESSAGES.SAVE_INVALID')} ${list}`
     );
-    const first = this.reviewRows().find((row) => row.ayah.ayahKey === issues[0]?.ayahKey);
-    if (first) this.selectAyah(first);
+    const first = issues[0];
+    const unit = first ? this.unitOfIssue(first) : null;
+    if (unit) {
+      this.setLevel(unit.level);
+      this.selectMarker(`ayah-${unit.unit}-start`);
+      const times = this.unitTimes(unit.unit);
+      if (times) this.view.update((view) => viewAround(view, this.durationMs(), times.startMs));
+      return;
+    }
+    const row = this.reviewRows().find((r) => r.ayah.ayahKey === first?.ayahKey);
+    if (row) this.selectAyah(row);
+  }
+
+  /** The word or sentence a refused issue names, as a unit of its level. */
+  private unitOfIssue(issue: TimingIssue): { level: TimingLevel; unit: number } | null {
+    if (issue.level === 'word' && issue.order != null) {
+      const i = this.words().findIndex(
+        (w) => w.ayahKey === issue.ayahKey && w.order === issue.order
+      );
+      return i < 0 ? null : { level: 'word', unit: i + 1 };
+    }
+    if (issue.level === 'sentence' && issue.index != null) {
+      return issue.index <= this.sentences().length
+        ? { level: 'sentence', unit: issue.index }
+        : null;
+    }
+    return null;
   }
 
   private confirmReloadAfterConflict(): void {

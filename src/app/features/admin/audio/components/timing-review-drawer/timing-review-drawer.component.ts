@@ -1,6 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { NgIcon } from '@ng-icons/core';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { repetitionLabel } from '../timing-ayah-panel/timing-ayah-panel.component';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzDrawerModule } from 'ng-zorro-antd/drawer';
 import type { AyahReviewRow, RepetitionRow } from '../../models/audio-timestamps.models';
@@ -51,6 +60,11 @@ export class TimingReviewDrawerComponent {
   readonly tabs: DrawerTab[] = ['hints', 'repetitions'];
   readonly confidenceThresholds = [80, 85, 90, 95, 98];
   readonly formatMs = formatTimestamp;
+  private readonly translate = inject(TranslateService);
+
+  repetitionLabel(type: string): string {
+    return repetitionLabel(this.translate, type);
+  }
 
   readonly sort = signal<SortOrder>('severity');
   readonly sensitivities: Sensitivity[] = ['low', 'medium', 'high'];

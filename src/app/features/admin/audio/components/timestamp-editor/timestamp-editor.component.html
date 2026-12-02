@@ -382,7 +382,9 @@
         aria-orientation="horizontal"
         [attr.aria-label]="'ADMIN.AUDIO.TIMESTAMPS.RESIZE' | translate"
         [attr.aria-valuenow]="waveformHeight()"
+        tabindex="0"
         (pointerdown)="onResizeStart($event)"
+        (keydown)="onResizeKey($event)"
       ></div>
 
       <nz-dropdown-menu #unitMenu="nzDropdownMenu">
@@ -642,6 +644,8 @@
           [looping]="looping()"
           [following]="!selectedAyahKey()"
           [words]="panelWords()"
+          [sentences]="panelSentences()"
+          (playSentence)="playSentence($event)"
           [playheadMs]="playheadMs()"
           [confidenceThreshold]="confidenceThreshold()"
           (playWord)="playWord($event)"
