@@ -458,6 +458,16 @@ describe('TimestampEditorComponent', () => {
       const view = component.view();
       expect(view.startMs <= 8_000 && view.endMs >= 8_000).toBeTrue();
     });
+
+    it('clears the issue once the boundary is moved back', async () => {
+      await setupWithOverlap();
+      component.goToIssue(component.issues()[0]);
+
+      component.nudge(1_000);
+      component.nudge(100);
+
+      expect(component.issues()).toEqual([]);
+    });
   });
 
   describe('following the playhead', () => {

@@ -270,8 +270,15 @@ function boundOf(marker: EditorMarker): Partial<AyahGroup> {
   return {};
 }
 
+/**
+ * Ayah bounds in recitation order — by ayah, start before end — not by time. In well-formed
+ * data the two orders agree; in an overlap or a reversed ayah they differ, and fencing by time
+ * would trap the faulty pair against each other so neither could be moved clear.
+ */
 function ayahChain(markers: readonly EditorMarker[]): EditorMarker[] {
-  return sortMarkers(markers.filter((m) => m.ayah != null));
+  return markers
+    .filter((m) => m.ayah != null)
+    .sort((a, b) => (a.ayah ?? 0) - (b.ayah ?? 0) || kindOrder(a.kind) - kindOrder(b.kind));
 }
 
 // --- small helpers ---
