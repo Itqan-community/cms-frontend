@@ -29,6 +29,7 @@ import { tenantHeaderInterceptor } from './core/interceptors/tenant-header.inter
 import { AuthService } from './core/auth/services/auth.service';
 import { initializeAppTranslations } from './core/i18n/translate-app.initializer';
 import { createAppSentryErrorHandler } from './core/sentry/sentry-error-handler';
+import { playOneMediaAtATime } from './core/utils/single-media-playback';
 registerLocaleData(ar);
 
 export const appConfig: ApplicationConfig = {
@@ -70,6 +71,10 @@ export const appConfig: ApplicationConfig = {
     // Fire-and-forget: public pages paint immediately; protected routes wait on authReady.
     provideAppInitializer(() => {
       void inject(AuthService).bootstrapOnce();
+    }),
+    // Starting any audio/video pauses the others, on every page.
+    provideAppInitializer(() => {
+      playOneMediaAtATime(document);
     }),
     // ngx-translate setup
     provideTranslateService({
