@@ -59,6 +59,86 @@ describe('TimingAyahPanelComponent', () => {
     expect(fixture.componentInstance.reviewedWhen()).toContain('2026');
   });
 
+  describe('words', () => {
+    const word = (order: number, startMs: number, endMs: number, extra = {}) => ({
+      ayahKey: '2:5',
+      ayahNumber: 5,
+      order,
+      position: order,
+      text: `w${order}`,
+      startMs,
+      endMs,
+      confidence: 1,
+      repetitionType: '',
+      ...extra,
+    });
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('words', [
+        word(1, 79_800, 80_500),
+        word(2, 80_600, 81_400, { confidence: 0.7 }),
+        word(3, 81_500, 82_000, { repetitionType: 'waqf_ibtida' }),
+      ]);
+      fixture.componentRef.setInput('confidenceThreshold', 90);
+      fixture.componentRef.setInput('playheadMs', 80_700);
+      fixture.detectChanges();
+    });
+
+    const chips = () => [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '.ayah-panel__word'
+      ),
+    ];
+
+    it('shows a chip per recited word and highlights the one playing', () => {
+      expect(chips().map((c) => c.textContent?.trim())).toEqual([
+        jasmine.stringContaining('w1'),
+        jasmine.stringContaining('w2'),
+        jasmine.stringContaining('w3'),
+      ]);
+      expect(chips()[1].classList).toContain('ayah-panel__word--current');
+      expect(chips()[0].classList).not.toContain('ayah-panel__word--current');
+    });
+
+    it('marks low-confidence words and repetitions', () => {
+      expect(chips()[1].classList).toContain('ayah-panel__word--low');
+      expect(chips()[2].classList).toContain('ayah-panel__word--repetition');
+    });
+
+    it('a chip plays its word', () => {
+      const played = jasmine.createSpy('playWord');
+      fixture.componentInstance.playWord.subscribe(played);
+
+      chips()[0].click();
+
+      expect(played).toHaveBeenCalledWith(jasmine.objectContaining({ order: 1 }));
+    });
+  });
+
+  it('shows the aligner confidence when there is one', () => {
+    fixture.componentRef.setInput('row', { ...ROW, ayah: { ...ROW.ayah, confidence: 0.82 } });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.confidencePercent()).toBe(82);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.ayah-panel__confidence--low')
+    ).not.toBeNull();
+  });
+
+  it('edit times and reset emit', () => {
+    const edit = jasmine.createSpy('editTimes');
+    const reset = jasmine.createSpy('resetTimes');
+    fixture.componentInstance.editTimes.subscribe(edit);
+    fixture.componentInstance.resetTimes.subscribe(reset);
+    const el = fixture.nativeElement as HTMLElement;
+
+    el.querySelector<HTMLButtonElement>('.ayah-panel__edit')!.click();
+    el.querySelector<HTMLButtonElement>('.ayah-panel__reset')!.click();
+
+    expect(edit).toHaveBeenCalled();
+    expect(reset).toHaveBeenCalled();
+  });
+
   it('approve emits', () => {
     const approved = jasmine.createSpy('approve');
     fixture.componentInstance.approve.subscribe(approved);
