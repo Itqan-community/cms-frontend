@@ -8,12 +8,19 @@ import {
   inject,
   input,
   output,
+  signal,
   untracked,
   viewChild,
 } from '@angular/core';
 import type { EditorMarker } from '../../models/audio-timestamps.models';
 import { ThemeService } from '../../../../../core/services/theme.service';
-import { markerAtX, xToMs, zoomView, type WaveformView } from '../../utils/waveform-geometry.util';
+import {
+  markerAtX,
+  panByPixels,
+  xToMs,
+  zoomView,
+  type WaveformView,
+} from '../../utils/waveform-geometry.util';
 import type { WaveformPeaks } from '../../utils/waveform-peaks.util';
 import { WaveformRenderer, type WaveformTheme } from './waveform-renderer';
 
@@ -49,6 +56,18 @@ const THEME_PROPERTIES: Record<keyof WaveformTheme, string> = {
 
 const ZOOM_IN_FACTOR = 0.85;
 const ZOOM_OUT_FACTOR = 1 / ZOOM_IN_FACTOR;
+/** Pixels per wheel "line" for mice that report lines rather than pixels (Firefox). */
+const WHEEL_LINE_PX = 16;
+const MIDDLE_BUTTON = 1;
+
+/**
+ * What a pressed pointer is doing: dragging a marker, scrubbing the playhead, or panning the
+ * view (Alt/Option + drag or the middle button, like a video editor's hand tool).
+ */
+type Gesture =
+  | { kind: 'marker'; markerId: string }
+  | { kind: 'scrub' }
+  | { kind: 'pan'; startX: number; startView: WaveformView };
 
 @Component({
   selector: 'app-waveform-canvas',
@@ -68,6 +87,7 @@ const ZOOM_OUT_FACTOR = 1 / ZOOM_IN_FACTOR;
     '(pointerup)': 'onPointerUp($event)',
     '(pointercancel)': 'onPointerUp($event)',
     '(wheel)': 'onWheel($event)',
+    '[class.waveform-canvas--panning]': 'panning()',
   },
 })
 export class WaveformCanvasComponent {
@@ -93,8 +113,11 @@ export class WaveformCanvasComponent {
   readonly markerReleased = output<void>();
   readonly viewChanged = output<WaveformView>();
 
+  /** True while a hand-tool pan is in progress (grabbing cursor). */
+  readonly panning = signal(false);
+
   private renderer: WaveformRenderer | null = null;
-  private draggingMarkerId: string | null = null;
+  private gesture: Gesture | null = null;
 
   constructor() {
     afterNextRender(() => this.initialise());
@@ -178,46 +201,101 @@ export class WaveformCanvasComponent {
 
   onPointerDown(event: PointerEvent): void {
     const x = this.offsetX(event);
-    const width = this.widthPx();
-    const marker = this.editable() ? markerAtX(this.markers(), x, this.view(), width) : null;
 
+    if (event.button === MIDDLE_BUTTON || (event.button === 0 && event.altKey)) {
+      event.preventDefault(); // no browser autoscroll on the middle button
+      this.startGesture(event, { kind: 'pan', startX: x, startView: this.view() });
+      this.panning.set(true);
+      return;
+    }
+    if (event.button !== 0) return;
+
+    const marker = this.editable()
+      ? markerAtX(this.markers(), x, this.view(), this.widthPx())
+      : null;
     if (marker) {
-      this.draggingMarkerId = marker.id;
-      this.host.nativeElement.setPointerCapture(event.pointerId);
+      this.startGesture(event, { kind: 'marker', markerId: marker.id });
       this.markerGrabbed.emit(marker.id);
       return;
     }
 
+    // Empty waveform: seek, then keep following the pointer while it is held (scrubbing).
+    this.startGesture(event, { kind: 'scrub' });
     this.seek.emit(this.msAt(x));
   }
 
   onPointerMove(event: PointerEvent): void {
-    if (!this.draggingMarkerId) return;
+    const gesture = this.gesture;
+    if (!gesture) return;
 
     event.preventDefault();
-    this.markerDragged.emit({
-      markerId: this.draggingMarkerId,
-      ms: this.msAt(this.offsetX(event)),
-    });
+    const x = this.offsetX(event);
+
+    switch (gesture.kind) {
+      case 'marker':
+        this.markerDragged.emit({ markerId: gesture.markerId, ms: this.msAt(x) });
+        break;
+      case 'scrub':
+        this.seek.emit(this.msAt(x));
+        break;
+      case 'pan':
+        // Grab-and-drag: the audio follows the pointer, so dragging right shows earlier audio.
+        this.viewChanged.emit(
+          panByPixels(gesture.startView, this.durationMs(), gesture.startX - x, this.widthPx())
+        );
+        break;
+    }
   }
 
   onPointerUp(event: PointerEvent): void {
-    if (!this.draggingMarkerId) return;
+    const gesture = this.gesture;
+    if (!gesture) return;
 
-    this.draggingMarkerId = null;
-    this.host.nativeElement.releasePointerCapture(event.pointerId);
-    this.markerReleased.emit();
+    this.gesture = null;
+    this.panning.set(false);
+    if (this.host.nativeElement.hasPointerCapture(event.pointerId)) {
+      this.host.nativeElement.releasePointerCapture(event.pointerId);
+    }
+    if (gesture.kind === 'marker') this.markerReleased.emit();
   }
 
-  /** Zooms around the pointer, so the audio under the cursor stays put. */
+  /**
+   * Ctrl/Cmd or Alt/Option + wheel zooms around the pointer, so the audio under the cursor stays
+   * put. Shift + wheel, or a sideways trackpad swipe, scrolls along the timeline. A plain
+   * vertical wheel is left to the page.
+   */
   onWheel(event: WheelEvent): void {
-    if (!event.ctrlKey && !event.metaKey) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) {
+      event.preventDefault();
+      const factor = event.deltaY < 0 ? ZOOM_IN_FACTOR : ZOOM_OUT_FACTOR;
+      const anchorMs = this.msAt(this.offsetX(event));
+
+      this.viewChanged.emit(zoomView(this.view(), this.durationMs(), factor, anchorMs));
+      return;
+    }
+
+    const sideways = Math.abs(event.deltaX) > Math.abs(event.deltaY);
+    if (!event.shiftKey && !sideways) return;
+
+    // Shift + wheel arrives as deltaY in some browsers and as deltaX in others.
+    const delta = sideways ? event.deltaX : event.deltaY;
+    if (delta === 0) return;
 
     event.preventDefault();
-    const factor = event.deltaY < 0 ? ZOOM_IN_FACTOR : ZOOM_OUT_FACTOR;
-    const anchorMs = this.msAt(this.offsetX(event));
+    this.viewChanged.emit(
+      panByPixels(this.view(), this.durationMs(), this.wheelPixels(event, delta), this.widthPx())
+    );
+  }
 
-    this.viewChanged.emit(zoomView(this.view(), this.durationMs(), factor, anchorMs));
+  private startGesture(event: PointerEvent, gesture: Gesture): void {
+    this.gesture = gesture;
+    this.host.nativeElement.setPointerCapture(event.pointerId);
+  }
+
+  private wheelPixels(event: WheelEvent, delta: number): number {
+    if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) return delta * WHEEL_LINE_PX;
+    if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) return delta * this.widthPx();
+    return delta;
   }
 
   private msAt(x: number): number {
