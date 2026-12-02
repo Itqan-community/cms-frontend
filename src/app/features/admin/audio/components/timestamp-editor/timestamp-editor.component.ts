@@ -204,6 +204,11 @@ export class TimestampEditorComponent implements OnInit {
   readonly canRedo = signal(false);
   /** Set by the first move of a drag, so one drag is one undo step. */
   private dragRecorded = false;
+  /**
+   * Ayahs approved while they had unsaved edits, with the times they were approved at. The save
+   * resets an approved ayah whose times change, so these are approved again once it lands.
+   */
+  private readonly approvedUnsaved = new Map<string, string>();
   readonly dragBadge = signal<{ ms: number; unlinked: boolean } | null>(null);
 
   readonly selectedAyahKey = signal<string | null>(null);
@@ -549,6 +554,7 @@ export class TimestampEditorComponent implements OnInit {
 
   /** Takes a server answer as the new baseline: markers are rebuilt with fresh original values. */
   private adoptTimings(ayahs: TimingAyah[], revision: string): void {
+    this.approvedUnsaved.clear();
     this.ayahs.set(ayahs);
     this.revision = revision;
     this.markers.set(buildMarkers(toTrackTimestamps(this.track()?.id ?? 0, ayahs)));
@@ -791,9 +797,17 @@ export class TimestampEditorComponent implements OnInit {
       // The answer is the stored state; it becomes the baseline. Undo history is kept, so an
       // edit can still be taken back (which makes the page dirty again).
       const selected = this.selectedId();
+      const reapprove = saved.ayahs
+        .filter(
+          (a) =>
+            a.reviewStatus !== 'approved' &&
+            this.approvedUnsaved.get(a.ayahKey) === timesKey(a.startMs, a.endMs)
+        )
+        .map((a) => a.ayahKey);
       this.adoptTimings(saved.ayahs, saved.revision);
       this.selectedId.set(selected);
       this.message.success(this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.MESSAGES.SAVE_OK'));
+      if (reapprove.length > 0) await this.review(reapprove, 'approved');
     } catch (error) {
       if (error instanceof TimingsConflictError) {
         this.confirmReloadAfterConflict();
@@ -803,6 +817,11 @@ export class TimestampEditorComponent implements OnInit {
     } finally {
       this.saving.set(false);
     }
+  }
+
+  /** Unsaved times of the edited ayahs, by key. */
+  private unsavedTimes(): Map<string, string> {
+    return new Map(this.changedRows().map((r) => [r.ayahKey, timesKey(r.startMs, r.endMs)]));
   }
 
   /** Only ayahs whose start or end moved are sent. */
@@ -926,6 +945,12 @@ export class TimestampEditorComponent implements OnInit {
     try {
       const result = await firstValueFrom(this.timestamps.setReview(track.id, keys, status));
       const updates = new Map(result.ayahs.map((a) => [a.ayahKey, a]));
+      const unsaved = this.unsavedTimes();
+      for (const key of keys) {
+        const times = unsaved.get(key);
+        if (status === 'approved' && times) this.approvedUnsaved.set(key, times);
+        else this.approvedUnsaved.delete(key);
+      }
       this.ayahs.update((ayahs) => ayahs.map((a) => ({ ...a, ...(updates.get(a.ayahKey) ?? {}) })));
       return true;
     } catch (error) {
@@ -1125,6 +1150,10 @@ function undoShortcut(event: KeyboardEvent): 'undo' | 'redo' | null {
   if (key === 'z') return event.shiftKey ? 'redo' : 'undo';
   if (key === 'y' && event.ctrlKey) return 'redo';
   return null;
+}
+
+function timesKey(startMs: number | null, endMs: number | null): string {
+  return `${startMs}:${endMs}`;
 }
 
 function snapshotOf(markers: readonly EditorMarker[]): MarkerSnapshot {
