@@ -251,8 +251,12 @@ when `track.duration_ms` is known (+500 ms).
   4. `bulk_update_with_history(..., default_user=user)` for the changed rows, and
      `bulk_create_with_history` for the new ones.
   5. Reset review on the changed rows.
-  6. `transaction.on_commit`: sync the JSON, invalidate the cache, then
-     `slice_recitation_track_task.delay(track.id, ayah_keys=changed)` when `changed` is not empty.
+  6. `transaction.on_commit`, three separate `robust=True` callbacks so a failure in one never skips
+     the others: sync the JSON (under the quality row's lock), invalidate the cache, then
+     `slice_recitation_track_task.delay(track.id, ayah_keys=changed)` when `changed` is not empty. A
+     failed JSON sync is logged and the save still answers 200 (the timings are committed); the next
+     save of that quality rebuilds the file. Pinned by
+     `test_put_track_timings_where_json_sync_fails_should_still_clear_cache_and_slice`.
 - [ ] **Step 4:** Run. Expect PASS. Then `makemessages`, add the Arabic translations and run
       `msgfmt --check`. Commit:
       `feat(content): save a track's ayah timings with validation and a revision check (B32)`.

@@ -408,8 +408,13 @@ page.
 ### 7.4 `POST /portal/recitation-tracks/{track_id}/timings/review/`
 
 - **Permission:** `PORTAL_UPLOAD_TIMING`.
-- **Body:** `{ "ayah_keys": ["2:5","2:6"], "status": "approved" | "flagged" | "unreviewed" }`. At
-  most 300 keys, and only timed ayahs of this track; anything else is `ayah_not_timed`.
+- **Body:**
+  `{ "ayah_keys": ["2:5","2:6"], "status": "approved" | "flagged" | "unreviewed", "revision": "…" }`.
+  At most 300 keys, and only timed ayahs of this track; anything else is `ayah_not_timed`.
+  `revision` is the one the reviewer read (the editor always sends it): when the track's timings
+  changed since, the review is refused with 409 `timings_conflict`, so an approval always covers the
+  times the reviewer saw. The check is track-wide, like a save's — any change to the track's timings
+  refuses the whole batch, and the editor offers the reload dialog.
 - **Writes:** one `bulk_update` with history. It sets `reviewed_by`/`reviewed_at` to the caller and
   now, or clears them for `unreviewed`.
 - **Response:**
