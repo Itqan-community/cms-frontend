@@ -42,6 +42,7 @@ import type {
   RepetitionRow,
   MarkerIssue,
   ReviewStatus,
+  ReviewUpdate,
   TimingAyah,
   TimingLevel,
   TimingSentence,
@@ -311,9 +312,17 @@ export class TimestampEditorComponent implements OnInit {
    * resets an approved ayah whose times change, so these are approved again once it lands.
    */
   private readonly approvedUnsaved = new Map<string, string>();
-  /** The latest review request per ayah, so a late answer cannot undo a newer review. */
+  /**
+   * The pending review request per ayah (the latest one sent). While one is pending the screen
+   * shows its optimistic state; when it settles the ayah falls back to the server's answer.
+   */
   private readonly reviewOwner = new Map<string, number>();
   private reviewTicket = 0;
+  /** Each ayah's review state as the server last confirmed it: what a failed review returns to. */
+  private readonly confirmedReview = new Map<
+    string,
+    Pick<TimingAyah, 'reviewStatus' | 'reviewedBy' | 'reviewedAt'>
+  >();
   readonly dragBadge = signal<{ ms: number; unlinked: boolean } | null>(null);
 
   readonly selectedAyahKey = signal<string | null>(null);
@@ -918,6 +927,16 @@ export class TimestampEditorComponent implements OnInit {
   private adoptTimings(timings: TrackTimings): void {
     this.gesture = null;
     this.approvedUnsaved.clear();
+    // A new baseline: reviews still in flight no longer own their ayahs.
+    this.reviewOwner.clear();
+    this.confirmedReview.clear();
+    for (const a of timings.ayahs) {
+      this.confirmedReview.set(a.ayahKey, {
+        reviewStatus: a.reviewStatus,
+        reviewedBy: a.reviewedBy,
+        reviewedAt: a.reviewedAt,
+      });
+    }
     this.ayahs.set(timings.ayahs);
     this.revision = timings.revision;
     this.markers.set(buildMarkers(toTrackTimestamps(this.track()?.id ?? 0, timings.ayahs)));
@@ -1751,15 +1770,10 @@ export class TimestampEditorComponent implements OnInit {
     if (!track || keys.length === 0 || !this.canEdit()) return false;
 
     const wanted = new Set(keys);
-    // Only this call's ayahs roll back: a review made meanwhile on another ayah stays.
-    const before = new Map(
-      this.ayahs()
-        .filter((a) => wanted.has(a.ayahKey))
-        .map((a) => [a.ayahKey, a] as const)
-    );
     // The times being approved are the ones on screen now, not after edits made meanwhile.
     const approvedTimes = this.unsavedTimes();
-    // The latest review of an ayah owns it: an earlier answer arriving late is ignored.
+    // The latest review of an ayah owns it until it settles; an older one settling meanwhile
+    // only updates what the server confirmed.
     const ticket = ++this.reviewTicket;
     for (const key of keys) this.reviewOwner.set(key, ticket);
     const owned = (key: string) => this.reviewOwner.get(key) === ticket;
@@ -1772,19 +1786,38 @@ export class TimestampEditorComponent implements OnInit {
       const result = await firstValueFrom(
         this.timestamps.setReview(track.id, keys, status, this.revision)
       );
-      const updates = new Map(
-        result.ayahs.filter((a) => owned(a.ayahKey)).map((a) => [a.ayahKey, a])
-      );
-      for (const key of keys.filter(owned)) {
+      const shown = new Map<string, ReviewUpdate>();
+      for (const update of result.ayahs) {
+        const confirmed = {
+          reviewStatus: update.reviewStatus,
+          reviewedBy: update.reviewedBy,
+          reviewedAt: update.reviewedAt,
+        };
+        this.confirmedReview.set(update.ayahKey, confirmed);
+        // Shown unless a newer review of the ayah is still pending (its result comes later).
+        if (owned(update.ayahKey) || !this.reviewOwner.has(update.ayahKey)) {
+          shown.set(update.ayahKey, update);
+        }
+        if (owned(update.ayahKey)) this.reviewOwner.delete(update.ayahKey);
+      }
+      for (const key of keys) {
+        if (!shown.has(key)) continue;
         const times = approvedTimes.get(key);
         if (status === 'approved' && times) this.approvedUnsaved.set(key, times);
         else this.approvedUnsaved.delete(key);
       }
-      this.ayahs.update((ayahs) => ayahs.map((a) => ({ ...a, ...(updates.get(a.ayahKey) ?? {}) })));
+      this.ayahs.update((ayahs) => ayahs.map((a) => ({ ...a, ...(shown.get(a.ayahKey) ?? {}) })));
       return true;
     } catch (error) {
+      // Owned ayahs return to what the server last confirmed (not to an unconfirmed optimistic
+      // state another pending review left on screen).
+      const back = keys.filter(owned);
+      for (const key of back) this.reviewOwner.delete(key);
+      const restore = new Set(back);
       this.ayahs.update((ayahs) =>
-        ayahs.map((a) => (owned(a.ayahKey) ? (before.get(a.ayahKey) ?? a) : a))
+        ayahs.map((a) =>
+          restore.has(a.ayahKey) ? { ...a, ...(this.confirmedReview.get(a.ayahKey) ?? {}) } : a
+        )
       );
       if (error instanceof TimingsConflictError) this.confirmReloadAfterConflict();
       else this.message.error(this.errorMessage(error, 'MESSAGES.REVIEW_ERROR'));
