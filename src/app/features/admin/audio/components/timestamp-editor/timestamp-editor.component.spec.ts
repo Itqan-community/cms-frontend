@@ -856,6 +856,42 @@ describe('TimestampEditorComponent', () => {
     });
   });
 
+  describe('a lone edge brought next to its neighbour', () => {
+    // TIMINGS: ayah 1 ends at 9 000, ayah 2 starts at 10 000 — a real pause, not a joint.
+    beforeEach(async () => {
+      await setup({ recitation: 'sample-recitation' });
+    });
+
+    const ms = (id: string) => component.markers().find((m) => m.id === id)?.ms;
+
+    it('does not pick the neighbour up later in the same drag', () => {
+      component.onMarkerDragged({ markerId: 'ayah-1-end', ms: 9_985, unlink: false });
+      component.onMarkerDragged({ markerId: 'ayah-1-end', ms: 9_988, unlink: false });
+      component.onMarkerReleased();
+
+      expect(ms('ayah-1-end')).toBe(9_988);
+      expect(ms('ayah-2-start')).toBe(10_000);
+    });
+
+    it('does not pick the neighbour up on the next nudge', () => {
+      component.selectMarker('ayah-1-end');
+      component.nudge(980);
+      component.nudge(10);
+
+      expect(ms('ayah-1-end')).toBe(9_990);
+      expect(ms('ayah-2-start')).toBe(10_000);
+    });
+
+    it('moves as a joint once the handle is picked up again', () => {
+      component.onMarkerDragged({ markerId: 'ayah-1-end', ms: 9_990, unlink: false });
+      component.onMarkerReleased();
+
+      component.onMarkerDragged({ markerId: 'ayah-1-end', ms: 9_500, unlink: false });
+
+      expect(ms('ayah-2-start')).toBe(9_500);
+    });
+  });
+
   describe('review keyboard', () => {
     function key(k: string, init: KeyboardEventInit = {}): KeyboardEvent {
       const event = new KeyboardEvent('keydown', {

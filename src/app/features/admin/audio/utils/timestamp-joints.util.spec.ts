@@ -63,6 +63,15 @@ describe('moveHandle', () => {
     expect(msOf(moved, 'ayah-2-start')).toBe(10_010);
   });
 
+  it('a partner decided by the caller wins over the current gap', () => {
+    // The gesture began on a lone edge: it stays lone even though the gap is now 20 ms.
+    const lone = moveHandle(JOINED, 'ayah-1-end', 9_500, DURATION_MS, {
+      unlink: false,
+      partner: null,
+    });
+    expect(msOf(lone, 'ayah-2-start')).toBe(10_010);
+  });
+
   it('moves a lone edge within its neighbours like moveMarker', () => {
     const moved = moveHandle(JOINED, 'ayah-3-start', 18_000, DURATION_MS, { unlink: false });
 

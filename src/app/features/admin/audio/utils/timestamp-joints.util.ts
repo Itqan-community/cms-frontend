@@ -28,16 +28,21 @@ export function jointPartner(markers: readonly EditorMarker[], id: string): stri
 /**
  * Moves a handle. A joint moves as one, clamped between the start of the earlier ayah and the
  * end of the later one (both edges stop together, never one without the other). `unlink`
- * (Shift-drag) moves only this edge, splitting the joint.
+ * (Shift-drag) moves only this edge, splitting the joint. `partner` is the joint as decided when
+ * the gesture began; without it the joint is read from the current gap.
  */
 export function moveHandle(
   markers: readonly EditorMarker[],
   id: string,
   ms: number,
   durationMs: number,
-  opts: { unlink: boolean }
+  opts: { unlink: boolean; partner?: string | null }
 ): EditorMarker[] {
-  const partnerId = opts.unlink ? null : jointPartner(markers, id);
+  const partnerId = opts.unlink
+    ? null
+    : opts.partner !== undefined
+      ? opts.partner
+      : jointPartner(markers, id);
   if (!partnerId) return moveMarker(markers, id, ms, durationMs);
 
   const edges = [id, partnerId].map((edgeId) => markers.find((m) => m.id === edgeId)!);
