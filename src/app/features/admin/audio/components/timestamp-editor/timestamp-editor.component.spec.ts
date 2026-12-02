@@ -445,17 +445,48 @@ describe('TimestampEditorComponent', () => {
       ]);
     });
 
-    it('names a surah bound by its surah rather than an ayah', async () => {
-      await setup({ recitation: 'sample-recitation' });
-      component.markers.update((markers) =>
-        markers.map((m) => (m.id === 'surah-end' ? { ...m, ms: 90_000 } : m))
+    it('names a word by its ayah and place at word level', async () => {
+      await setup(
+        { recitation: 'sample-recitation' },
+        {
+          timings: {
+            ...TIMINGS,
+            levels: ['ayah', 'word'],
+            words: [
+              {
+                ayahKey: '1:1',
+                ayahNumber: 1,
+                order: 1,
+                position: 1,
+                text: 'a',
+                startMs: 0,
+                endMs: 4_000,
+                confidence: 1,
+                repetitionType: '',
+              },
+              {
+                ayahKey: '1:1',
+                ayahNumber: 1,
+                order: 2,
+                position: 2,
+                text: 'b',
+                startMs: 3_000,
+                endMs: 9_000,
+                confidence: 1,
+                repetitionType: '',
+              },
+            ],
+          },
+        }
       );
+      component.setLevel('word');
 
       expect(component.issueRows()).toEqual([
         jasmine.objectContaining({
-          whereKey: 'ADMIN.AUDIO.TIMESTAMPS.ISSUE.WHERE_SURAH_END',
-          whatKey: 'ADMIN.AUDIO.TIMESTAMPS.ISSUE.PAST_END',
-          whatParams: jasmine.objectContaining({ at: '00:01:30.000', other: '00:01:00.000' }),
+          whereKey: 'ADMIN.AUDIO.TIMESTAMPS.ISSUE.WHERE_WORD',
+          whereParams: jasmine.objectContaining({ label: '1:2' }),
+          whatKey: 'ADMIN.AUDIO.TIMESTAMPS.ISSUE.OVERLAP_UNIT',
+          whatParams: jasmine.objectContaining({ previous: '1:1' }),
         }),
       ]);
     });
