@@ -324,6 +324,8 @@ export class TimestampEditorComponent implements OnInit {
    */
   private serverQueue: Promise<unknown> = Promise.resolve();
   private serverQueueLength = 0;
+  /** The stale revision a reload dialog is open for: one dialog per stale baseline. */
+  private conflictDialogRevision: string | null = null;
   /** Each ayah's review state as the server last confirmed it: what a failed review returns to. */
   private readonly confirmedReview = new Map<
     string,
@@ -1703,7 +1705,9 @@ export class TimestampEditorComponent implements OnInit {
   }
 
   private confirmReloadAfterConflict(): void {
-    this.modal.confirm({
+    if (this.conflictDialogRevision === this.revision) return;
+    this.conflictDialogRevision = this.revision;
+    const ref = this.modal.confirm({
       nzTitle: this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.CONFLICT.TITLE'),
       nzContent: this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.CONFLICT.CONTENT'),
       nzOkText: this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.CONFLICT.RELOAD'),
@@ -1712,6 +1716,9 @@ export class TimestampEditorComponent implements OnInit {
       nzDirection: this.isRtl() ? 'rtl' : 'ltr',
       nzOnOk: () => this.loadTimestamps(true),
     });
+    const closed = () => (this.conflictDialogRevision = null);
+    if (ref?.afterClose) ref.afterClose.subscribe(closed);
+    else closed();
   }
 
   discardChanges(): void {
