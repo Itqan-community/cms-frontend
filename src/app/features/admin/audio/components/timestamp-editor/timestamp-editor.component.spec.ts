@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NzMessageService } from 'ng-zorro-antd/message';
-import { NzModalService } from 'ng-zorro-antd/modal';
+import { NzModalRef, NzModalService } from 'ng-zorro-antd/modal';
 import { ReplaySubject, Subject, of, throwError } from 'rxjs';
 import { AdminAuthService } from '../../../services/admin-auth.service';
 import { RecitationsService } from '../../../recitations/services/recitations.service';
@@ -1251,6 +1251,25 @@ describe('TimestampEditorComponent', () => {
         expect(ok).toBeTrue();
         expect(timestamps.setReview.calls.mostRecent().args[3]).toBe('rev-2');
         expect(status()).toBe('approved');
+      });
+
+      it('one stale baseline opens one reload dialog', async () => {
+        timestamps.setReview.and.returnValue(throwError(() => new TimingsConflictError('rev-9')));
+        const afterClose = new Subject<void>();
+        modal.confirm.and.returnValue({ afterClose } as unknown as NzModalRef);
+
+        await component.approve(component.reviewRows()[0]);
+        await component.approve(component.reviewRows()[1]);
+
+        expect(modal.confirm).toHaveBeenCalledTimes(1);
+        afterClose.next(); // closed without reloading: a later conflict asks again
+        await component.approve(component.reviewRows()[1]);
+        expect(modal.confirm).toHaveBeenCalledTimes(2);
+        modal.confirm.calls.reset();
+        await component.approve(component.reviewRows()[1]);
+
+        expect(modal.confirm).not.toHaveBeenCalled();
+        expect(component.reviewRows()[1].ayah.reviewStatus).toBe('unreviewed');
       });
     });
 
