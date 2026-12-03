@@ -113,6 +113,7 @@ describe('TimestampEditorComponent', () => {
             'success',
             'error',
             'info',
+            'warning',
           ]),
         },
         { provide: NzModalService, useValue: modal },
@@ -1210,6 +1211,46 @@ describe('TimestampEditorComponent', () => {
 
         expect(status()).toBe('flagged');
         expect(timestamps.setReview).toHaveBeenCalledTimes(1);
+      });
+
+      const reloadWhileApproving = async (moveFirstAyah: boolean) => {
+        const answerLater = new Subject<TrackTimings>();
+        timestamps.loadTrackTimings.and.returnValue(answerLater);
+        const reloading = (
+          component as unknown as { loadTimestamps(reload: boolean): Promise<void> }
+        ).loadTimestamps(true);
+        timestamps.setReview.and.returnValue(reviewOk(['1:1'], 'approved'));
+        const approving = component.approve(component.reviewRows()[0]);
+
+        answerLater.next({
+          ...REVIEW_TIMINGS,
+          revision: 'rev-2',
+          ayahs: REVIEW_TIMINGS.ayahs.map((a, i) =>
+            i === 0 && moveFirstAyah ? { ...a, endMs: a.endMs! - 200 } : a
+          ),
+        });
+        answerLater.complete();
+        await reloading;
+        return approving;
+      };
+
+      it('an approval queued behind a reload that moved the ayah is not sent', async () => {
+        const message = TestBed.inject(NzMessageService) as jasmine.SpyObj<NzMessageService>;
+
+        const ok = await reloadWhileApproving(true);
+
+        expect(ok).toBeFalse();
+        expect(timestamps.setReview).not.toHaveBeenCalled();
+        expect(status()).toBe('unreviewed');
+        expect(message.warning).toHaveBeenCalledTimes(1);
+      });
+
+      it('an approval queued behind a reload that left the ayah alone is sent', async () => {
+        const ok = await reloadWhileApproving(false);
+
+        expect(ok).toBeTrue();
+        expect(timestamps.setReview.calls.mostRecent().args[3]).toBe('rev-2');
+        expect(status()).toBe('approved');
       });
     });
 

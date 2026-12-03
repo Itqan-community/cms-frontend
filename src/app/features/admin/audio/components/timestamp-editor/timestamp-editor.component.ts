@@ -1632,6 +1632,15 @@ export class TimestampEditorComponent implements OnInit {
     return new Map(this.changedRows().map((r) => [r.ayahKey, timesKey(r.startMs, r.endMs)]));
   }
 
+  /** Every timed ayah's times as the waveform shows them now, by key. */
+  private displayedTimes(): Map<string, string> {
+    return new Map(
+      groupByAyah(this.markers())
+        .filter((g) => g.start && g.end)
+        .map((g) => [this.keyOf(g.ayah), timesKey(g.start!.ms, g.end!.ms)])
+    );
+  }
+
   /** Only ayahs whose start or end moved are sent. */
   private changedRows() {
     return groupByAyah(this.markers())
@@ -1816,7 +1825,35 @@ export class TimestampEditorComponent implements OnInit {
         wanted.has(a.ayahKey) && a.startMs != null ? { ...a, reviewStatus: status } : a
       )
     );
-    return this.serialize(() => this.sendReview(track.id, keys, status, ticket, approvedTimes));
+    // An approval is of the times on screen now; one queued behind a reload that replaces them
+    // is not sent.
+    const seenTimes = status === 'approved' ? this.displayedTimes() : null;
+    return this.serialize(() => {
+      const stale = seenTimes
+        ? keys.filter((k) => this.displayedTimes().get(k) !== seenTimes.get(k))
+        : [];
+      if (stale.length > 0) {
+        this.settleUnsent(stale, ticket);
+        this.message.warning(
+          this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.MESSAGES.REVIEW_TIMES_CHANGED')
+        );
+        const sendable = keys.filter((k) => !stale.includes(k));
+        if (sendable.length === 0) return Promise.resolve(false);
+        return this.sendReview(track.id, sendable, status, ticket, approvedTimes);
+      }
+      return this.sendReview(track.id, keys, status, ticket, approvedTimes);
+    });
+  }
+
+  /** Ayahs a review will not be sent for return to what the server last confirmed. */
+  private settleUnsent(keys: string[], ticket: number): void {
+    const back = new Set(keys.filter((key) => this.reviewOwner.get(key)?.ticket === ticket));
+    for (const key of back) this.reviewOwner.delete(key);
+    this.ayahs.update((ayahs) =>
+      ayahs.map((a) =>
+        back.has(a.ayahKey) ? { ...a, ...(this.confirmedReview.get(a.ayahKey) ?? {}) } : a
+      )
+    );
   }
 
   /**
