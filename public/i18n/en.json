@@ -2757,6 +2757,7 @@
           "SAVE_OK": "Timestamps saved.",
           "SAVE_ERROR": "Could not save the timestamps. Try again.",
           "REVIEW_ERROR": "Could not save the review. Try again.",
+          "REVIEW_TIMES_CHANGED": "The times changed before your approval was sent, so it was not saved. Check them and approve again.",
           "SAVE_INVALID": "Not saved. Fix these ayahs first:"
         },
         "WAVEFORM": "Waveform",
