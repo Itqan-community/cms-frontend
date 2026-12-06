@@ -1387,6 +1387,9 @@ export class RecitationDetailComponent implements OnInit {
             );
             void this.router.navigate(['/admin/recitations']);
           },
+          // The error interceptor already shows the backend's reason; handling the error
+          // here keeps a refused delete from surfacing as an unhandled error.
+          error: () => undefined,
         }),
     });
   }
