@@ -105,6 +105,17 @@ describe('WaveformCanvasComponent', () => {
     expect(seeks).toEqual([11_000, 12_500]);
   });
 
+  it('seeks without scrubbing when the pointer is gone before it can be captured', () => {
+    (host.setPointerCapture as jasmine.Spy).and.throwError(
+      new DOMException('No active pointer with the given id is found.', 'NotFoundError')
+    );
+
+    expect(() => pointer('pointerdown', 100, { button: 0 })).not.toThrow();
+    pointer('pointermove', 250);
+
+    expect(seeks).toEqual([11_000]);
+  });
+
   it('a double-click asks to edit the unit under the pointer', () => {
     const asked: number[] = [];
     component.editAt.subscribe((ms) => asked.push(ms));
