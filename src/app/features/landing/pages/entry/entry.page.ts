@@ -31,8 +31,8 @@ export class EntryPage {
   readonly steps = ['1', '2', '3', '4'];
   readonly devCode = codeLines(
     `$ ${CLI.brew}`,
-    `$ ${CLI.name} add al-mokhtasar --language en`,
-    'Updated lockfile at itqan-assets.lock',
+    `$ ${CLI.command} add al-mokhtasar --language en`,
+    'Updated lockfile at quran-assets.lock',
     'Success! 1 asset(s) materialized successfully.'
   );
 

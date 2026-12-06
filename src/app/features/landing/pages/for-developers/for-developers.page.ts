@@ -45,9 +45,9 @@ const PANELS: Panel[] = [
         title: 'S2',
         note: 'N2',
         code: [
-          comment('# itqan-assets.yaml'),
+          comment('# quran-assets.yaml'),
           out('assets_dir: "public/quran"'),
-          cmd(`npx ${CLI.name} add english-translation al-mokhtasar`),
+          cmd(`npx ${CLI.command} add english-translation al-mokhtasar`),
         ],
       },
       {
@@ -68,7 +68,10 @@ const PANELS: Panel[] = [
       {
         title: 'S2',
         note: 'N2',
-        code: [cmd(`${CLI.name} add tafsir-ibn-katheer`), cmd(`${CLI.name} install --flutter`)],
+        code: [
+          cmd(`${CLI.command} add tafsir-ibn-katheer`),
+          cmd(`${CLI.command} install --flutter`),
+        ],
       },
       {
         title: 'S3',
@@ -88,8 +91,8 @@ const PANELS: Panel[] = [
       {
         title: 'S2',
         code: [
-          cmd(`${CLI.name} browse tafsir`),
-          cmd(`${CLI.name} add muyassar-of-ghareeb-al-quran`),
+          cmd(`${CLI.command} browse tafsir`),
+          cmd(`${CLI.command} add muyassar-of-ghareeb-al-quran`),
         ],
       },
       {
@@ -109,9 +112,13 @@ const PANELS: Panel[] = [
       { title: 'S1', code: [cmd(`${CLI.brew}`)] },
       {
         title: 'S2',
-        code: [cmd(`${CLI.name} init`), cmd(`${CLI.name} browse`), cmd(`${CLI.name} install`)],
+        code: [
+          cmd(`${CLI.command} init`),
+          cmd(`${CLI.command} browse`),
+          cmd(`${CLI.command} install`),
+        ],
       },
-      { title: 'S3', note: 'N3', code: [cmd(`${CLI.name} login`)] },
+      { title: 'S3', note: 'N3', code: [cmd(`${CLI.command} login`)] },
     ],
   },
   {
@@ -175,37 +182,37 @@ export class ForDevelopersPage {
   ];
   readonly types = [
     { key: 'RECITATIONS', count: this.stats.recitations, how: 'public API' },
-    { key: 'MUSHAFS', count: this.stats.mushafs, how: `${CLI.name} add` },
-    { key: 'FONTS', count: this.stats.fonts, how: `${CLI.name} add` },
-    { key: 'TAFSIRS', count: this.stats.tafsirs, how: `${CLI.name} add` },
-    { key: 'TRANSLATIONS', count: this.stats.translations, how: `${CLI.name} add --language` },
+    { key: 'MUSHAFS', count: this.stats.mushafs, how: `${CLI.command} add` },
+    { key: 'FONTS', count: this.stats.fonts, how: `${CLI.command} add` },
+    { key: 'TAFSIRS', count: this.stats.tafsirs, how: `${CLI.command} add` },
+    { key: 'TRANSLATIONS', count: this.stats.translations, how: `${CLI.command} add --language` },
   ];
 
   readonly heroCode = codeLines(
     `$ ${CLI.brew}`,
-    `$ ${CLI.name} add al-mokhtasar --language en`,
-    'Added to itqan-assets.yaml: al-mokhtasar',
+    `$ ${CLI.command} add al-mokhtasar --language en`,
+    'Added to quran-assets.yaml: al-mokhtasar',
     '  * al-mokhtasar [1.1.0]: downloaded',
-    'Updated lockfile at itqan-assets.lock',
+    'Updated lockfile at quran-assets.lock',
     'Success! 1 asset(s) materialized successfully.',
-    '$ git add itqan-assets.* && git commit'
+    '$ git add quran-assets.* && git commit'
   );
   readonly ciCode = codeLines(
     '# .github/workflows/build.yml',
     'steps:',
     '  - uses: actions/checkout@v4',
     `  - uses: ${CLI.action}`,
-    `  - run: ${CLI.name} install`,
+    `  - run: ${CLI.command} install`,
     '    env:',
-    '      ITQAN_API_KEY: ${{ secrets.ITQAN_API_KEY }}'
+    '      QURAN_PM_API_KEY: ${{ secrets.QURAN_PM_API_KEY }}'
   );
   readonly updateCode = [
-    cmd(`$ ${CLI.name} outdated`),
+    cmd(`$ ${CLI.command} outdated`),
     comment('  al-mokhtasar   1.0.0 → In range 1.1.0 · Latest 2.0.0'),
-    cmd(`$ ${CLI.name} autoupdate`),
-    comment('  wrote .github/workflows/update-itqan-assets.yml'),
+    cmd(`$ ${CLI.command} autoupdate`),
+    comment('  wrote .github/workflows/update-quran-assets.yml'),
     comment('  every Monday at 06:00 UTC'),
-    cmd(`$ ${CLI.name} install --force`),
+    cmd(`$ ${CLI.command} install --force`),
   ];
 
   private readonly lang = toSignal(
