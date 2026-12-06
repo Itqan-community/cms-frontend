@@ -6,8 +6,8 @@ import { environment } from '../../../../../environments/environment';
 import type { AssetPackage } from '../../models/assets.model';
 import {
   QURAN_PM_URL,
-  QuranAddCommandComponent,
-} from '../quran-add-command/quran-add-command.component';
+  QuranPmAddCommandComponent,
+} from '../quran-pm-add-command/quran-pm-add-command.component';
 
 /**
  * How to get an asset now that the gallery has no download: recitations point
@@ -16,7 +16,7 @@ import {
  */
 @Component({
   selector: 'app-asset-get-cta',
-  imports: [TranslateModule, NgIcon, QuranAddCommandComponent],
+  imports: [TranslateModule, NgIcon, QuranPmAddCommandComponent],
   templateUrl: './asset-get-cta.component.html',
   styleUrl: './asset-get-cta.component.less',
 })

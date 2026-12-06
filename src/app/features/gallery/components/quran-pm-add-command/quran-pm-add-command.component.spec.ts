@@ -5,9 +5,9 @@ import { lucideCheck, lucideCopy, lucideExternalLink, lucideTerminal } from '@ng
 import { TranslateModule } from '@ngx-translate/core';
 
 import type { AssetPackage } from '../../models/assets.model';
-import { QURAN_PM_URL, QuranAddCommandComponent } from './quran-add-command.component';
+import { QURAN_PM_URL, QuranPmAddCommandComponent } from './quran-pm-add-command.component';
 
-describe('QuranAddCommandComponent', () => {
+describe('QuranPmAddCommandComponent', () => {
   const pkg: AssetPackage = {
     slug: 'tafsir-jalalayn',
     languages: [
@@ -18,7 +18,7 @@ describe('QuranAddCommandComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [QuranAddCommandComponent, TranslateModule.forRoot()],
+      imports: [QuranPmAddCommandComponent, TranslateModule.forRoot()],
       providers: [
         provideNoopAnimations(),
         provideIcons({ lucideCheck, lucideCopy, lucideExternalLink, lucideTerminal }),
@@ -27,7 +27,7 @@ describe('QuranAddCommandComponent', () => {
   });
 
   function render(language: string | null) {
-    const fixture = TestBed.createComponent(QuranAddCommandComponent);
+    const fixture = TestBed.createComponent(QuranPmAddCommandComponent);
     fixture.componentRef.setInput('package', pkg);
     fixture.componentRef.setInput('language', language);
     fixture.detectChanges();
@@ -55,7 +55,7 @@ describe('QuranAddCommandComponent', () => {
   });
 
   it('names the language when the asset has no installable source language', () => {
-    const fixture = TestBed.createComponent(QuranAddCommandComponent);
+    const fixture = TestBed.createComponent(QuranPmAddCommandComponent);
     fixture.componentRef.setInput('package', {
       slug: 'quran-fr',
       languages: [{ language: 'fr', is_source: false }],

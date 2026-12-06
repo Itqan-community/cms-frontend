@@ -10,7 +10,7 @@ import type { AssetPackage } from '../../models/assets.model';
 export const QURAN_PM_URL = 'https://github.com/Itqan-community/quran-pm';
 
 /** `quran add <slug>`, with `--language` when the chosen language isn't the source one. */
-export function quranAddCommand(pkg: AssetPackage, language: string | null): string {
+export function quranPmAddCommand(pkg: AssetPackage, language: string | null): string {
   const chosen =
     pkg.languages.find((lang) => lang.language === language) ??
     pkg.languages.find((lang) => lang.is_source) ??
@@ -22,12 +22,12 @@ export function quranAddCommand(pkg: AssetPackage, language: string | null): str
 
 /** The `quran add` command that installs an asset, with a copy button and a link to get the CLI. */
 @Component({
-  selector: 'app-quran-add-command',
+  selector: 'app-quran-pm-add-command',
   imports: [TranslateModule, NgIcon, NzButtonModule],
-  templateUrl: './quran-add-command.component.html',
-  styleUrl: './quran-add-command.component.less',
+  templateUrl: './quran-pm-add-command.component.html',
+  styleUrl: './quran-pm-add-command.component.less',
 })
-export class QuranAddCommandComponent {
+export class QuranPmAddCommandComponent {
   private readonly message = inject(NzMessageService);
   private readonly translate = inject(TranslateService);
 
@@ -38,7 +38,7 @@ export class QuranAddCommandComponent {
   readonly cliUrl = QURAN_PM_URL;
   readonly copied = signal(false);
 
-  readonly command = computed(() => quranAddCommand(this.package(), this.language()));
+  readonly command = computed(() => quranPmAddCommand(this.package(), this.language()));
 
   async copy(): Promise<void> {
     try {
@@ -47,7 +47,7 @@ export class QuranAddCommandComponent {
       setTimeout(() => this.copied.set(false), 2000);
       this.message.success(this.translate.instant('GALLERY.QURAN_PM.COPIED'));
     } catch (err) {
-      console.warn('[QuranAddCommand] clipboard unavailable', err);
+      console.warn('[QuranPmAddCommand] clipboard unavailable', err);
     }
   }
 }

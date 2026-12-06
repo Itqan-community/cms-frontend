@@ -6,7 +6,7 @@ import { TranslateModule } from '@ngx-translate/core';
 
 import { environment } from '../../../../../environments/environment';
 import type { AssetPackage } from '../../models/assets.model';
-import { QURAN_PM_URL } from '../quran-add-command/quran-add-command.component';
+import { QURAN_PM_URL } from '../quran-pm-add-command/quran-pm-add-command.component';
 import { AssetGetCtaComponent } from './asset-get-cta.component';
 
 describe('AssetGetCtaComponent', () => {

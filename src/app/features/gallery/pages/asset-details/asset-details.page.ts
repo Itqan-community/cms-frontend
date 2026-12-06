@@ -53,7 +53,7 @@ import { preferredLanguage } from '../../utils/preferred-language.util';
 import { AssetsService } from '../../services/assets.service';
 import { AssetUsageCountsComponent } from '../../../usage/components/asset-usage-counts/asset-usage-counts.component';
 import { DeveloperJourneyComponent } from '../../components/developer-journey/developer-journey.component';
-import { quranAddCommand } from '../../components/quran-add-command/quran-add-command.component';
+import { quranPmAddCommand } from '../../components/quran-pm-add-command/quran-pm-add-command.component';
 
 @Component({
   selector: 'app-asset-details-page',
@@ -130,7 +130,7 @@ export class AssetDetailsPage implements OnInit, OnDestroy {
   readonly installCommand = computed(() => {
     const asset = this.asset();
     if (!asset?.package || asset.category === 'recitation') return null;
-    return quranAddCommand(asset.package, this.selectedLanguage());
+    return quranPmAddCommand(asset.package, this.selectedLanguage());
   });
 
   usageOptions = [{ value: 'commercial' }, { value: 'non-commercial' }];
