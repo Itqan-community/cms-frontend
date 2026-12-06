@@ -45,7 +45,7 @@ export class QuranAddCommandComponent {
       await navigator.clipboard.writeText(this.command());
       this.copied.set(true);
       setTimeout(() => this.copied.set(false), 2000);
-      this.message.success(this.translate.instant('GALLERY.ITQAN_CLI.COPIED'));
+      this.message.success(this.translate.instant('GALLERY.QURAN_PM.COPIED'));
     } catch (err) {
       console.warn('[QuranAddCommand] clipboard unavailable', err);
     }
