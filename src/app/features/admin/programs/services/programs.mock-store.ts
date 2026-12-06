@@ -78,11 +78,11 @@ const programs: StoredProgram[] = [
   },
   {
     id: 3,
-    slug: 'itqan-api-sdk',
-    name_ar: 'حزمة تطوير Itqan API',
-    name_en: 'Itqan API SDK',
-    description_ar: 'مكتبة برمجية للوصول إلى أصول القرآن عبر واجهة Itqan.',
-    description_en: 'Software library for accessing Quranic assets via the Itqan API.',
+    slug: 'fanar-api-sdk',
+    name_ar: 'حزمة تطوير Fanar API',
+    name_en: 'Fanar API SDK',
+    description_ar: 'مكتبة برمجية للوصول إلى أصول القرآن عبر واجهة فنار البرمجية.',
+    description_en: 'Software library for accessing Quranic assets via the Fanar API.',
     long_description_ar: 'SDK رسمي للمطورين مع أمثلة بلغات متعددة وتوثيق كامل.',
     long_description_en:
       'Official developer SDK with multi-language examples and full documentation.',
@@ -116,14 +116,14 @@ const versionsBySlug = new Map<string, AssetVersion[]>([
     ],
   ],
   [
-    'itqan-api-sdk',
+    'fanar-api-sdk',
     [
       {
         id: 402,
         asset_id: 3,
         name: 'v1.0 — npm package',
         summary: 'TypeScript SDK tarball',
-        file_url: 'https://example.com/programs/itqan-sdk-v1.0.tgz',
+        file_url: 'https://example.com/programs/fanar-sdk-v1.0.tgz',
         size_bytes: 450_000,
         created_at: '2024-06-10T12:00:00Z',
       },
