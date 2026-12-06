@@ -1,4 +1,4 @@
-<p class="add-hint">{{ 'GALLERY.ITQAN_CLI.HINT' | translate }}</p>
+<p class="add-hint">{{ 'GALLERY.QURAN_PM.HINT' | translate }}</p>
 <div class="command">
   <code dir="ltr">{{ command() }}</code>
   <button
@@ -7,14 +7,14 @@
     nzSize="small"
     class="copy-button"
     type="button"
-    [attr.aria-label]="'GALLERY.ITQAN_CLI.COPY' | translate"
-    [title]="'GALLERY.ITQAN_CLI.COPY' | translate"
+    [attr.aria-label]="'GALLERY.QURAN_PM.COPY' | translate"
+    [title]="'GALLERY.QURAN_PM.COPY' | translate"
     (click)="copy()"
   >
     <ng-icon [name]="copied() ? 'lucideCheck' : 'lucideCopy'" />
   </button>
 </div>
 <a class="get-cli-link" [href]="cliUrl" target="_blank" rel="noopener noreferrer">
-  {{ 'GALLERY.ITQAN_CLI.GET_CLI' | translate }}
+  {{ 'GALLERY.QURAN_PM.GET_CLI' | translate }}
   <ng-icon name="lucideExternalLink" />
 </a>

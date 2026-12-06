@@ -159,7 +159,7 @@ export class AssetDetailsPage implements OnInit, OnDestroy {
   async copyInstallCommand(command: string): Promise<void> {
     try {
       await navigator.clipboard.writeText(command);
-      this.message.success(this.translate.instant('GALLERY.ITQAN_CLI.COPIED'));
+      this.message.success(this.translate.instant('GALLERY.QURAN_PM.COPIED'));
     } catch (err: unknown) {
       console.warn('[AssetDetails] clipboard unavailable', err);
     }
