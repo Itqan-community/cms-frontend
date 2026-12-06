@@ -2970,7 +2970,7 @@
       "FAILED": "Translation failed. Try again later.",
       "SOURCES": "Sources:",
       "IDENTIFIER": "Identifier:",
-      "IDENTIFIER_TOOLTIP": "Used by the quran add command and in file names; it can't be changed after saving.",
+      "IDENTIFIER_TOOLTIP": "Used by the quran-pm add command and in file names; it can't be changed after saving.",
       "SLUG_REQUIRED": "Click \"Translate from Arabic\" to generate the identifier before saving.",
       "SLUG_MANUAL": "The identifier could not be generated. Type it in lowercase words joined by hyphens, starting with the asset type (e.g. tafsir-ibn-kathir).",
       "SLUG_FORMAT": "Use lowercase letters, digits and single hyphens, starting with the asset type (e.g. tafsir-ibn-kathir); max 50 characters.",
