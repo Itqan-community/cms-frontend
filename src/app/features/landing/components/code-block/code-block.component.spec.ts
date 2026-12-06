@@ -7,7 +7,7 @@ describe('LandingCodeBlockComponent', () => {
   let write: jasmine.Spy;
 
   function render(
-    lines = codeLines('$ quran-cli add x', 'Updated lockfile', '# note'),
+    lines = codeLines('$ quran add x', 'Updated lockfile', '# note'),
     snippet = false
   ) {
     write = jasmine.createSpy('write').and.resolveTo(true);
@@ -32,7 +32,7 @@ describe('LandingCodeBlockComponent', () => {
 
     await fixture.componentInstance.copy();
 
-    expect(write).toHaveBeenCalledOnceWith('quran-cli add x');
+    expect(write).toHaveBeenCalledOnceWith('quran add x');
     expect(fixture.componentInstance.copyState()).toBe('copied');
   });
 
