@@ -238,8 +238,9 @@ export class WaveformCanvasComponent {
 
     if (event.button === MIDDLE_BUTTON || (event.button === 0 && event.altKey)) {
       event.preventDefault(); // no browser autoscroll on the middle button
-      this.startGesture(event, { kind: 'pan', startX: x, startView: this.view() });
-      this.panning.set(true);
+      if (this.startGesture(event, { kind: 'pan', startX: x, startView: this.view() })) {
+        this.panning.set(true);
+      }
       return;
     }
     if (event.button !== 0) return;
@@ -248,8 +249,9 @@ export class WaveformCanvasComponent {
       ? markerAtX(this.markers(), x, this.view(), this.widthPx())
       : null;
     if (marker) {
-      this.startGesture(event, { kind: 'marker', markerId: marker.id });
-      this.markerGrabbed.emit(marker.id);
+      if (this.startGesture(event, { kind: 'marker', markerId: marker.id })) {
+        this.markerGrabbed.emit(marker.id);
+      }
       return;
     }
 
@@ -325,9 +327,20 @@ export class WaveformCanvasComponent {
     );
   }
 
-  private startGesture(event: PointerEvent, gesture: Gesture): void {
+  /**
+   * Holds `gesture` until the pointer is released. False when the pointer is no longer
+   * active (released or cancelled before this handler ran), so there is nothing to follow:
+   * setPointerCapture throws NotFoundError then.
+   */
+  private startGesture(event: PointerEvent, gesture: Gesture): boolean {
+    try {
+      this.host.nativeElement.setPointerCapture(event.pointerId);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'NotFoundError') return false;
+      throw error;
+    }
     this.gesture = gesture;
-    this.host.nativeElement.setPointerCapture(event.pointerId);
+    return true;
   }
 
   private wheelPixels(event: WheelEvent, delta: number): number {
