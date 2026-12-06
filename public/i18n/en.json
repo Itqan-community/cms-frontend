@@ -3466,7 +3466,7 @@
           },
           "3": {
             "H": "Integrate",
-            "D": "quran add, or the public API with your key."
+            "D": "quran-pm add, or the public API with your key."
           },
           "4": {
             "H": "Stay updated",
@@ -3900,7 +3900,7 @@
         },
         "F15": {
           "H": "Install with a lockfile",
-          "D": "quran install fetches the same versions for every teammate and build."
+          "D": "quran-pm install fetches the same versions for every teammate and build."
         },
         "F16": {
           "H": "Updates as pull requests",
