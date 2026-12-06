@@ -98,7 +98,7 @@ describe('AssetDetailsPage actions', () => {
     const el: HTMLElement = render(asset(), false).nativeElement;
 
     expect(el.querySelector('.get-asset-card code')?.textContent?.trim()).toBe(
-      'quran add tafsir-jalalayn'
+      'quran-pm add tafsir-jalalayn'
     );
     expect(el.querySelector('.get-asset-card .copy-button')).not.toBeNull();
   });

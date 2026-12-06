@@ -34,24 +34,24 @@ describe('QuranPmAddCommandComponent', () => {
     return fixture;
   }
 
-  it('shows `quran add <slug>` for the source language', () => {
+  it('shows `quran-pm add <slug>` for the source language', () => {
     const el: HTMLElement = render('ar').nativeElement;
 
-    expect(el.querySelector('code')?.textContent?.trim()).toBe('quran add tafsir-jalalayn');
+    expect(el.querySelector('code')?.textContent?.trim()).toBe('quran-pm add tafsir-jalalayn');
   });
 
   it('adds --language for another installable language', () => {
     const el: HTMLElement = render('en').nativeElement;
 
     expect(el.querySelector('code')?.textContent?.trim()).toBe(
-      'quran add tafsir-jalalayn --language en'
+      'quran-pm add tafsir-jalalayn --language en'
     );
   });
 
   it('falls back to the source language when the selected one is not installable', () => {
     const el: HTMLElement = render('fr').nativeElement;
 
-    expect(el.querySelector('code')?.textContent?.trim()).toBe('quran add tafsir-jalalayn');
+    expect(el.querySelector('code')?.textContent?.trim()).toBe('quran-pm add tafsir-jalalayn');
   });
 
   it('names the language when the asset has no installable source language', () => {
@@ -64,7 +64,7 @@ describe('QuranPmAddCommandComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('code')?.textContent?.trim()).toBe(
-      'quran add quran-fr --language fr'
+      'quran-pm add quran-fr --language fr'
     );
   });
 
@@ -75,7 +75,7 @@ describe('QuranPmAddCommandComponent', () => {
     (fixture.nativeElement.querySelector('.copy-button') as HTMLButtonElement).click();
     await fixture.whenStable();
 
-    expect(writeText).toHaveBeenCalledWith('quran add tafsir-jalalayn --language en');
+    expect(writeText).toHaveBeenCalledWith('quran-pm add tafsir-jalalayn --language en');
   });
 
   it('links to the quran-pm CLI for users who do not have it', () => {
