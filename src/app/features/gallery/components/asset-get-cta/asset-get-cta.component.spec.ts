@@ -44,10 +44,10 @@ describe('AssetGetCtaComponent', () => {
     );
   });
 
-  it('shows the quran add command for an installable asset', () => {
+  it('shows the quran-pm add command for an installable asset', () => {
     const el = render('text', pkg);
 
-    expect(el.querySelector('code')?.textContent?.trim()).toBe('quran add tafsir-jalalayn');
+    expect(el.querySelector('code')?.textContent?.trim()).toBe('quran-pm add tafsir-jalalayn');
     expect(el.querySelector('.copy-button')).not.toBeNull();
     expect((el.querySelector('.get-cli-link') as HTMLAnchorElement).href).toBe(QURAN_PM_URL);
     expect(el.querySelector('.api-docs-link')).not.toBeNull();

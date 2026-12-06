@@ -9,18 +9,18 @@ import type { AssetPackage } from '../../models/assets.model';
 /** Where users get the quran-pm CLI, until it has its own landing page. */
 export const QURAN_PM_URL = 'https://github.com/Itqan-community/quran-pm';
 
-/** `quran add <slug>`, with `--language` when the chosen language isn't the source one. */
+/** `quran-pm add <slug>`, with `--language` when the chosen language isn't the source one. */
 export function quranPmAddCommand(pkg: AssetPackage, language: string | null): string {
   const chosen =
     pkg.languages.find((lang) => lang.language === language) ??
     pkg.languages.find((lang) => lang.is_source) ??
     pkg.languages[0];
   return chosen && !chosen.is_source
-    ? `quran add ${pkg.slug} --language ${chosen.language}`
-    : `quran add ${pkg.slug}`;
+    ? `quran-pm add ${pkg.slug} --language ${chosen.language}`
+    : `quran-pm add ${pkg.slug}`;
 }
 
-/** The `quran add` command that installs an asset, with a copy button and a link to get the CLI. */
+/** The `quran-pm add` command that installs an asset, with a copy button and a link to get the CLI. */
 @Component({
   selector: 'app-quran-pm-add-command',
   imports: [TranslateModule, NgIcon, NzButtonModule],
