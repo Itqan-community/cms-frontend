@@ -66,6 +66,19 @@ describe('playOneMediaAtATime', () => {
     expect(pauseIdle).not.toHaveBeenCalled();
   });
 
+  it('ignores a late play event from a player that is already paused again', () => {
+    const first = addMedia('audio');
+    const second = addMedia('audio');
+    const pauseFirst = spyOn(first, 'pause');
+    startPlaying(first);
+    // `second` started, then got paused before its own `play` event was handled.
+    Object.defineProperty(second, 'paused', { configurable: true, value: true });
+
+    second.dispatchEvent(new Event('play'));
+
+    expect(pauseFirst).not.toHaveBeenCalled();
+  });
+
   it('stops enforcing once the returned cleanup runs', () => {
     const first = addMedia('audio');
     const second = addMedia('audio');
