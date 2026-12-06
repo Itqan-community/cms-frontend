@@ -78,7 +78,7 @@ describe('QuranAddCommandComponent', () => {
     expect(writeText).toHaveBeenCalledWith('quran add tafsir-jalalayn --language en');
   });
 
-  it('links to the itqan CLI for users who do not have it', () => {
+  it('links to the quran-pm CLI for users who do not have it', () => {
     const link: HTMLAnchorElement = render('ar').nativeElement.querySelector('.get-cli-link');
 
     expect(link.href).toBe(QURAN_PM_URL);

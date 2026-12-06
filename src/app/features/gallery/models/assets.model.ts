@@ -64,7 +64,7 @@ export interface AssetDetails {
   available_languages?: string[];
   template: AssetTemplate | null;
   mushaf_layout: { id: number; name: string; page_count: number } | null;
-  /** How the itqan CLI installs the asset; null when it can't. */
+  /** How the quran-pm CLI installs the asset; null when it can't. */
   package?: AssetPackage | null;
   /** Finest timing of a recitation (visible qualities); null without timings. */
   timing_level?: TimingLevel | null;
