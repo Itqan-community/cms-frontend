@@ -594,15 +594,15 @@
     "GET_ASSET": {
       "TITLE": "Use this asset",
       "RECITATION_HINT": "Recitations are served through the public API. Use it to stream or fetch the audio in your app.",
-      "NOT_INSTALLABLE_HINT": "This asset can't be installed with the itqan CLI yet. Check the itqan CLI or the public API for how to get it.",
-      "CLI_LINK": "itqan CLI",
+      "NOT_INSTALLABLE_HINT": "This asset can't be installed with the quran-pm CLI yet. Check the quran-pm CLI or the public API for how to get it.",
+      "CLI_LINK": "quran-pm CLI",
       "API_DOCS_LINK": "Public API documentation"
     },
     "QURAN_PM": {
       "HINT": "Add it to your project with one command:",
       "COPY": "Copy command",
       "COPIED": "Command copied",
-      "GET_CLI": "Don't have the itqan CLI? Get it"
+      "GET_CLI": "Don't have the quran-pm CLI? Get it"
     },
     "FILE_STRUCTURE": {
       "TITLE": "File structure",
@@ -819,7 +819,7 @@
       "PRE_APPROVED": "Pre-approved",
       "PRE_APPROVED_HINT": "The uploaded changes are approved now under your name, so the version can be published without a separate review.",
       "ROLLBACK_TITLE": "Go back to this version?",
-      "ROLLBACK_BODY": "Consumers will get this earlier version again. Projects locked to a newer version keep installing it, and the itqan CLI shows them your reason.",
+      "ROLLBACK_BODY": "Consumers will get this earlier version again. Projects locked to a newer version keep installing it, and the quran-pm CLI shows them your reason.",
       "ROLLBACK_REASON_REQUIRED": "Enter a reason for going back to this version.",
       "TOOLTIP_NO_PERMISSION": "You need the \"Publish Content\" permission to publish versions. Ask your publisher admin.",
       "PUBLISH_NOW": "Publish now",
@@ -833,10 +833,10 @@
         "NOT_RELEASED": "Not in CLI"
       },
       "HINT": {
-        "RELEASED": "Developers can install this version with the itqan CLI.",
+        "RELEASED": "Developers can install this version with the quran-pm CLI.",
         "WITHDRAWN": "The publisher went back to an earlier version. Projects that already locked this one still install it, with a warning.",
         "REMOVED": "Removed by Itqan: it can't be installed or downloaded any more.",
-        "NOT_RELEASED": "Not published yet, so the itqan CLI does not offer it."
+        "NOT_RELEASED": "Not published yet, so the quran-pm CLI does not offer it."
       },
       "TOOLTIP_REMOVE": "Remove version (Itqan admins)",
       "REMOVE_TITLE": "Remove {{name}}?",
@@ -855,7 +855,7 @@
       "REINSTATE_REASON_REQUIRED": "Enter a reason for undoing the removal.",
       "REINSTATE_REASON_LABEL": "Reason (required, kept in the audit log)",
       "VERSION_NOT_REMOVED_ERROR": "This version is not removed any more. The list was refreshed.",
-      "ACTION_ERROR": "Could not update the version's itqan CLI availability."
+      "ACTION_ERROR": "Could not update the version's quran-pm CLI availability."
     },
     "VERSION_VIEWER": {
       "OPEN": "View this version",
@@ -1240,8 +1240,8 @@
         "GALLERY_HELP": "Listed on the public Fanar gallery website.",
         "PUBLIC_API": "Public API",
         "PUBLIC_API_HELP": "Available to developers through the public API.",
-        "CLI": "Itqan CLI",
-        "CLI_HELP": "Installable with the itqan command-line tool.",
+        "CLI": "quran-pm CLI",
+        "CLI_HELP": "Installable with the quran-pm command-line tool.",
         "TENANTS": "Publisher website",
         "TENANTS_HELP": "Available on the publisher's website served through Fanar, and its API.",
         "NOT_GALLERY": "Not in gallery",
@@ -1258,7 +1258,7 @@
       "TAG_API_ONLY": "API only",
       "TAG_DRAFT": "Draft",
       "LABEL_DRAFT": "Draft",
-      "HELP_DRAFT": "A draft stays here for editing but is hidden from the gallery, the APIs and the itqan CLI.",
+      "HELP_DRAFT": "A draft stays here for editing but is hidden from the gallery, the APIs and the quran-pm CLI.",
       "FILTER_OPEN_ACCESS": "Open access",
       "FILTER_OPEN_ACCESS_YES": "Yes",
       "FILTER_OPEN_ACCESS_NO": "No",
@@ -2969,7 +2969,7 @@
       "FAILED": "Translation failed. Try again later.",
       "SOURCES": "Sources:",
       "IDENTIFIER": "Identifier:",
-      "IDENTIFIER_TOOLTIP": "Used by the itqan add command and in file names; it can't be changed after saving.",
+      "IDENTIFIER_TOOLTIP": "Used by the quran add command and in file names; it can't be changed after saving.",
       "SLUG_REQUIRED": "Click \"Translate from Arabic\" to generate the identifier before saving.",
       "SLUG_MANUAL": "The identifier could not be generated. Type it in lowercase words joined by hyphens, starting with the asset type (e.g. tafsir-ibn-kathir).",
       "SLUG_FORMAT": "Use lowercase letters, digits and single hyphens, starting with the asset type (e.g. tafsir-ibn-kathir); max 50 characters.",
@@ -3123,7 +3123,7 @@
     },
     "CHANNELS": {
       "gallery": "Gallery",
-      "cli": "itqan CLI",
+      "cli": "quran-pm CLI",
       "app_identified": "Identified apps",
       "web": "Web browsers",
       "app_unidentified": "Unidentified apps",
@@ -3216,7 +3216,7 @@
         "HOW_ASSET": "A jump for one asset: something is fetching it directly from the bucket, for example a signed link to a restricted asset shared outside the app, or a new feature that hands out bucket links instead of CDN links. Use the table below to find the asset.",
         "HOW_ALL": "A jump for every asset at once: the hourly log import is probably failing or behind. Check whether the other reports are still up to date.",
         "CAVEATS_TITLE": "Keep in mind",
-        "CAVEAT_SIGNED": "Restricted assets are served by signed links straight to the bucket, for example when the itqan CLI installs them. They appear here as unseen even though the reports count those installs from server events, so some unseen reads are expected.",
+        "CAVEAT_SIGNED": "Restricted assets are served by signed links straight to the bucket, for example when the quran-pm CLI installs them. They appear here as unseen even though the reports count those installs from server events, so some unseen reads are expected.",
         "CAVEAT_CACHE": "Unseen reads are a lower bound too. Files served from the CDN cache never reach the bucket, so cached requests in the same hour can hide a few direct reads. The numbers are compared per file and hour and never go below zero."
       }
     },
