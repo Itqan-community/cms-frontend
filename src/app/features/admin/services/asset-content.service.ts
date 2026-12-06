@@ -328,7 +328,7 @@ export class AssetContentService {
   }
 
   /** Make a fully approved version the one consumers see for its language. Going back to
-   *  an earlier version needs a reason, which the itqan CLI shows to projects still on a newer one. */
+   *  an earlier version needs a reason, which the quran-pm CLI shows to projects still on a newer one. */
   setPublishedVersion(
     kind: AssetVersionParentKind,
     slug: string,

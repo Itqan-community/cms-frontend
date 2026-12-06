@@ -13,7 +13,7 @@ export interface AssetVersion {
   is_published?: boolean;
   /** Translations/tafsirs: publishing it goes back to an earlier version, which needs a reason. */
   publishing_rolls_back?: boolean;
-  /** Availability in the itqan CLI (tafsirs, translations, mushafs, fonts). */
+  /** Availability in the quran-pm CLI (tafsirs, translations, mushafs, fonts). */
   package_status?: PackageVersionStatus;
   /** Why the publisher rolled back past this version (shown by the CLI). */
   withdrawal_reason?: string;
@@ -132,7 +132,7 @@ export interface ImportColumnsPreview {
 export type AssetVersionParentKind = 'text' | 'mushaf' | 'font' | 'program';
 
 /**
- * A version's availability in the package manager (itqan CLI).
+ * A version's availability in the package manager (quran-pm CLI).
  * - released: new installs may get it.
  * - withdrawn: the publisher rolled back past it; only projects that locked it still install it.
  * - removed: removed by an Itqan admin; never installed or served again.
