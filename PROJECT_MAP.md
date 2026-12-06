@@ -256,7 +256,7 @@ Trust, Profile, CompleteProfile
 | --------------------------------------- | ---------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/`                                     | `EntryPage`            | `publisherHostGuard`                     | Landing (B9): "who are you?" toggle (publisher/developer), build-time counts; publisher hosts go to `/gallery`                                                          |
 | `/for-publishers`                       | `ForPublishersPage`    | `publisherHostGuard`                     | Publisher journey + feature showcase + contact form (`POST /cms-api/publisher-inquiries/`) + connect@itqan.dev                                                          |
-| `/for-developers`                       | `ForDevelopersPage`    | `publisherHostGuard`                     | Developer journey (discover/try/integrate/ship/update), stack tabs with `quran` commands, feature showcase                                                              |
+| `/for-developers`                       | `ForDevelopersPage`    | `publisherHostGuard`                     | Developer journey (discover/try/integrate/ship/update), stack tabs with `quran-pm` commands, feature showcase                                                           |
 | `/gallery`                              | `GalleryPage`          | —                                        | Main listing                                                                                                                                                            |
 | `/gallery/asset/:id`                    | `AssetDetailsPage`     | —                                        | Detail + access request + "Use this asset" (API / quran-pm CLI) + report issue modal                                                                                    |
 | `/publishers`                           | `PublishersPage`       | `publisherHostGuard`                     | Stub                                                                                                                                                                    |
@@ -295,18 +295,18 @@ Trust, Profile, CompleteProfile
 publisher and developer journeys, a feature showcase (samples, 5 at a time, no total shown), and the
 publisher contact form.
 
-| File                                                        | Type      | Purpose                                                                                                                     |
-| ----------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `pages/entry/entry.page.ts`                                 | Page      | `/`: hero, persona toggle (publisher/developer copy + steps), counts, publisher names                                       |
-| `pages/for-publishers/for-publishers.page.ts`               | Page      | `/for-publishers`: channels card, problems, 4 pillars, live example, journey, showcase, join (email + form)                 |
-| `pages/for-developers/for-developers.page.ts`               | Page      | `/for-developers`: type counts, 5 stack tabs (WAI-ARIA tabs) with copyable code, CI + autoupdate, why, showcase             |
-| `components/feature-showcase/feature-showcase.component.ts` | Component | Rotates every 6 s; pauses on hover/focus; stop/start; starts stopped under `prefers-reduced-motion`                         |
-| `components/join-form/join-form.component.ts`               | Component | Contact form (name, organisation, email, content kind, message, hidden honeypot); inline backend error                      |
-| `components/code-block/code-block.component.ts`             | Component | Terminal-style block; copy button copies the commands without `$`                                                           |
-| `data/features.ts`                                          | Data      | Showcase features (copy in `LANDING.FEATURES.ITEMS`); the page never shows the total; ask before adding                     |
-| `data/landing-stats.json` (+ `.ts`)                         | Data      | Counts written by `scripts/generate-landing-stats.mjs` on `prebuild` from the production API; kept as committed if it fails |
-| `data/cli.ts`                                               | Data      | CLI names (`quran-pm` package, `quran` command, C11) and install commands shown on the pages; API host; contact email       |
-| `styles/landing.less`                                       | Styles    | Global `fl-*` building blocks (imported by `src/styles.less`) on the `--fanar-*` tokens                                     |
+| File                                                        | Type      | Purpose                                                                                                                                 |
+| ----------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `pages/entry/entry.page.ts`                                 | Page      | `/`: hero, persona toggle (publisher/developer copy + steps), counts, publisher names                                                   |
+| `pages/for-publishers/for-publishers.page.ts`               | Page      | `/for-publishers`: channels card, problems, 4 pillars, live example, journey, showcase, join (email + form)                             |
+| `pages/for-developers/for-developers.page.ts`               | Page      | `/for-developers`: type counts, 5 stack tabs (WAI-ARIA tabs) with copyable code, CI + autoupdate, why, showcase                         |
+| `components/feature-showcase/feature-showcase.component.ts` | Component | Rotates every 6 s; pauses on hover/focus; stop/start; starts stopped under `prefers-reduced-motion`                                     |
+| `components/join-form/join-form.component.ts`               | Component | Contact form (name, organisation, email, content kind, message, hidden honeypot); inline backend error                                  |
+| `components/code-block/code-block.component.ts`             | Component | Terminal-style block; copy button copies the commands without `$`                                                                       |
+| `data/features.ts`                                          | Data      | Showcase features (copy in `LANDING.FEATURES.ITEMS`); the page never shows the total; ask before adding                                 |
+| `data/landing-stats.json` (+ `.ts`)                         | Data      | Counts written by `scripts/generate-landing-stats.mjs` on `prebuild` from the production API; kept as committed if it fails             |
+| `data/cli.ts`                                               | Data      | CLI names (`quran-pm` package, `quran-pm` command, `quran` alias, C11) and install commands shown on the pages; API host; contact email |
+| `styles/landing.less`                                       | Styles    | Global `fl-*` building blocks (imported by `src/styles.less`) on the `--fanar-*` tokens                                                 |
 
 ### 1. Gallery (`src/app/features/gallery/`)
 
