@@ -3418,7 +3418,7 @@
       "STAT_ASSETS": "published assets",
       "STAT_PUBLISHERS": "publishers",
       "STAT_RECITATIONS": "recitations by {{reciters}} reciters",
-      "STAT_PACKAGES": "packages via quran-cli",
+      "STAT_PACKAGES": "packages via quran-pm",
       "TRUSTED": "Publishers on Fanar",
       "PUB_NAMES": "King Fahd Glorious Qur’an Printing Complex · Saudi Center for Quranic Recitations and Prophetic Hadiths · Tahbeer for the Ten Qira’at · Quran Qiraat · Mknoon · Tafsir Center · Dar Almukhtasar · IslamHouse",
       "PUB": {
@@ -3439,7 +3439,7 @@
           },
           "3": {
             "H": "Reach",
-            "D": "Your own website, the gallery, the public API and quran-cli."
+            "D": "Your own website, the gallery, the public API and quran-pm."
           },
           "4": {
             "H": "Prove",
@@ -3465,7 +3465,7 @@
           },
           "3": {
             "H": "Integrate",
-            "D": "quran-cli add, or the public API with your key."
+            "D": "quran add, or the public API with your key."
           },
           "4": {
             "H": "Stay updated",
@@ -3503,7 +3503,7 @@
           "D": "for developers’ apps"
         },
         "CLI": {
-          "H": "quran-cli",
+          "H": "quran-pm",
           "D": "off for this asset"
         }
       },
@@ -3565,7 +3565,7 @@
             },
             "3": {
               "H": "Four channels per asset",
-              "D": "Your site, the gallery, the public API and quran-cli. Turn on the ones you want."
+              "D": "Your site, the gallery, the public API and quran-pm. Turn on the ones you want."
             },
             "4": {
               "H": "Licences and access requests",
@@ -3688,10 +3688,10 @@
     },
     "DEV": {
       "SEO_TITLE": "Fanar for developers | Trusted Quranic assets you add like a library",
-      "SEO_DESC": "Mushafs, tafsirs, translations, fonts and recitations from their publishers, through quran-cli and the free public API.",
+      "SEO_DESC": "Mushafs, tafsirs, translations, fonts and recitations from their publishers, through quran-pm and the free public API.",
       "NAV_START": "Get started",
       "NAV_API": "API reference",
-      "NAV_CLI": "quran-cli guide",
+      "NAV_CLI": "quran-pm guide",
       "SIGNUP": "Sign up for free",
       "HERO_EYEBROW": "Fanar for developers",
       "HERO_TITLE": "Trusted Quranic assets you add like a library",
@@ -3732,11 +3732,11 @@
         },
         "TRANSLATIONS": {
           "H": "Translations",
-          "D": "Translations of the meanings of the Quran, added through quran-cli."
+          "D": "Translations of the meanings of the Quran, added through quran-pm."
         }
       },
       "D2_TITLE": "Pick your stack and copy three commands",
-      "D2_SUB": "Text assets, mushafs and fonts arrive through quran-cli at build time. Recitations come through the public API, down to the ayah.",
+      "D2_SUB": "Text assets, mushafs and fonts arrive through quran-pm at build time. Recitations come through the public API, down to the ayah.",
       "ENV_LABEL": "Environment",
       "PANELS": {
         "NODE": {
@@ -3780,7 +3780,7 @@
       "SHIP": {
         "1": {
           "H": "A lockfile",
-          "D": "itqan-assets.lock gives every teammate and every build the same files."
+          "D": "quran-assets.lock gives every teammate and every build the same files."
         },
         "2": {
           "H": "Every platform",
@@ -3821,7 +3821,7 @@
         },
         "6": {
           "H": "Free and open source",
-          "D": "The public API is free with a free account, and quran-cli is MIT-licensed by the Itqan community."
+          "D": "The public API is free with a free account, and quran-pm is MIT-licensed by the Itqan community."
         }
       },
       "END_TITLE": "The public API is free",
@@ -3899,7 +3899,7 @@
         },
         "F15": {
           "H": "Install with a lockfile",
-          "D": "quran-cli install fetches the same versions for every teammate and build."
+          "D": "quran install fetches the same versions for every teammate and build."
         },
         "F16": {
           "H": "Updates as pull requests",
@@ -3919,7 +3919,7 @@
         },
         "F20": {
           "H": "Open source",
-          "D": "The platform and quran-cli are open source, from the Itqan community."
+          "D": "The platform and quran-pm are open source, from the Itqan community."
         }
       }
     }
