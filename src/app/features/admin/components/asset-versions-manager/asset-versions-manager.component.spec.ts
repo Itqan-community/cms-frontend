@@ -931,7 +931,7 @@ describe('AssetVersionsManagerComponent', () => {
     });
   });
 
-  describe('package availability (itqan CLI)', () => {
+  describe('package availability (quran-pm CLI)', () => {
     function version(overrides: Partial<AssetVersion> = {}): AssetVersion {
       return { ...page('ar').results[0], package_status: 'released', ...overrides };
     }

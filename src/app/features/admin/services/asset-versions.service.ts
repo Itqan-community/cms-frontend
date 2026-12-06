@@ -204,7 +204,7 @@ export class AssetVersionsService {
   }
 
   /** Mushafs/fonts: make a version the one consumers get. Going back to an earlier
-   *  version needs a reason, which the itqan CLI shows. (Translations/tafsirs publish
+   *  version needs a reason, which the quran-pm CLI shows. (Translations/tafsirs publish
    *  through AssetContentService.) */
   setPublishedVersion(
     kind: AssetVersionParentKind,

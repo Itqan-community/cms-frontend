@@ -168,5 +168,5 @@ export interface PublisherFilterResponse {
   count: number;
 }
 
-/** `Asset.status`: a draft is hidden from the gallery, APIs and the itqan CLI. */
+/** `Asset.status`: a draft is hidden from the gallery, APIs and the quran-pm CLI. */
 export type AssetStatus = 'draft' | 'ready';

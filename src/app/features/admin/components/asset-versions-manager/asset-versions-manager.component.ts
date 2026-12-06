@@ -1029,7 +1029,7 @@ export class AssetVersionsManagerComponent implements OnInit {
     if (!this.canPublish() || !this.publishable(row) || this.publishingId() !== null) {
       return;
     }
-    // Going back to an earlier version needs a reason: the itqan CLI shows it to projects
+    // Going back to an earlier version needs a reason: the quran-pm CLI shows it to projects
     // still locked to a version this rolls back past.
     const rollsBack = row.publishing_rolls_back === true;
     this.packageReason.set('');
