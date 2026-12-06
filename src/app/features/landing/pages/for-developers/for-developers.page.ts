@@ -129,12 +129,12 @@ const PANELS: Panel[] = [
       {
         title: 'S1',
         note: 'N1',
-        code: [comment('# cms.itqan.dev → account → API keys'), cmd('export ITQAN_API_KEY=…')],
+        code: [comment('# cms.itqan.dev → account → API keys'), cmd('export FANAR_API_KEY=…')],
       },
       {
         title: 'S2',
         code: [
-          cmd('curl -H "X-API-Key: $ITQAN_API_KEY" \\'),
+          cmd('curl -H "X-API-Key: $FANAR_API_KEY" \\'),
           cmd(`  ${PUBLIC_API_URL}/recitations/`),
         ],
       },
@@ -142,7 +142,7 @@ const PANELS: Panel[] = [
         title: 'S3',
         note: 'N3',
         code: [
-          cmd('curl -H "X-API-Key: $ITQAN_API_KEY" \\'),
+          cmd('curl -H "X-API-Key: $FANAR_API_KEY" \\'),
           cmd(`  ${PUBLIC_API_URL}/recitations/{asset_id}/ayah/2:255/`),
           comment('# { "ayah_key": "2:255", "duration_ms": …,'),
           comment('#   "audio_url": "…?c=your-app" }'),
