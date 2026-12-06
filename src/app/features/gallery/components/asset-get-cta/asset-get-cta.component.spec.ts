@@ -6,7 +6,7 @@ import { TranslateModule } from '@ngx-translate/core';
 
 import { environment } from '../../../../../environments/environment';
 import type { AssetPackage } from '../../models/assets.model';
-import { ITQAN_CLI_URL } from '../itqan-add-command/itqan-add-command.component';
+import { QURAN_PM_URL } from '../quran-add-command/quran-add-command.component';
 import { AssetGetCtaComponent } from './asset-get-cta.component';
 
 describe('AssetGetCtaComponent', () => {
@@ -49,7 +49,7 @@ describe('AssetGetCtaComponent', () => {
 
     expect(el.querySelector('code')?.textContent?.trim()).toBe('itqan add tafsir-jalalayn');
     expect(el.querySelector('.copy-button')).not.toBeNull();
-    expect((el.querySelector('.get-cli-link') as HTMLAnchorElement).href).toBe(ITQAN_CLI_URL);
+    expect((el.querySelector('.get-cli-link') as HTMLAnchorElement).href).toBe(QURAN_PM_URL);
     expect(el.querySelector('.api-docs-link')).not.toBeNull();
   });
 
@@ -59,7 +59,7 @@ describe('AssetGetCtaComponent', () => {
     expect(el.textContent).toContain('GALLERY.GET_ASSET.NOT_INSTALLABLE_HINT');
     expect(el.querySelector('code')).toBeNull();
     const cli = el.querySelector('.cli-link') as HTMLAnchorElement;
-    expect(cli.href).toBe(ITQAN_CLI_URL);
+    expect(cli.href).toBe(QURAN_PM_URL);
     expect(cli.rel).toContain('noopener');
     expect(el.querySelector('.api-docs-link')).not.toBeNull();
   });

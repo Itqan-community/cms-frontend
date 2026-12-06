@@ -5,9 +5,9 @@ import { lucideCheck, lucideCopy, lucideExternalLink, lucideTerminal } from '@ng
 import { TranslateModule } from '@ngx-translate/core';
 
 import type { AssetPackage } from '../../models/assets.model';
-import { ITQAN_CLI_URL, ItqanAddCommandComponent } from './itqan-add-command.component';
+import { QURAN_PM_URL, QuranAddCommandComponent } from './quran-add-command.component';
 
-describe('ItqanAddCommandComponent', () => {
+describe('QuranAddCommandComponent', () => {
   const pkg: AssetPackage = {
     slug: 'tafsir-jalalayn',
     languages: [
@@ -18,7 +18,7 @@ describe('ItqanAddCommandComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [ItqanAddCommandComponent, TranslateModule.forRoot()],
+      imports: [QuranAddCommandComponent, TranslateModule.forRoot()],
       providers: [
         provideNoopAnimations(),
         provideIcons({ lucideCheck, lucideCopy, lucideExternalLink, lucideTerminal }),
@@ -27,7 +27,7 @@ describe('ItqanAddCommandComponent', () => {
   });
 
   function render(language: string | null) {
-    const fixture = TestBed.createComponent(ItqanAddCommandComponent);
+    const fixture = TestBed.createComponent(QuranAddCommandComponent);
     fixture.componentRef.setInput('package', pkg);
     fixture.componentRef.setInput('language', language);
     fixture.detectChanges();
@@ -55,7 +55,7 @@ describe('ItqanAddCommandComponent', () => {
   });
 
   it('names the language when the asset has no installable source language', () => {
-    const fixture = TestBed.createComponent(ItqanAddCommandComponent);
+    const fixture = TestBed.createComponent(QuranAddCommandComponent);
     fixture.componentRef.setInput('package', {
       slug: 'quran-fr',
       languages: [{ language: 'fr', is_source: false }],
@@ -81,7 +81,7 @@ describe('ItqanAddCommandComponent', () => {
   it('links to the itqan CLI for users who do not have it', () => {
     const link: HTMLAnchorElement = render('ar').nativeElement.querySelector('.get-cli-link');
 
-    expect(link.href).toBe(ITQAN_CLI_URL);
+    expect(link.href).toBe(QURAN_PM_URL);
     expect(link.target).toBe('_blank');
     expect(link.rel).toContain('noopener');
   });
