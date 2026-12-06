@@ -1,7 +1,7 @@
 @if (category() === 'recitation') {
   <p class="hint">{{ 'GALLERY.GET_ASSET.RECITATION_HINT' | translate }}</p>
 } @else if (package(); as pkg) {
-  <app-quran-add-command [package]="pkg" [language]="language()" />
+  <app-quran-pm-add-command [package]="pkg" [language]="language()" />
 } @else {
   <p class="hint">{{ 'GALLERY.GET_ASSET.NOT_INSTALLABLE_HINT' | translate }}</p>
   <a class="cta-link cli-link" [href]="cliUrl" target="_blank" rel="noopener noreferrer">
