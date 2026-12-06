@@ -598,7 +598,7 @@
       "CLI_LINK": "itqan CLI",
       "API_DOCS_LINK": "Public API documentation"
     },
-    "ITQAN_CLI": {
+    "QURAN_PM": {
       "HINT": "Add it to your project with one command:",
       "COPY": "Copy command",
       "COPIED": "Command copied",
