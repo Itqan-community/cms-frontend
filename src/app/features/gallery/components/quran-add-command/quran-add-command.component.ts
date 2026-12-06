@@ -7,10 +7,10 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import type { AssetPackage } from '../../models/assets.model';
 
 /** Where users get the itqan CLI, until it has its own landing page. */
-export const ITQAN_CLI_URL = 'https://github.com/Itqan-community/itqan-cli';
+export const QURAN_PM_URL = 'https://github.com/Itqan-community/itqan-cli';
 
 /** `itqan add <slug>`, with `--language` when the chosen language isn't the source one. */
-export function itqanAddCommand(pkg: AssetPackage, language: string | null): string {
+export function quranAddCommand(pkg: AssetPackage, language: string | null): string {
   const chosen =
     pkg.languages.find((lang) => lang.language === language) ??
     pkg.languages.find((lang) => lang.is_source) ??
@@ -22,12 +22,12 @@ export function itqanAddCommand(pkg: AssetPackage, language: string | null): str
 
 /** The `itqan add` command that installs an asset, with a copy button and a link to get the CLI. */
 @Component({
-  selector: 'app-itqan-add-command',
+  selector: 'app-quran-add-command',
   imports: [TranslateModule, NgIcon, NzButtonModule],
-  templateUrl: './itqan-add-command.component.html',
-  styleUrl: './itqan-add-command.component.less',
+  templateUrl: './quran-add-command.component.html',
+  styleUrl: './quran-add-command.component.less',
 })
-export class ItqanAddCommandComponent {
+export class QuranAddCommandComponent {
   private readonly message = inject(NzMessageService);
   private readonly translate = inject(TranslateService);
 
@@ -35,10 +35,10 @@ export class ItqanAddCommandComponent {
   /** The language picked on the page; the source language when it isn't installable. */
   readonly language = input<string | null>(null);
 
-  readonly cliUrl = ITQAN_CLI_URL;
+  readonly cliUrl = QURAN_PM_URL;
   readonly copied = signal(false);
 
-  readonly command = computed(() => itqanAddCommand(this.package(), this.language()));
+  readonly command = computed(() => quranAddCommand(this.package(), this.language()));
 
   async copy(): Promise<void> {
     try {
@@ -47,7 +47,7 @@ export class ItqanAddCommandComponent {
       setTimeout(() => this.copied.set(false), 2000);
       this.message.success(this.translate.instant('GALLERY.ITQAN_CLI.COPIED'));
     } catch (err) {
-      console.warn('[ItqanAddCommand] clipboard unavailable', err);
+      console.warn('[QuranAddCommand] clipboard unavailable', err);
     }
   }
 }
