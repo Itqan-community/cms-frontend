@@ -9,6 +9,8 @@ export function playOneMediaAtATime(doc: Document): () => void {
   const onPlay = (event: Event): void => {
     const started = event.target;
     if (!(started instanceof HTMLMediaElement)) return;
+    // A late event for a player paused since (two started at once) must not stop the other one.
+    if (started.paused) return;
 
     doc.querySelectorAll<HTMLMediaElement>('audio, video').forEach((media) => {
       if (media !== started && !media.paused) media.pause();
