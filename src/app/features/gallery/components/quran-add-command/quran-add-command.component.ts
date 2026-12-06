@@ -6,21 +6,21 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 
 import type { AssetPackage } from '../../models/assets.model';
 
-/** Where users get the itqan CLI, until it has its own landing page. */
-export const QURAN_PM_URL = 'https://github.com/Itqan-community/itqan-cli';
+/** Where users get the quran-pm CLI, until it has its own landing page. */
+export const QURAN_PM_URL = 'https://github.com/Itqan-community/quran-pm';
 
-/** `itqan add <slug>`, with `--language` when the chosen language isn't the source one. */
+/** `quran add <slug>`, with `--language` when the chosen language isn't the source one. */
 export function quranAddCommand(pkg: AssetPackage, language: string | null): string {
   const chosen =
     pkg.languages.find((lang) => lang.language === language) ??
     pkg.languages.find((lang) => lang.is_source) ??
     pkg.languages[0];
   return chosen && !chosen.is_source
-    ? `itqan add ${pkg.slug} --language ${chosen.language}`
-    : `itqan add ${pkg.slug}`;
+    ? `quran add ${pkg.slug} --language ${chosen.language}`
+    : `quran add ${pkg.slug}`;
 }
 
-/** The `itqan add` command that installs an asset, with a copy button and a link to get the CLI. */
+/** The `quran add` command that installs an asset, with a copy button and a link to get the CLI. */
 @Component({
   selector: 'app-quran-add-command',
   imports: [TranslateModule, NgIcon, NzButtonModule],
