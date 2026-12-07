@@ -5,6 +5,7 @@ import {
   RECITATION_TRACKS_CHUNK_SIZE,
   RECITATION_TRACKS_CONCURRENCY_STORAGE_KEY,
   RecitationTracksUploadOrchestratorService,
+  extractDurationMs,
 } from './recitation-tracks-upload.orchestrator';
 import { RecitationsService } from './recitations.service';
 
@@ -246,5 +247,16 @@ describe('RecitationTracksUploadOrchestratorService', () => {
     await run;
 
     expect(startedFilenames).toEqual(['001.mp3']);
+  });
+
+  it('releases the duration probe when it is cancelled', async () => {
+    const revoke = spyOn(URL, 'revokeObjectURL').and.callThrough();
+    const ac = new AbortController();
+    const probe = extractDurationMs(file('001.mp3').blob, ac.signal);
+
+    ac.abort();
+
+    expect(await probe).toBeNull();
+    expect(revoke).toHaveBeenCalledTimes(1);
   });
 });
