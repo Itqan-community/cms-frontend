@@ -11,6 +11,8 @@ export interface RecitationTimingUploadOut {
   skipped_total: number;
   missing_tracks: number[];
   file_errors: string[];
+  /** Uploaded but worth a look, e.g. timings running past the audio (MP3 without a length header). */
+  warnings?: string[];
   synced_file_url: string | null;
   synced_filename: string;
 }
