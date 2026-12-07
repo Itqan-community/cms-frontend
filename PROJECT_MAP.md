@@ -370,7 +370,10 @@ cards as the sidebar. Above them, `services/asset-counts.service.ts` (`GET /port
 **Recitation tracks upload:** `RecitationTracksUploadOrchestratorService` sends files in 8 MB
 multipart parts through one page-wide queue shared by batches and single-file retries. The user
 picks how many files upload at once (1–4, default 1 for slow connections) beside the Upload button;
-the choice is kept in `localStorage` (`cms.recitationTracksUploadConcurrency`).
+the choice is kept in `localStorage` (`cms.recitationTracksUploadConcurrency`). Every step of a
+file's upload (duration probe, start / sign-part / finish calls, PUTs, retry backoff) stops on
+Cancel, so a stuck request is cancelled at once and frees its slot; the R2 multipart abort is sent
+without waiting for its reply.
 
 **Recitation qualities (variants):** A quality is the same recitation re-rendered at one audio
 quality, optionally with added effects. The vocabulary (`RecitationQualityBitrate` × `hasFx`) is
