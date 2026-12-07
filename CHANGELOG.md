@@ -965,6 +965,22 @@ Release 2.8.0.
 
 ---
 
+## [2.9.0] - 2026-12-07
+
+Release 2.9.0.
+
+## Changes
+
+- style: wrap the long 2.8.0 changelog lines for prettier
+- feat(recitations): show timing upload warnings in the result banner
+- test(recitations): cover cancelling while the multipart abort never answers
+- fix(recitations): release the duration probe when an upload is cancelled
+- fix(recitations): let Cancel stop a stuck track upload and free its slot
+- fix(recitations): handle a recitation delete the backend refuses
+- fix(audio): ignore a pointer that is gone before the waveform can capture it
+
+---
+
 ## [Unreleased]
 
 ### Added
