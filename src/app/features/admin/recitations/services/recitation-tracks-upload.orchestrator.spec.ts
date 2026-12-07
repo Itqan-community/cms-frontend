@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
-import { from, of } from 'rxjs';
+import { NEVER, Observable, from, of } from 'rxjs';
 import {
   RECITATION_TRACKS_CHUNK_SIZE,
   RECITATION_TRACKS_CONCURRENCY_STORAGE_KEY,
@@ -23,6 +23,11 @@ describe('RecitationTracksUploadOrchestratorService', () => {
   let startedFilenames: string[];
   let activeFiles: number;
   let maxActiveFiles: number;
+  /** When set, `upload/start` never answers (a stuck request). */
+  let hangStart: boolean;
+  /** When set, signing a part never answers. */
+  let hangSignPart: boolean;
+  let abortedUploads: string[];
 
   const file = (name: string): { filename: string; blob: File } => ({
     filename: name,
@@ -38,27 +43,36 @@ describe('RecitationTracksUploadOrchestratorService', () => {
     startedFilenames = [];
     activeFiles = 0;
     maxActiveFiles = 0;
+    hangStart = false;
+    hangSignPart = false;
+    abortedUploads = [];
 
     const recitationsService = {
       recitationTracksUploadStart: (body: { filename: string }) =>
-        from(
-          new Promise<{ key: string; upload_id: string; surah_number: number }>((resolve) => {
-            startedFilenames.push(body.filename);
-            activeFiles++;
-            maxActiveFiles = Math.max(maxActiveFiles, activeFiles);
-            pendingStarts.push({
-              filename: body.filename,
-              release: () =>
-                resolve({ key: `k-${body.filename}`, upload_id: 'u', surah_number: 1 }),
-            });
-          })
-        ),
-      recitationTracksUploadSignPart: () => of({ url: 'https://r2.test/part' }),
+        hangStart
+          ? trackStuckStart(body.filename)
+          : from(
+              new Promise<{ key: string; upload_id: string; surah_number: number }>((resolve) => {
+                startedFilenames.push(body.filename);
+                activeFiles++;
+                maxActiveFiles = Math.max(maxActiveFiles, activeFiles);
+                pendingStarts.push({
+                  filename: body.filename,
+                  release: () =>
+                    resolve({ key: `k-${body.filename}`, upload_id: 'u', surah_number: 1 }),
+                });
+              })
+            ),
+      recitationTracksUploadSignPart: () =>
+        hangSignPart ? NEVER : of({ url: 'https://r2.test/part' }),
       recitationTracksUploadFinish: () => {
         activeFiles--;
         return of({ track_id: 1, surah_number: 1 });
       },
-      recitationTracksUploadAbort: () => of({}),
+      recitationTracksUploadAbort: (body: { key: string }) => {
+        abortedUploads.push(body.key);
+        return of({});
+      },
     };
 
     TestBed.configureTestingModule({
@@ -69,6 +83,13 @@ describe('RecitationTracksUploadOrchestratorService', () => {
       ],
     });
     service = TestBed.inject(RecitationTracksUploadOrchestratorService);
+  }
+
+  function trackStuckStart(
+    filename: string
+  ): Observable<{ key: string; upload_id: string; surah_number: number }> {
+    startedFilenames.push(filename);
+    return hangSignPart ? of({ key: `k-${filename}`, upload_id: 'u', surah_number: 1 }) : NEVER;
   }
 
   beforeEach(() => {
@@ -165,5 +186,65 @@ describe('RecitationTracksUploadOrchestratorService', () => {
       progress: 0,
       uploadedBytes: 0,
     });
+  });
+
+  it('frees the slot and marks the row cancelled when a stuck file is cancelled', async () => {
+    setup(null);
+    hangStart = true;
+    const rowCbs = { onRowPatch: jasmine.createSpy('rowPatch') };
+    const run = service.uploadAllFiles(1, [file('001.mp3'), file('002.mp3')], rowCbs);
+    await waitFor(() => startedFilenames.length === 1);
+
+    service.abortSingleFileUpload('001.mp3');
+    await waitFor(() => startedFilenames.length === 2);
+    service.abortSingleFileUpload('002.mp3');
+    await run;
+
+    expect(startedFilenames).toEqual(['001.mp3', '002.mp3']);
+    expect(rowCbs.onRowPatch).toHaveBeenCalledWith(
+      '001.mp3',
+      jasmine.objectContaining({ phase: 'cancelled' })
+    );
+  });
+
+  it('keeps uploading after every slot was held by a stuck file that got cancelled', async () => {
+    setup('4');
+    hangStart = true;
+    const names = ['001.mp3', '002.mp3', '003.mp3', '004.mp3', '005.mp3'];
+    const run = service.uploadAllFiles(1, names.map(file), cbs);
+    await waitFor(() => startedFilenames.length === 4);
+
+    names.slice(0, 4).forEach((n) => service.abortSingleFileUpload(n));
+    await waitFor(() => startedFilenames.length === 5);
+    service.abortSingleFileUpload('005.mp3');
+    await run;
+
+    expect([...startedFilenames].sort()).toEqual(names);
+  });
+
+  it('cancels a file stuck while signing a part and aborts its multipart upload', async () => {
+    setup(null);
+    hangStart = true;
+    hangSignPart = true;
+    const run = service.uploadAllFiles(1, [file('001.mp3')], cbs);
+    await waitFor(() => startedFilenames.length === 1);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    service.abortSingleFileUpload('001.mp3');
+    await run;
+
+    expect(abortedUploads).toContain('k-001.mp3');
+  });
+
+  it('settles a stuck run when all uploads are aborted', async () => {
+    setup(null);
+    hangStart = true;
+    const run = service.uploadAllFiles(1, [file('001.mp3'), file('002.mp3')], cbs);
+    await waitFor(() => startedFilenames.length === 1);
+
+    service.abortCurrentUploadRun();
+    await run;
+
+    expect(startedFilenames).toEqual(['001.mp3']);
   });
 });
