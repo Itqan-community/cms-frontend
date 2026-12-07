@@ -735,8 +735,9 @@ public app slug (`app_slug`). The global error toast skips `usage_counts_disable
   not found, other 4xx `REQUEST_FAILED`, 5xx server); global `error.interceptor.ts` uses it;
   component-level handlers dedupe via `shouldSuppressGlobalErrorToast`
 - **Auth errors:** `shared/utils/auth-error-resolver.util.ts` (django-allauth code catalog)
-- **Backend handoff:** Portal validate-upload `message`, timing upload `file_errors[]`, and generic
-  error `message` fields should localize via `Accept-Language` (sent by `global.interceptor.ts`)
+- **Backend handoff:** Portal validate-upload `message`, timing upload `file_errors[]` and
+  `warnings[]`, and generic error `message` fields should localize via `Accept-Language` (sent by
+  `global.interceptor.ts`)
 
 ---
 

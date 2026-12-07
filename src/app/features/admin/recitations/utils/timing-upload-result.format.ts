@@ -61,6 +61,17 @@ function buildResultDictDetailLines(
     }
   }
 
+  const warnings = data['warnings'];
+  if (Array.isArray(warnings) && warnings.length) {
+    const notes = warnings.filter((x): x is string => typeof x === 'string' && x.trim().length > 0);
+    if (notes.length) {
+      lines.push(translate.instant('ADMIN.RECITATIONS.TIMINGS.ERRORS.EXTRA_WARNINGS'));
+      for (const w of notes) {
+        lines.push(`• ${w}`);
+      }
+    }
+  }
+
   return lines;
 }
 
