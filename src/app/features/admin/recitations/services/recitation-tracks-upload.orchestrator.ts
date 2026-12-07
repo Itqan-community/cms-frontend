@@ -95,14 +95,26 @@ function mergeAbortSignals(
   };
 }
 
-export async function extractDurationMs(blob: Blob): Promise<number | null> {
+/** Reads the audio duration; resolves null on error, or on `signal` abort after releasing the probe. */
+export async function extractDurationMs(blob: Blob, signal?: AbortSignal): Promise<number | null> {
+  if (signal?.aborted) return null;
   return new Promise((resolve) => {
     const url = URL.createObjectURL(blob);
     const audio = new Audio();
     audio.preload = 'metadata';
     const cleanup = (): void => {
+      signal?.removeEventListener('abort', onAbort);
+      audio.onloadedmetadata = null;
+      audio.onerror = null;
       URL.revokeObjectURL(url);
     };
+    const onAbort = (): void => {
+      cleanup();
+      audio.removeAttribute('src');
+      audio.load();
+      resolve(null);
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
     audio.onloadedmetadata = () => {
       const d = audio.duration;
       cleanup();
@@ -283,7 +295,7 @@ export class RecitationTracksUploadOrchestratorService {
       cbs.onRowPatch(filename, { phase: 'uploading', progress: 0, uploadedBytes: 0 });
 
       const durationMs = await untilAborted(
-        extractDurationMs(blob).catch(() => null),
+        extractDurationMs(blob, mergedSignal).catch(() => null),
         mergedSignal
       );
 
