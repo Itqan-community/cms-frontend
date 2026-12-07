@@ -981,6 +981,28 @@ Release 2.9.0.
 
 ---
 
+## [2.10.0] - 2026-12-07
+
+Release 2.10.0.
+
+## Changes
+
+- chore(programs): call the mock SDK program the Fanar API SDK
+- feat(landing): call the public API key FANAR_API_KEY in the API examples
+- feat(i18n): name the quran-pm add command in the identifier tooltip
+- feat(landing): show the commands as quran-pm, the CLI's main command
+- feat(gallery): show the quran-pm add command
+- refactor(gallery): rename the quran-add-command component to quran-pm-add-command
+- docs: record the quran-pm CLI names in PROJECT_MAP
+- feat(landing): show the real quran-pm names (quran command, quran-assets files, setup-quran-pm)
+- chore: call the CLI quran-pm in code comments and test names
+- feat(i18n): call the CLI quran-pm in the gallery and admin texts
+- feat(gallery): show the quran add command and link to the quran-pm repo
+- refactor(i18n): rename the GALLERY.ITQAN_CLI keys to GALLERY.QURAN_PM
+- refactor(gallery): rename the itqan-add-command component to quran-add-command
+
+---
+
 ## [Unreleased]
 
 ### Added
