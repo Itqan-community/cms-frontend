@@ -1806,7 +1806,8 @@
           "EXTRA_UPDATED": "تم التحديث: {{n}}",
           "EXTRA_SKIPPED": "تم التخطي: {{n}}",
           "EXTRA_MISSING_TRACKS": "لا يوجد ملف صوتي لأرقام السور: {{surahs}}",
-          "EXTRA_FILE_ISSUES": "مشاكل في الملفات:"
+          "EXTRA_FILE_ISSUES": "مشاكل في الملفات:",
+          "EXTRA_WARNINGS": "تنبيهات:"
         },
         "MESSAGES": {
           "UPLOAD_OK": "تم رفع ملفات التزمين بنجاح.",
