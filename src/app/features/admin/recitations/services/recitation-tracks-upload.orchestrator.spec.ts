@@ -29,6 +29,8 @@ describe('RecitationTracksUploadOrchestratorService', () => {
   /** When set, signing a part never answers. */
   let hangSignPart: boolean;
   let abortedUploads: string[];
+  /** When set, the multipart abort request never answers. */
+  let hangAbort: boolean;
 
   const file = (name: string): { filename: string; blob: File } => ({
     filename: name,
@@ -47,6 +49,7 @@ describe('RecitationTracksUploadOrchestratorService', () => {
     hangStart = false;
     hangSignPart = false;
     abortedUploads = [];
+    hangAbort = false;
 
     const recitationsService = {
       recitationTracksUploadStart: (body: { filename: string }) =>
@@ -72,7 +75,7 @@ describe('RecitationTracksUploadOrchestratorService', () => {
       },
       recitationTracksUploadAbort: (body: { key: string }) => {
         abortedUploads.push(body.key);
-        return of({});
+        return hangAbort ? NEVER : of({});
       },
     };
 
@@ -247,6 +250,24 @@ describe('RecitationTracksUploadOrchestratorService', () => {
     await run;
 
     expect(startedFilenames).toEqual(['001.mp3']);
+  });
+
+  it('frees the slot without waiting for the multipart abort to answer', async () => {
+    setup(null);
+    hangStart = true;
+    hangSignPart = true;
+    hangAbort = true;
+    const run = service.uploadAllFiles(1, [file('001.mp3'), file('002.mp3')], cbs);
+    await waitFor(() => startedFilenames.length === 1);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    service.abortSingleFileUpload('001.mp3');
+    await waitFor(() => startedFilenames.length === 2);
+    service.abortSingleFileUpload('002.mp3');
+    await run;
+
+    expect(abortedUploads).toContain('k-001.mp3');
+    expect(startedFilenames).toEqual(['001.mp3', '002.mp3']);
   });
 
   it('releases the duration probe when it is cancelled', async () => {
