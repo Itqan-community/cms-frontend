@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { firstValueFrom } from 'rxjs';
+import { type Observable, firstValueFrom, fromEvent, takeUntil } from 'rxjs';
 import type {
   RecitationTrackUploadFinishPart,
   RecitationTrackUploadRowState,
@@ -41,6 +41,34 @@ export interface UploadOrchestratorCallbacks {
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function abortError(): DOMException {
+  return new DOMException('Upload cancelled', 'AbortError');
+}
+
+/**
+ * Waits for `work` but rejects with an AbortError as soon as `signal` aborts, so a step that never
+ * answers cannot keep a cancelled upload (and its concurrency slot) alive.
+ */
+function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(abortError());
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = (): void => reject(abortError());
+    signal.addEventListener('abort', onAbort, { once: true });
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+  });
+}
+
+/** First value of an HTTP call; aborting the signal unsubscribes (cancelling the request) and rejects. */
+async function requestUntilAborted<T>(request: Observable<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) throw abortError();
+  try {
+    return await firstValueFrom(request.pipe(takeUntil(fromEvent(signal, 'abort'))));
+  } catch (err) {
+    if (signal.aborted) throw abortError();
+    throw err;
+  }
 }
 
 /** Aborts when either parent signal aborts; call `cleanup` when the merged listener is no longer needed. */
@@ -193,6 +221,7 @@ export class RecitationTracksUploadOrchestratorService {
       await this.uploadOneFile(assetId, file, cbs, signal, qualityId);
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
+        cbs.onRowPatch(file.filename, { phase: 'cancelled', progress: 0, uploadedBytes: 0 });
         return;
       }
       cbs.onRowPatch(file.filename, {
@@ -253,14 +282,17 @@ export class RecitationTracksUploadOrchestratorService {
 
       cbs.onRowPatch(filename, { phase: 'uploading', progress: 0, uploadedBytes: 0 });
 
-      const durationMs = await extractDurationMs(blob).catch(() => null);
+      const durationMs = await untilAborted(
+        extractDurationMs(blob).catch(() => null),
+        mergedSignal
+      );
 
       if (mergedSignal.aborted) {
         cbs.onRowPatch(filename, { phase: 'cancelled', progress: 0 });
         return;
       }
 
-      const start = await firstValueFrom(
+      const start = await requestUntilAborted(
         this.recitationsService.recitationTracksUploadStart({
           asset_id: assetId,
           quality_id: qualityId,
@@ -268,7 +300,8 @@ export class RecitationTracksUploadOrchestratorService {
           duration_ms: durationMs,
           size_bytes: blob.size,
           ...(qualityId != null ? { quality_id: qualityId } : {}),
-        })
+        }),
+        mergedSignal
       );
 
       const { key, upload_id } = start;
@@ -277,9 +310,7 @@ export class RecitationTracksUploadOrchestratorService {
       cbs.onRowPatch(filename, { surahNumber: start.surah_number });
 
       if (mergedSignal.aborted) {
-        await firstValueFrom(
-          this.recitationsService.recitationTracksUploadAbort({ key, upload_id })
-        ).catch(() => undefined);
+        this.abortMultipartUpload({ key, upload_id });
         cbs.onRowPatch(filename, { phase: 'cancelled', progress: 0, uploadedBytes: 0 });
         return;
       }
@@ -290,9 +321,7 @@ export class RecitationTracksUploadOrchestratorService {
 
         for (let partNumber = 1; partNumber <= totalParts; partNumber++) {
           if (mergedSignal.aborted) {
-            await firstValueFrom(
-              this.recitationsService.recitationTracksUploadAbort({ key, upload_id })
-            ).catch(() => undefined);
+            this.abortMultipartUpload({ key, upload_id });
             cbs.onRowPatch(filename, { phase: 'cancelled', progress: 0 });
             throw new DOMException('Upload cancelled', 'AbortError');
           }
@@ -301,18 +330,17 @@ export class RecitationTracksUploadOrchestratorService {
           const end = Math.min(startByte + RECITATION_TRACKS_CHUNK_SIZE, blob.size);
           const chunk = blob.slice(startByte, end);
 
-          const { url } = await firstValueFrom(
+          const { url } = await requestUntilAborted(
             this.recitationsService.recitationTracksUploadSignPart({
               key,
               upload_id,
               part_number: partNumber,
-            })
+            }),
+            mergedSignal
           );
 
           if (mergedSignal.aborted) {
-            await firstValueFrom(
-              this.recitationsService.recitationTracksUploadAbort({ key, upload_id })
-            ).catch(() => undefined);
+            this.abortMultipartUpload({ key, upload_id });
             cbs.onRowPatch(filename, { phase: 'cancelled', progress: 0, uploadedBytes: 0 });
             throw new DOMException('Upload cancelled', 'AbortError');
           }
@@ -338,7 +366,7 @@ export class RecitationTracksUploadOrchestratorService {
                   if (e instanceof DOMException && e.name === 'AbortError') throw e;
                   lastErr = e;
                   if (attempt < max && !s.aborted) {
-                    await sleep(500 * Math.pow(2, attempt - 1));
+                    await untilAborted(sleep(500 * Math.pow(2, attempt - 1)), s);
                   }
                 }
               }
@@ -357,14 +385,12 @@ export class RecitationTracksUploadOrchestratorService {
         }
 
         if (mergedSignal.aborted) {
-          await firstValueFrom(
-            this.recitationsService.recitationTracksUploadAbort({ key, upload_id })
-          ).catch(() => undefined);
+          this.abortMultipartUpload({ key, upload_id });
           cbs.onRowPatch(filename, { phase: 'cancelled', progress: 0, uploadedBytes: 0 });
           throw new DOMException('Upload cancelled', 'AbortError');
         }
 
-        const finish = await firstValueFrom(
+        const finish = await requestUntilAborted(
           this.recitationsService.recitationTracksUploadFinish({
             asset_id: assetId,
             quality_id: qualityId,
@@ -375,7 +401,8 @@ export class RecitationTracksUploadOrchestratorService {
             duration_ms: durationMs,
             size_bytes: blob.size,
             ...(qualityId != null ? { quality_id: qualityId } : {}),
-          })
+          }),
+          mergedSignal
         );
 
         cbs.onRowPatch(filename, {
@@ -389,12 +416,7 @@ export class RecitationTracksUploadOrchestratorService {
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') {
           if (keyForAbort && uploadIdForAbort) {
-            await firstValueFrom(
-              this.recitationsService.recitationTracksUploadAbort({
-                key: keyForAbort,
-                upload_id: uploadIdForAbort,
-              })
-            ).catch(() => undefined);
+            this.abortMultipartUpload({ key: keyForAbort, upload_id: uploadIdForAbort });
           }
           cbs.onRowPatch(filename, {
             phase: 'cancelled',
@@ -403,9 +425,7 @@ export class RecitationTracksUploadOrchestratorService {
           });
           return;
         }
-        await firstValueFrom(
-          this.recitationsService.recitationTracksUploadAbort({ key, upload_id })
-        ).catch(() => undefined);
+        this.abortMultipartUpload({ key, upload_id });
         throw err;
       }
     } finally {
@@ -414,6 +434,11 @@ export class RecitationTracksUploadOrchestratorService {
         this.fileAbortControllers.delete(filename);
       }
     }
+  }
+
+  /** Releases the multipart upload on R2 without waiting, so a slow reply cannot hold the file's slot. */
+  private abortMultipartUpload(body: { key: string; upload_id: string }): void {
+    this.recitationsService.recitationTracksUploadAbort(body).subscribe({ error: () => undefined });
   }
 
   private formatUploadError(err: unknown): string {
