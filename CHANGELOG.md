@@ -904,7 +904,8 @@ Release 2.8.0.
 - fix(audio): replay a save's approvals before reviews asked for during the save
 - fix(audio): send reviews, saves and reloads to the server one at a time
 - fix(audio): keep reloaded review state when an older review succeeds late
-- fix(audio): roll a failed review back to the server-confirmed state; reloads drop pending reviews (B32)
+- fix(audio): roll a failed review back to the server-confirmed state; reloads drop pending reviews
+  (B32)
 - docs(audio): spec and plan follow the after-save steps, review revision and sentence text (B32)
 - feat(audio): send the read revision with reviews; a stale one opens the reload dialog (B32)
 - fix(audio): keep the draft on a failed conflict reload; review and selection races (B32)
@@ -913,7 +914,8 @@ Release 2.8.0.
 - feat(audio): translate the duplicate_word save error (B32)
 - fix(audio): the panel lists the ayah's sentences; review follow-ups (B32)
 - fix(audio): Enter or Space on a right-click menu item no longer also runs a shortcut (B32)
-- fix(audio): track each sentence's loaded origin; split ayah ranges and cut under the playhead (B32)
+- fix(audio): track each sentence's loaded origin; split ayah ranges and cut under the playhead
+  (B32)
 - fix(audio): join words only within their ayah; find the nearest handle in one pass (B32)
 - fix(audio): name refused words and sentences by their place in the save error (B32)
 - feat(audio): word chips with karaoke, repetitions and aligner confidence in the review (B32)
@@ -926,7 +928,8 @@ Release 2.8.0.
 - feat(audio): helpers for sentence and word markers, splits, merges and gap closing (B32)
 - feat(audio): load and save word and sentence timings (B32)
 - feat(landing): show ayah timing review in the feature showcase (B32)
-- fix(audio): screen-reader text for review status, hints and severity; pressed state on toggles (B32)
+- fix(audio): screen-reader text for review status, hints and severity; pressed state on toggles
+  (B32)
 - perf(audio): find hidden joint ends in one pass per frame (B32)
 - feat(audio): list rows show start–end; the panel says when an ayah was reviewed (B32)
 - feat(audio): mark the handle of an ayah that may need a look with ⚠ (B32)
