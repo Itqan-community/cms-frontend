@@ -250,7 +250,7 @@
 
               @if (timingsUploadResult(); as tr) {
                 <nz-alert
-                  nzType="success"
+                  [nzType]="tr.warnings?.length ? 'warning' : 'success'"
                   [nzBanner]="true"
                   nzShowIcon
                   nzCloseable
