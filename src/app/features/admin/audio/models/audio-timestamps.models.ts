@@ -185,9 +185,24 @@ export interface AyahReviewRow {
   reasons: { reason: string; edge: 'start' | 'end' | null }[];
   /** Suspect at the current sensitivity and not yet approved. */
   suspect: boolean;
+  /** Open issue reports on the ayah (pending / under review); 0 or absent when none. */
+  openIssues?: number;
 }
 
-export type AyahListFilter = 'all' | 'suspects' | 'unreviewed' | 'flagged';
+/** Issue report statuses; only pending and under review are open. */
+export type TrackIssueStatus = 'pending' | 'under_review' | 'resolved' | 'dismissed';
+
+/** An open issue report on one ayah of the track's surah. */
+export interface TrackIssue {
+  id: number;
+  description: string;
+  status: TrackIssueStatus;
+  createdAt: string;
+  /** The app that sent it on behalf of one of its users; null for a report made on Fanar. */
+  sourceApp: string | null;
+}
+
+export type AyahListFilter = 'all' | 'suspects' | 'unreviewed' | 'flagged' | 'issues';
 
 /** A stretch the reciter went back over, as the review drawer and R / Shift+R list it. */
 export interface RepetitionRow {

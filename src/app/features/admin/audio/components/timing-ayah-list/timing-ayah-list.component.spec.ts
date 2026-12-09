@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
-import type { AyahReviewRow } from '../../models/audio-timestamps.models';
+import type { AyahListFilter, AyahReviewRow } from '../../models/audio-timestamps.models';
 import { TimingAyahListComponent, rowNeedsScroll } from './timing-ayah-list.component';
 
 function row(number: number, suspect = false): AyahReviewRow {
@@ -31,7 +31,7 @@ describe('TimingAyahListComponent', () => {
     fixture = TestBed.createComponent(TimingAyahListComponent);
   });
 
-  async function render(rows: AyahReviewRow[], filter: 'all' | 'suspects' = 'all') {
+  async function render(rows: AyahReviewRow[], filter: AyahListFilter = 'all') {
     fixture.componentRef.setInput('rows', rows);
     fixture.componentRef.setInput('filter', filter);
     fixture.detectChanges();
@@ -61,6 +61,20 @@ describe('TimingAyahListComponent', () => {
     await render([row(1), row(2, true), row(3)], 'suspects');
 
     expect(fixture.componentInstance.visibleRows().map((r) => r.ayah.ayahKey)).toEqual(['2:2']);
+  });
+
+  it('filter issues shows only ayahs with open reports', async () => {
+    await render([row(1), { ...row(2), openIssues: 2 }, { ...row(3), openIssues: 0 }], 'issues');
+
+    expect(fixture.componentInstance.visibleRows().map((r) => r.ayah.ayahKey)).toEqual(['2:2']);
+  });
+
+  it('a row with open reports shows how many', async () => {
+    await render([row(1), { ...row(2), openIssues: 2 }]);
+
+    const badges = (fixture.nativeElement as HTMLElement).querySelectorAll('.ayah-list__issues');
+    expect(badges.length).toBe(1);
+    expect(badges[0].textContent).toContain('2');
   });
 
   it('a row shows where the ayah starts and ends', async () => {
