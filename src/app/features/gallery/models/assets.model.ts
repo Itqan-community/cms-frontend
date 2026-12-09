@@ -2,6 +2,7 @@ import { Categories } from '../../../core/enums/categories.enum';
 import { Licenses } from '../../../core/enums/licenses.enum';
 import type { AssetTemplate } from '../../admin/models/asset-content.models';
 import type { TimingLevel } from '../../../shared/components/timing-level-badge/timing-level-badge.component';
+import type { AssetShelf } from '../../../shared/components/community-badge/community-badge.component';
 
 export type AssetAccessStatus = 'not_requested' | 'pending' | 'approved' | 'rejected';
 
@@ -37,6 +38,8 @@ export interface Asset {
   timing_level?: TimingLevel | null;
   /** Recitations only. */
   reciter?: { id: number; name: string } | null;
+  /** Set for a community package (on a publisher's shelf, not reviewed by Itqan). */
+  shelf?: AssetShelf | null;
 }
 
 export interface AssetDetails {
@@ -68,6 +71,8 @@ export interface AssetDetails {
   package?: AssetPackage | null;
   /** Finest timing of a recitation (visible qualities); null without timings. */
   timing_level?: TimingLevel | null;
+  /** Set for a community package (on a publisher's shelf, not reviewed by Itqan). */
+  shelf?: AssetShelf | null;
 }
 
 export interface AssetPackage {
