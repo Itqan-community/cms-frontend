@@ -1838,7 +1838,7 @@
         "PENDING_SINCE": "{{count}} surah(s) changed since version {{name}}.",
         "NO_PENDING": "No changes since version {{name}}.",
         "PUBLISH": "Publish version",
-        "PUBLISH_TITLE": "Publish version {{name}}",
+        "PUBLISH_TITLE": "Publish a new version",
         "PUBLISH_HINT": "The audio and timings of every surah in this quality are frozen under this number. Later uploads and edits don't change it.",
         "SUMMARY_AR": "What changed (Arabic)",
         "SUMMARY_EN": "What changed (English)",
