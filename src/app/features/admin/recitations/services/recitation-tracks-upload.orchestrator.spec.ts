@@ -29,6 +29,7 @@ describe('RecitationTracksUploadOrchestratorService', () => {
   /** When set, signing a part never answers. */
   let hangSignPart: boolean;
   let abortedUploads: string[];
+  let finishBodies: Record<string, unknown>[];
   /** When set, the multipart abort request never answers. */
   let hangAbort: boolean;
 
@@ -50,6 +51,7 @@ describe('RecitationTracksUploadOrchestratorService', () => {
     hangSignPart = false;
     abortedUploads = [];
     hangAbort = false;
+    finishBodies = [];
 
     const recitationsService = {
       recitationTracksUploadStart: (body: { filename: string }) =>
@@ -69,7 +71,8 @@ describe('RecitationTracksUploadOrchestratorService', () => {
             ),
       recitationTracksUploadSignPart: () =>
         hangSignPart ? NEVER : of({ url: 'https://r2.test/part' }),
-      recitationTracksUploadFinish: () => {
+      recitationTracksUploadFinish: (body: Record<string, unknown>) => {
+        finishBodies.push(body);
         activeFiles--;
         return of({ track_id: 1, surah_number: 1 });
       },
@@ -130,6 +133,27 @@ describe('RecitationTracksUploadOrchestratorService', () => {
     expect(localStorage.getItem(RECITATION_TRACKS_CONCURRENCY_STORAGE_KEY)).toBe('4');
     service.setFileConcurrency(7);
     expect(service.fileConcurrency()).toBe(4);
+  });
+
+  it('sends the generation options with each finish call', async () => {
+    setup(null);
+    const run = service.uploadAllFiles(1, [file('001.mp3')], cbs, 9, {
+      generate_lower_qualities: true,
+      generated_bitrates_kbps: [64, 32],
+    });
+
+    await waitFor(() => pendingStarts.length === 1);
+    pendingStarts.shift()?.release();
+    await run;
+
+    expect(finishBodies.length).toBe(1);
+    expect(finishBodies[0]).toEqual(
+      jasmine.objectContaining({
+        quality_id: 9,
+        generate_lower_qualities: true,
+        generated_bitrates_kbps: [64, 32],
+      })
+    );
   });
 
   it('keeps the limit across separate batches and single-file retries', async () => {
