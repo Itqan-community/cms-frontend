@@ -1,0 +1,85 @@
+@if (issues().length > 0) {
+  <section
+    class="admin-panel ayah-reports"
+    [attr.aria-label]="'ADMIN.AUDIO.TIMESTAMPS.REPORTS.TITLE' | translate: { key: ayahKey() }"
+  >
+    <header class="ayah-reports__head">
+      <ng-icon name="lucideMessageSquareText" aria-hidden="true" />
+      <h3 class="ayah-reports__title">
+        {{ 'ADMIN.AUDIO.TIMESTAMPS.REPORTS.TITLE' | translate: { key: ayahKey() } }}
+      </h3>
+      <span class="ayah-reports__count">{{ issues().length }}</span>
+    </header>
+
+    <ul class="ayah-reports__list">
+      @for (issue of issues(); track issue.id) {
+        <li class="ayah-reports__item">
+          <div class="ayah-reports__meta">
+            <span class="ayah-reports__status ayah-reports__status--{{ issue.status }}">
+              <span class="ayah-reports__dot" aria-hidden="true"></span>
+              {{ statusKey(issue.status) | translate }}
+            </span>
+            <span>{{ filedOn(issue) }}</span>
+            <span>·</span>
+            <span>{{
+              issue.sourceApp ?? ('ADMIN.AUDIO.TIMESTAMPS.REPORTS.FROM_FANAR' | translate)
+            }}</span>
+          </div>
+          <p class="ayah-reports__description" dir="auto">{{ issue.description }}</p>
+          <div class="ayah-reports__actions">
+            @if (canChangeStatus()) {
+              <button
+                nz-button
+                nzSize="small"
+                nzType="primary"
+                type="button"
+                class="ayah-reports__resolve"
+                [disabled]="busyIds().has(issue.id)"
+                (click)="setStatus(issue, 'resolved')"
+              >
+                <ng-icon name="lucideCheck" />
+                {{ 'ADMIN.AUDIO.TIMESTAMPS.REPORTS.RESOLVE' | translate }}
+              </button>
+              @if (issue.status === 'pending') {
+                <button
+                  nz-button
+                  nzSize="small"
+                  type="button"
+                  class="ayah-reports__start"
+                  [disabled]="busyIds().has(issue.id)"
+                  (click)="setStatus(issue, 'under_review')"
+                >
+                  {{ 'ADMIN.AUDIO.TIMESTAMPS.REPORTS.START_REVIEW' | translate }}
+                </button>
+              }
+              <button
+                nz-button
+                nzSize="small"
+                type="button"
+                class="ayah-reports__dismiss"
+                [disabled]="busyIds().has(issue.id)"
+                (click)="setStatus(issue, 'dismissed')"
+              >
+                {{ 'ADMIN.AUDIO.TIMESTAMPS.REPORTS.DISMISS' | translate }}
+              </button>
+            }
+            <a
+              class="ayah-reports__open"
+              [routerLink]="['/admin/issues', issue.id]"
+              target="_blank"
+              rel="noopener"
+            >
+              {{ 'ADMIN.AUDIO.TIMESTAMPS.REPORTS.OPEN' | translate }}
+              <ng-icon name="lucideExternalLink" aria-hidden="true" />
+            </a>
+          </div>
+        </li>
+      }
+    </ul>
+    @if (!canChangeStatus()) {
+      <p class="ayah-reports__staff-only">
+        {{ 'ADMIN.AUDIO.TIMESTAMPS.REPORTS.STAFF_ONLY' | translate }}
+      </p>
+    }
+  </section>
+}
