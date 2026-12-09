@@ -4,7 +4,7 @@ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalService } from 'ng-zorro-antd/modal';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { AdminAuthService } from '../../../services/admin-auth.service';
 import { GoogleAnalyticsService } from '../../../../../core/services/google-analytics.service';
 import type { RecitationSurahTrackListItem } from '../../models/recitation-tracks.models';
@@ -118,6 +118,40 @@ describe('RecitationDetailComponent bulk track delete', () => {
     );
     expect(component.selectedTrackIds().size).toBe(12);
     expect(component.selectAllTracksLoading()).toBeFalse();
+  });
+
+  it('ignores a "select all" that answers after the selection was cleared', () => {
+    const pending = new Subject<{ results: RecitationSurahTrackListItem[]; count: number }>();
+    service.recitationTracksList.and.returnValue(pending);
+
+    component.selectAllTracks();
+    component.clearTrackSelection();
+    pending.next({ results: [1, 2, 3].map(track), count: 3 });
+    pending.complete();
+
+    expect(component.selectedTrackIds().size).toBe(0);
+  });
+
+  it("drops another quality's rows when the new quality fails to load", () => {
+    component.selectedQualitySlug.set('with-echo');
+    service.recitationTracksList.and.returnValue(
+      throwError(() => new HttpErrorResponse({ status: 500 }))
+    );
+
+    component.loadTracksPage();
+    expect(component.tracksList()).toEqual([]);
+    expect(component.tracksTotal()).toBe(0);
+  });
+
+  it('blocks selecting while the rows on screen still belong to the previous quality', () => {
+    service.recitationTracksList.and.returnValue(new Subject());
+    component.selectedQualitySlug.set('with-echo');
+    component.loadTracksPage();
+
+    component.togglePageTracksSelection(true);
+
+    expect(component.tracksSelectable()).toBeFalse();
+    expect(component.selectedTrackIds().size).toBe(0);
   });
 
   it('deletes the selected tracks in one request and clears the selection', () => {
