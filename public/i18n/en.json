@@ -2872,7 +2872,7 @@
           "APPROVE_ALL": "Approve all",
           "APPROVE_ALL_BUTTON": "Approve all ({{count}})",
           "APPROVE_ALL_HINT": "Mark every timed ayah of this surah approved, including ayahs that may need a look and flagged ones",
-          "APPROVE_ALL_TITLE": "Approve {{count}} ayahs?",
+          "APPROVE_ALL_TITLE": "Approve {{count}} ayahs of {{surah}}?",
           "APPROVE_ALL_CONTENT": "Every timed ayah not approved yet will be marked approved, including {{suspects}} that may need a look and {{flagged}} flagged. You can still flag any of them afterwards."
         },
         "SHORTCUTS": {
@@ -2972,7 +2972,7 @@
           }
         },
         "REPORTS": {
-          "TITLE": "Reports on {{key}}",
+          "TITLE": "Reports on {{place}}",
           "COUNT": "{{count}} open report(s)",
           "CAPSULE": "Reports: {{count}} on {{ayahs}} ayah(s)",
           "CAPSULE_HINT": "Show only ayahs with open reports",
@@ -2984,9 +2984,10 @@
           "DISMISS": "Dismiss",
           "OPEN": "Open report",
           "STAFF_ONLY": "Only Fanar staff can change a report's status. Open the report to reply to it.",
-          "STATUS_SAVED": "Report marked: {{status}}",
+          "STATUS_SAVED": "Report on {{place}} marked: {{status}}",
           "STATUS_ERROR": "Could not change the report's status.",
-          "LOAD_ERROR": "Could not load this surah's issue reports."
+          "LOAD_ERROR": "Could not load this surah's issue reports.",
+          "PLACE": "{{surah}}, ayah {{ayah}}"
         }
       }
     },
