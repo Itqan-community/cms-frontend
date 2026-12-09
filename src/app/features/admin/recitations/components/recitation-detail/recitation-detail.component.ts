@@ -281,6 +281,14 @@ export class RecitationDetailComponent implements OnInit {
   /** Tracks ticked for a bulk delete. Kept across pages of one quality, cleared on any other reload. */
   readonly selectedTrackIds = signal<ReadonlySet<number>>(new Set());
   readonly selectAllTracksLoading = signal(false);
+  /** Bumped whenever the selection is cleared, so a "select all" still in flight cannot restore it. */
+  private trackSelectionGeneration = 0;
+  /** Quality slug the rows in `tracksList` belong to (undefined until a list has loaded). */
+  private readonly tracksListQuality = signal<string | null | undefined>(undefined);
+  /** Rows may be ticked only when they belong to the quality on screen. */
+  readonly tracksSelectable = computed(
+    () => this.tracksListQuality() === this.selectedQualitySlug()
+  );
   readonly pageTracksChecked = computed(() => {
     const selected = this.selectedTrackIds();
     const list = this.tracksList();
@@ -810,6 +818,7 @@ export class RecitationDetailComponent implements OnInit {
     // Only the newest request may write the list, so a response for a quality or page
     // the user has already navigated away from is dropped instead of overwriting it.
     const requestId = ++this.tracksRequestId;
+    const quality = this.selectedQualitySlug();
     this.tracksLoading.set(true);
     this.recitationsService
       .recitationTracksList({
@@ -817,17 +826,24 @@ export class RecitationDetailComponent implements OnInit {
         asset_id: rec.id,
         page: this.tracksPage(),
         page_size: this.tracksPageSize,
-        quality: this.selectedQualitySlug() ?? undefined,
+        quality: quality ?? undefined,
       })
       .subscribe({
         next: (res) => {
           if (requestId !== this.tracksRequestId) return;
           this.tracksList.set(res.results);
           this.tracksTotal.set(res.count);
+          this.tracksListQuality.set(quality);
           this.tracksLoading.set(false);
         },
         error: () => {
           if (requestId !== this.tracksRequestId) return;
+          // Never leave another quality's rows on screen: they could be selected and deleted.
+          if (this.tracksListQuality() !== quality) {
+            this.tracksList.set([]);
+            this.tracksTotal.set(0);
+            this.tracksListQuality.set(quality);
+          }
           this.tracksLoading.set(false);
         },
       });
@@ -839,6 +855,7 @@ export class RecitationDetailComponent implements OnInit {
   }
 
   toggleTrackSelection(trackId: number, checked: boolean): void {
+    if (!this.tracksSelectable()) return;
     this.selectedTrackIds.update((current) => {
       const next = new Set(current);
       if (checked) next.add(trackId);
@@ -848,6 +865,7 @@ export class RecitationDetailComponent implements OnInit {
   }
 
   togglePageTracksSelection(checked: boolean): void {
+    if (!this.tracksSelectable()) return;
     const pageIds = this.tracksList().map((t) => t.id);
     this.selectedTrackIds.update((current) => {
       const next = new Set(current);
@@ -860,6 +878,7 @@ export class RecitationDetailComponent implements OnInit {
   }
 
   clearTrackSelection(): void {
+    this.trackSelectionGeneration++;
     if (this.selectedTrackIds().size) this.selectedTrackIds.set(new Set());
   }
 
@@ -868,6 +887,7 @@ export class RecitationDetailComponent implements OnInit {
     const rec = this.recitation();
     if (!rec) return;
     const quality = this.selectedQualitySlug();
+    const generation = this.trackSelectionGeneration;
     this.selectAllTracksLoading.set(true);
     this.recitationsService
       .recitationTracksList({
@@ -880,7 +900,8 @@ export class RecitationDetailComponent implements OnInit {
       .pipe(finalize(() => this.selectAllTracksLoading.set(false)))
       .subscribe({
         next: (res) => {
-          // The user may have switched quality while the list was loading.
+          // The user may have cleared the selection or switched quality meanwhile.
+          if (generation !== this.trackSelectionGeneration) return;
           if (this.selectedQualitySlug() !== quality) return;
           this.selectedTrackIds.set(new Set(res.results.map((t) => t.id)));
         },
