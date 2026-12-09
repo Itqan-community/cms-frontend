@@ -1847,7 +1847,6 @@
         "SAVE": "حفظ",
         "EDIT": "تعديل",
         "EDIT_TITLE": "تعديل الإصدار {{name}}",
-        "SURAH": "سورة {{n}}",
         "CHANGE": {
           "ADDED": "أُضيفت",
           "REMOVED": "حُذفت",
