@@ -25,6 +25,7 @@ import { AuthService } from '../../../../core/auth/services/auth.service';
 import { Licenses } from '../../../../core/enums/licenses.enum';
 import { AssetTemplateBadgeComponent } from '../../../../shared/components/asset-template-badge/asset-template-badge.component';
 import { TimingLevelBadgeComponent } from '../../../../shared/components/timing-level-badge/timing-level-badge.component';
+import { CommunityBadgeComponent } from '../../../../shared/components/community-badge/community-badge.component';
 import { JsonLdService } from '../../../../core/services/json-ld.service';
 import { SeoService } from '../../../../core/services/seo.service';
 import { AssetDetailSkeletonComponent } from '../../../../shared/components/asset-detail-skeleton/asset-detail-skeleton.component';
@@ -69,6 +70,7 @@ import { quranPmAddCommand } from '../../components/quran-pm-add-command/quran-p
     LicenseTagComponent,
     AssetTemplateBadgeComponent,
     TimingLevelBadgeComponent,
+    CommunityBadgeComponent,
     StateMessageComponent,
     AssetDetailSkeletonComponent,
     TranslateModule,
@@ -130,7 +132,7 @@ export class AssetDetailsPage implements OnInit, OnDestroy {
   readonly installCommand = computed(() => {
     const asset = this.asset();
     if (!asset?.package || asset.category === 'recitation') return null;
-    return quranPmAddCommand(asset.package, this.selectedLanguage());
+    return quranPmAddCommand(asset.package, this.selectedLanguage(), asset.shelf?.address);
   });
 
   usageOptions = [{ value: 'commercial' }, { value: 'non-commercial' }];

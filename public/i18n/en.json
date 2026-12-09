@@ -3381,6 +3381,10 @@
     "WORD_TOOLTIP": "The timings mark where each word starts and ends in the audio.",
     "SENTENCE_TOOLTIP": "The timings mark where each sentence starts and ends in the audio."
   },
+  "COMMUNITY_BADGE": {
+    "LABEL": "Community",
+    "TOOLTIP": "A community package from the shelf {{address}}. Its publisher released it without review by Itqan."
+  },
   "ISSUE_CONTEXT": {
     "TITLE": "Location",
     "HINT": "Point to where the issue is.",

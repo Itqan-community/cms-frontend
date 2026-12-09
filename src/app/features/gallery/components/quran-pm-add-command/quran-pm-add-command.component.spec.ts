@@ -40,6 +40,16 @@ describe('QuranPmAddCommandComponent', () => {
     expect(el.querySelector('code')?.textContent?.trim()).toBe('quran-pm add tafsir-jalalayn');
   });
 
+  it('names a community package through its shelf', () => {
+    const fixture = render('en');
+    fixture.componentRef.setInput('shelf', 'tafsir-center/notes');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('code')?.textContent?.trim()).toBe(
+      'quran-pm add tafsir-center/notes/tafsir-jalalayn --language en'
+    );
+  });
+
   it('adds --language for another installable language', () => {
     const el: HTMLElement = render('en').nativeElement;
 
