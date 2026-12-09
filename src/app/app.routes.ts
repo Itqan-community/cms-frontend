@@ -123,6 +123,12 @@ export const routes: Routes = [
           import('./features/admin/roles/roles.routes').then((m) => m.rolesRoutes),
       },
       {
+        path: 'shelves',
+        canActivate: [permissionGuard({ permissions: [PORTAL_PERMISSIONS.PORTAL_MANAGE_SHELVES] })],
+        loadChildren: () =>
+          import('./features/admin/shelves/shelves.routes').then((m) => m.shelvesRoutes),
+      },
+      {
         path: 'access-requests',
         loadChildren: () =>
           import('./features/admin/access-requests/access-requests.routes').then(

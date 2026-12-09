@@ -1352,7 +1352,9 @@
       "FONTS_DESC": "Manage and upload custom fonts used in your app",
       "PROGRAMS": "Programs",
       "ROLES": "Roles",
-      "ROLES_DESC": "Define roles and the permissions each one grants"
+      "ROLES_DESC": "Define roles and the permissions each one grants",
+      "SHELVES": "Shelves",
+      "SHELVES_DESC": "Publish community packages for the quran-pm CLI"
     },
     "PROFILE": {
       "TITLE": "Publisher profile",
@@ -3036,6 +3038,60 @@
       },
       "INCLUDED_BY": "Included with: {{names}}",
       "DELETE_TITLE": "Delete the role \"{{name}}\"?"
+    },
+    "SHELVES": {
+      "TITLE": "Shelves",
+      "SUBTITLE": "A shelf is your own package source for the quran-pm CLI. Packages on it are installed as owner/shelf/slug and labelled as community packages, not reviewed by Itqan.",
+      "CREATE_BUTTON": "New shelf",
+      "CREATE_TITLE": "New shelf",
+      "LIST_ERROR": "Couldn't load the shelves.",
+      "EMPTY": "No shelves yet",
+      "COLUMNS": {
+        "ADDRESS": "Address",
+        "NAME": "Name",
+        "PACKAGES": "Packages",
+        "ACTIONS": "Actions"
+      },
+      "FIELDS": {
+        "SLUG": "Shelf slug",
+        "SLUG_HINT": "Part of the address people install from. It can't be changed later.",
+        "SLUG_INVALID": "Use lowercase letters, digits and single hyphens (up to 40 characters).",
+        "NAME": "Name",
+        "NAME_REQUIRED": "Enter a name.",
+        "DESCRIPTION": "Description"
+      },
+      "SUSPENDED": "Taken down",
+      "SUSPENDED_TITLE": "Itqan took this shelf down. Its packages can't be installed.",
+      "COMMUNITY_HINT": "Consumers see these packages as community packages. Problem reports about them reach Itqan, which can take the shelf down.",
+      "ASSETS_TITLE": "Packages",
+      "ADD_ASSET_PLACEHOLDER": "Choose one of your assets",
+      "NO_AVAILABLE_ASSETS": "No assets left to add",
+      "NO_ASSETS": "No packages on this shelf yet",
+      "DELETE_TITLE": "Delete the shelf {{address}}?",
+      "DELETE_CONFIRM": "Only an empty shelf can be deleted. Its address becomes free again.",
+      "ACTIONS": {
+        "EDIT": "Edit",
+        "VIEW": "View",
+        "DELETE": "Delete",
+        "CANCEL": "Cancel",
+        "CREATE": "Create",
+        "SAVE": "Save",
+        "ADD_ASSET": "Add",
+        "REMOVE_ASSET": "Take off"
+      },
+      "MESSAGES": {
+        "CREATED": "Shelf created",
+        "CREATE_FAILED": "Couldn't create the shelf.",
+        "LOAD_FAILED": "Couldn't load the shelf.",
+        "SAVED": "Shelf saved",
+        "SAVE_FAILED": "Couldn't save the shelf.",
+        "DELETED": "Shelf deleted",
+        "DELETE_FAILED": "Couldn't delete the shelf.",
+        "ASSET_ADDED": "Added to the shelf",
+        "ASSET_ADD_FAILED": "Couldn't add the asset to the shelf.",
+        "ASSET_REMOVED": "Taken off the shelf",
+        "ASSET_REMOVE_FAILED": "Couldn't take the asset off the shelf."
+      }
     },
     "IMPORT_COLUMNS": {
       "READING": "Reading the file's columns…",
