@@ -223,4 +223,38 @@ describe('QualitySwitcherComponent', () => {
       expect(component.setDefaultQuality.emit).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('with a generated quality', () => {
+    const generated = makeQuality({
+      id: 3,
+      name: '64 كيلوبت/ث',
+      name_ar: '64 كيلوبت/ث',
+      name_en: '64 kbps',
+      slug: '64-kbps',
+      is_default: false,
+      tracks_count: 3,
+      generated_from_id: 1,
+      generated_bitrate_kbps: 64,
+    });
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('qualities', [
+        { ...defaultQuality, failed_generation_tracks_count: 2, generating_tracks_count: 1 },
+        generated,
+      ]);
+      fixture.detectChanges();
+    });
+
+    it('labels the generated tab and flags the source tab as generating and failed', () => {
+      const tabs = fixture.nativeElement.querySelectorAll('.ant-tabs-tab');
+      expect(tabs[1].textContent).toContain('ADMIN.RECITATIONS.GENERATED.QUALITY_TAB_TAG');
+      expect(tabs[0].textContent).toContain('ADMIN.RECITATIONS.GENERATED.STATUS_GENERATING');
+      expect(tabs[0].textContent).toContain('ADMIN.RECITATIONS.GENERATED.STATUS_FAILED');
+      expect(tabs[0].textContent).not.toContain('ADMIN.RECITATIONS.GENERATED.QUALITY_TAB_TAG');
+    });
+
+    it('does not offer variant editing on a generated quality', () => {
+      expect(component.canEditVariant(generated)).toBeFalse();
+    });
+  });
 });
