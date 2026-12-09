@@ -227,11 +227,25 @@
     justify-content: space-between;
     gap: 12px;
     margin-bottom: 12px;
+    // As tall as the bulk-delete bar's buttons, so ticking the first track does not shift the table.
+    min-height: 32px;
   }
 
   &__tracks-loading {
     padding: 8px 4px;
     text-align: start;
+  }
+
+  &__tracks-bulk {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  &__tracks-bulk-count {
+    font-weight: 600;
+    color: var(--admin-text-900);
   }
 
   &__tracks-list-title {

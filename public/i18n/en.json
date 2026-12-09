@@ -1767,6 +1767,20 @@
           "UPLOAD_PARTIAL": "{{ok}} uploaded, {{failed}} failed. You can retry failed rows.",
           "DELETE_OK": "Audio file deleted.",
           "DELETE_ERROR": "Could not delete the audio file."
+        },
+        "BULK": {
+          "SELECTED": "{{count}} selected",
+          "SELECT_ALL": "Select all {{total}}",
+          "SELECT_PAGE": "Select all audio files on this page",
+          "SELECT_TRACK": "Select surah {{surah}}",
+          "CLEAR": "Clear selection",
+          "DELETE_SELECTED": "Delete {{count}}",
+          "CONFIRM_TITLE": "Delete {{count}} audio file(s)?",
+          "CONFIRM_BODY": "This deletes the {{count}} selected audio file(s) of this quality and their ayah timings. This cannot be undone.",
+          "CONFIRM_BODY_ALL": "This deletes all {{count}} audio files of this quality and their ayah timings. This cannot be undone.",
+          "CONFIRM_OK": "Delete {{count}}",
+          "DELETE_OK": "{{count}} audio file(s) deleted.",
+          "DELETE_ERROR": "Could not delete the selected audio files."
         }
       },
       "TIMINGS": {
