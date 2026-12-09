@@ -1,5 +1,10 @@
 import { PORTAL_PERMISSIONS } from '../constants/portal-permission.constants';
-import { buildAuthorizedAdminTabs, TAB_MEMBERS, TAB_ROLES } from './admin-sidebar.component';
+import {
+  buildAuthorizedAdminTabs,
+  TAB_MEMBERS,
+  TAB_ROLES,
+  TAB_SHELVES,
+} from './admin-sidebar.component';
 
 describe('buildAuthorizedAdminTabs roles tab', () => {
   const tabsFor = (codes: string[]) =>
@@ -23,5 +28,20 @@ describe('buildAuthorizedAdminTabs roles tab', () => {
     ]);
 
     expect(tabs.indexOf(TAB_ROLES)).toBe(tabs.indexOf(TAB_MEMBERS) + 1);
+  });
+});
+
+describe('buildAuthorizedAdminTabs shelves tab', () => {
+  const tabsFor = (codes: string[]) =>
+    buildAuthorizedAdminTabs({
+      hasPermission: (code: string) => codes.includes(code),
+    });
+
+  it('shows the shelves tab to users who can manage shelves', () => {
+    expect(tabsFor([PORTAL_PERMISSIONS.PORTAL_MANAGE_SHELVES])).toContain(TAB_SHELVES);
+  });
+
+  it('hides the shelves tab from everyone else', () => {
+    expect(tabsFor([PORTAL_PERMISSIONS.PORTAL_READ_MUSHAF])).not.toContain(TAB_SHELVES);
   });
 });
