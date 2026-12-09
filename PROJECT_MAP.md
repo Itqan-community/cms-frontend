@@ -404,6 +404,17 @@ can be deleted (`portal_delete_recitation`). A quality with `published_version: 
 published yet" alert on the detail page and in the panel; list rows with `is_published: false` get a
 tag. The parent bumps `refreshKey` on every non-paging tracks reload so the pending list stays
 current.
+**Generated lower qualities:** the upload panel has a "Make lower-quality copies on the server"
+checkbox and bitrate checkboxes (192–32 kbps), prefilled from the recitation's
+`generate_lower_qualities` / `generated_bitrates_kbps`; the choice travels with every file's finish
+call (`RecitationTrackGenerationOptions`, passed per job through the orchestrator), and "Save as
+this recitation's default" PATCHes the recitation. Source rows show "Making copies" / "Copies
+failed" (error in the tooltip, retry via `POST /portal/recitation-tracks/generate-qualities/`) / "No
+copies"; while any row on screen is pending or running, the list and tab counts refresh every 8 s.
+Generated qualities (`generated_from_id`) get a "Generated" tab tag and no variant editing; on them
+the upload panel, timing upload/delete and the timestamp editor button are hidden and an alert names
+the source quality. Source tabs show "Making copies" / "Copies failed" tags from
+`generating_tracks_count` / `failed_generation_tracks_count`.
 
 **Recitation qualities (variants):** A quality is the same recitation re-rendered at one audio
 quality, optionally with added effects. The vocabulary (`RecitationQualityBitrate` × `hasFx`) is

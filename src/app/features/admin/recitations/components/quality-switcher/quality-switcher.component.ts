@@ -66,7 +66,8 @@ export class QualitySwitcherComponent {
   }
 
   canEditVariant(quality: RecitationQualityOut): boolean {
-    return this.canRename() && canEditQualityVariant(quality);
+    // A generated quality's name follows its bitrate; it is not a publisher variant.
+    return this.canRename() && !quality.generated_from_id && canEditQualityVariant(quality);
   }
 
   hasRowActions(quality: RecitationQualityOut): boolean {
