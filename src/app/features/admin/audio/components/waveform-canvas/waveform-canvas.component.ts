@@ -64,6 +64,7 @@ const THEME_PROPERTIES: Record<keyof WaveformTheme, string> = {
   flagged: '--timing-flagged',
   played: '--timing-played',
   repetition: '--timing-repetition',
+  issue: '--color-warning-600',
 };
 
 const ZOOM_IN_FACTOR = 0.85;

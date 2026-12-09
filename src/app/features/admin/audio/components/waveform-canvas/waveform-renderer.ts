@@ -41,6 +41,8 @@ export interface WaveformTheme {
   played: string;
   /** A repeated stretch: the reciter went back over words already recited. */
   repetition: string;
+  /** Mark on an ayah with open issue reports. */
+  issue: string;
 }
 
 /** How an ayah region is tinted: its review state, or a suspect hint while unreviewed. */
@@ -53,6 +55,8 @@ export interface AyahRegion {
   endMs: number;
   tint: RegionTint;
   selected: boolean;
+  /** Open issue reports on the ayah; a mark is drawn over its middle when above 0. */
+  issues?: number;
 }
 
 /** Everything needed to draw one frame. */
@@ -69,6 +73,11 @@ export interface WaveformScene {
   /** Draw `m:ss` ticks along the bottom edge. */
   ruler?: boolean;
 }
+
+const ISSUE_MARK_WIDTH = 12;
+const ISSUE_MARK_HEIGHT = 8;
+/** Below the handle row, so it never hides an ayah number. */
+const ISSUE_MARK_TOP = 24;
 
 /** Below this spacing, ayah labels would overlap, so they are dropped rather than stacked. */
 const MIN_LABEL_SPACING_PX = 30;
@@ -203,6 +212,7 @@ export class WaveformRenderer {
         this.ctx.fillRect(from, 0, to - from, this.height);
         this.ctx.restore();
       }
+      if (region.issues) this.drawIssueMark((from + to) / 2);
       if (region.selected) {
         this.ctx.fillStyle = this.theme.markerSelected;
         this.ctx.fillRect(from, 0, to - from, REGION_SELECTED_BORDER_PX);
@@ -214,6 +224,17 @@ export class WaveformRenderer {
         );
       }
     }
+  }
+
+  /** A small speech-bubble-like tab hanging from the top edge, centred on the ayah. */
+  private drawIssueMark(centreX: number): void {
+    const left = clamp(
+      centreX - ISSUE_MARK_WIDTH / 2,
+      0,
+      Math.max(0, this.width - ISSUE_MARK_WIDTH)
+    );
+    this.ctx.fillStyle = this.theme.issue;
+    this.fillRoundedRect(left, ISSUE_MARK_TOP, ISSUE_MARK_WIDTH, ISSUE_MARK_HEIGHT, HANDLE_RADIUS);
   }
 
   private regionColour(tint: RegionTint): string | null {

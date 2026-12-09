@@ -79,6 +79,7 @@ const THEME: WaveformTheme = {
   flagged: 'flagged',
   played: 'played',
   repetition: 'repetition',
+  issue: 'issue',
 };
 
 function marker(id: string, ms: number, overrides: Partial<EditorMarker> = {}): EditorMarker {
@@ -407,6 +408,18 @@ describe('WaveformRenderer', () => {
       });
       expect(rects.some((r) => r.fill === 'approved' || r.fill === 'suspect')).toBeFalse();
       expect(rects.filter((r) => r.fill === 'selected' && r.w === 40).length).toBe(2);
+    });
+
+    it('an ayah with open reports carries a report mark over its middle', () => {
+      const { rects } = drawn({
+        regions: [
+          { ayah: 1, startMs: 100, endMs: 500, tint: 'neutral', selected: false, issues: 2 },
+          { ayah: 2, startMs: 600, endMs: 900, tint: 'neutral', selected: false, issues: 0 },
+        ],
+      });
+      const marks = rects.filter((r) => r.fill === 'issue');
+      expect(marks.length).toBe(1);
+      expect(marks[0].x + marks[0].w / 2).toBeCloseTo(30, 0);
     });
 
     it('badge text is mm:ss.mmm at the handle', () => {
