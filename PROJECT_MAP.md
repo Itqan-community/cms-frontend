@@ -376,6 +376,15 @@ file's upload (duration probe, start / sign-part / finish calls, PUTs, retry bac
 Cancel, so a stuck request is cancelled at once and frees its slot; the R2 multipart abort is sent
 without waiting for its reply.
 
+**Recitation tracks bulk delete:** with `portal_delete_recitation`, the uploaded-files table on the
+recitation detail page has a checkbox per row and a page checkbox in the header. The selection
+(`selectedTrackIds`) survives paging within one quality; any other reload (quality switch, upload,
+delete) clears it. A bar above the table shows the count, "Select all N" (fetches the quality's ids
+with `page_size=114`, one track per surah), "Clear selection" and "Delete N". Deletes go through
+`DELETE /portal/recitation-tracks/` with all ids in one request (all or none), confirm first (a
+stronger text when the whole quality is selected), show the backend's message on failure, and step
+back a page when the current one is left empty. Single-row delete uses the same path.
+
 **Recitation qualities (variants):** A quality is the same recitation re-rendered at one audio
 quality, optionally with added effects. The vocabulary (`RecitationQualityBitrate` × `hasFx`) is
 **frontend-owned** and carried in the quality's `name_ar` / `name_en`, because the portal API

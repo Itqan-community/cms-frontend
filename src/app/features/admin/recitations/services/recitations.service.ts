@@ -209,7 +209,11 @@ export class RecitationsService {
   }
 
   recitationTracksDelete(body: RecitationTrackDeleteTracksIn): Observable<void> {
-    return this.http.request<void>('DELETE', `${this.recitationTracksBaseUrl}/`, { body });
+    // The caller shows the backend's message, so the global interceptor must not add a second toast.
+    return this.http.request<void>('DELETE', `${this.recitationTracksBaseUrl}/`, {
+      body,
+      context: callerShowsErrors(),
+    });
   }
 
   recitationTracksUploadStart(
