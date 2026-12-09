@@ -548,6 +548,46 @@
               <app-admin-title-count [count]="tracksTotal()" />
             }
           </h3>
+          @if (canDeleteRecitation() && selectedTrackIds().size > 0) {
+            <div class="recitation-detail__tracks-bulk" role="group">
+              <span class="recitation-detail__tracks-bulk-count" aria-live="polite">
+                {{
+                  'ADMIN.RECITATIONS.TRACKS.BULK.SELECTED'
+                    | translate: { count: selectedTrackIds().size }
+                }}
+              </span>
+              @if (selectedTrackIds().size < tracksTotal()) {
+                <button
+                  nz-button
+                  nzType="link"
+                  type="button"
+                  [nzLoading]="selectAllTracksLoading()"
+                  (click)="selectAllTracks()"
+                >
+                  {{
+                    'ADMIN.RECITATIONS.TRACKS.BULK.SELECT_ALL' | translate: { total: tracksTotal() }
+                  }}
+                </button>
+              }
+              <button nz-button nzType="link" type="button" (click)="clearTrackSelection()">
+                {{ 'ADMIN.RECITATIONS.TRACKS.BULK.CLEAR' | translate }}
+              </button>
+              <button
+                nz-button
+                nzType="primary"
+                nzDanger
+                type="button"
+                [disabled]="selectAllTracksLoading()"
+                (click)="confirmDeleteSelectedTracks()"
+              >
+                <ng-icon name="lucideTrash2" />
+                {{
+                  'ADMIN.RECITATIONS.TRACKS.BULK.DELETE_SELECTED'
+                    | translate: { count: selectedTrackIds().size }
+                }}
+              </button>
+            </div>
+          }
         </div>
 
         <div class="admin-table-wrap">
@@ -560,6 +600,16 @@
           >
             <thead>
               <tr>
+                @if (canDeleteRecitation()) {
+                  <th
+                    nzWidth="48px"
+                    [nzChecked]="pageTracksChecked()"
+                    [nzIndeterminate]="pageTracksIndeterminate()"
+                    [nzDisabled]="tracksList().length === 0"
+                    [nzLabel]="'ADMIN.RECITATIONS.TRACKS.BULK.SELECT_PAGE' | translate"
+                    (nzCheckedChange)="togglePageTracksSelection($event)"
+                  ></th>
+                }
                 <th>{{ 'ADMIN.RECITATIONS.TRACKS.COL_SURAH' | translate }}</th>
                 <th>{{ 'ADMIN.RECITATIONS.TRACKS.COL_FILENAME' | translate }}</th>
                 <th>{{ 'ADMIN.RECITATIONS.TRACKS.COL_DURATION' | translate }}</th>
@@ -572,6 +622,16 @@
             <tbody>
               @for (track of tracksList(); track track.id) {
                 <tr>
+                  @if (canDeleteRecitation()) {
+                    <td
+                      [nzChecked]="selectedTrackIds().has(track.id)"
+                      [nzLabel]="
+                        'ADMIN.RECITATIONS.TRACKS.BULK.SELECT_TRACK'
+                          | translate: { surah: track.surah_number }
+                      "
+                      (nzCheckedChange)="toggleTrackSelection(track.id, $event)"
+                    ></td>
+                  }
                   <td>{{ track.surah_number }}</td>
                   <td>
                     <span class="admin-mono">{{
