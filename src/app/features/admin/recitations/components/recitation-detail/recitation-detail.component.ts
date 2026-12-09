@@ -81,6 +81,8 @@ import { AssetDetailTabsComponent } from '../../../components/asset-detail-tabs/
 import { AssetChannelTagsComponent } from '../../../components/asset-channels/asset-channels.component';
 
 const TRACKS_PAGE_SIZE = 10;
+/** A quality holds at most one track per surah, so one page of this size lists all of them. */
+const SURAH_COUNT = 114;
 const MAX_MP3_FILES = 114;
 
 @Component({
@@ -276,6 +278,26 @@ export class RecitationDetailComponent implements OnInit {
   readonly tracksLoading = signal(true);
   readonly tracksPage = signal(1);
   readonly tracksPageSize = TRACKS_PAGE_SIZE;
+  /** Tracks ticked for a bulk delete. Kept across pages of one quality, cleared on any other reload. */
+  readonly selectedTrackIds = signal<ReadonlySet<number>>(new Set());
+  readonly selectAllTracksLoading = signal(false);
+  /** Bumped whenever the selection is cleared, so a "select all" still in flight cannot restore it. */
+  private trackSelectionGeneration = 0;
+  /** Quality slug the rows in `tracksList` belong to (undefined until a list has loaded). */
+  private readonly tracksListQuality = signal<string | null | undefined>(undefined);
+  /** Rows may be ticked only when they belong to the quality on screen. */
+  readonly tracksSelectable = computed(
+    () => this.tracksListQuality() === this.selectedQualitySlug()
+  );
+  readonly pageTracksChecked = computed(() => {
+    const selected = this.selectedTrackIds();
+    const list = this.tracksList();
+    return list.length > 0 && list.every((t) => selected.has(t.id));
+  });
+  readonly pageTracksIndeterminate = computed(() => {
+    const selected = this.selectedTrackIds();
+    return !this.pageTracksChecked() && this.tracksList().some((t) => selected.has(t.id));
+  });
 
   readonly uploadRows = signal<RecitationTrackUploadRowState[]>([]);
   readonly validateMessage = signal<string | null>(null);
@@ -789,12 +811,14 @@ export class RecitationDetailComponent implements OnInit {
     });
   }
 
-  loadTracksPage(): void {
+  loadTracksPage(keepSelection = false): void {
     const rec = this.recitation();
     if (!rec) return;
+    if (!keepSelection) this.clearTrackSelection();
     // Only the newest request may write the list, so a response for a quality or page
     // the user has already navigated away from is dropped instead of overwriting it.
     const requestId = ++this.tracksRequestId;
+    const quality = this.selectedQualitySlug();
     this.tracksLoading.set(true);
     this.recitationsService
       .recitationTracksList({
@@ -802,17 +826,24 @@ export class RecitationDetailComponent implements OnInit {
         asset_id: rec.id,
         page: this.tracksPage(),
         page_size: this.tracksPageSize,
-        quality: this.selectedQualitySlug() ?? undefined,
+        quality: quality ?? undefined,
       })
       .subscribe({
         next: (res) => {
           if (requestId !== this.tracksRequestId) return;
           this.tracksList.set(res.results);
           this.tracksTotal.set(res.count);
+          this.tracksListQuality.set(quality);
           this.tracksLoading.set(false);
         },
         error: () => {
           if (requestId !== this.tracksRequestId) return;
+          // Never leave another quality's rows on screen: they could be selected and deleted.
+          if (this.tracksListQuality() !== quality) {
+            this.tracksList.set([]);
+            this.tracksTotal.set(0);
+            this.tracksListQuality.set(quality);
+          }
           this.tracksLoading.set(false);
         },
       });
@@ -820,6 +851,113 @@ export class RecitationDetailComponent implements OnInit {
 
   onTracksPageChange(page: number): void {
     this.tracksPage.set(page);
+    this.loadTracksPage(true);
+  }
+
+  toggleTrackSelection(trackId: number, checked: boolean): void {
+    if (!this.tracksSelectable()) return;
+    this.selectedTrackIds.update((current) => {
+      const next = new Set(current);
+      if (checked) next.add(trackId);
+      else next.delete(trackId);
+      return next;
+    });
+  }
+
+  togglePageTracksSelection(checked: boolean): void {
+    if (!this.tracksSelectable()) return;
+    const pageIds = this.tracksList().map((t) => t.id);
+    this.selectedTrackIds.update((current) => {
+      const next = new Set(current);
+      for (const id of pageIds) {
+        if (checked) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+  }
+
+  clearTrackSelection(): void {
+    this.trackSelectionGeneration++;
+    if (this.selectedTrackIds().size) this.selectedTrackIds.set(new Set());
+  }
+
+  /** Select every track of the current quality, on all pages. */
+  selectAllTracks(): void {
+    const rec = this.recitation();
+    if (!rec) return;
+    const quality = this.selectedQualitySlug();
+    const generation = this.trackSelectionGeneration;
+    this.selectAllTracksLoading.set(true);
+    this.recitationsService
+      .recitationTracksList({
+        recitation_slug: rec.slug ?? this.slug,
+        asset_id: rec.id,
+        page: 1,
+        page_size: SURAH_COUNT,
+        quality: quality ?? undefined,
+      })
+      .pipe(finalize(() => this.selectAllTracksLoading.set(false)))
+      .subscribe({
+        next: (res) => {
+          // The user may have cleared the selection or switched quality meanwhile.
+          if (generation !== this.trackSelectionGeneration) return;
+          if (this.selectedQualitySlug() !== quality) return;
+          this.selectedTrackIds.set(new Set(res.results.map((t) => t.id)));
+        },
+      });
+  }
+
+  confirmDeleteSelectedTracks(): void {
+    const rec = this.recitation();
+    const trackIds = [...this.selectedTrackIds()];
+    if (!rec || trackIds.length === 0) return;
+    const count = trackIds.length;
+    const bodyKey =
+      count >= this.tracksTotal()
+        ? 'ADMIN.RECITATIONS.TRACKS.BULK.CONFIRM_BODY_ALL'
+        : 'ADMIN.RECITATIONS.TRACKS.BULK.CONFIRM_BODY';
+    this.modal.confirm({
+      nzTitle: this.translate.instant('ADMIN.RECITATIONS.TRACKS.BULK.CONFIRM_TITLE', { count }),
+      nzContent: this.translate.instant(bodyKey, { count }),
+      nzOkText: this.translate.instant('ADMIN.RECITATIONS.TRACKS.BULK.CONFIRM_OK', { count }),
+      nzOkType: 'primary',
+      nzOkDanger: true,
+      nzCancelText: this.translate.instant('ADMIN.RECITATIONS.TRACKS.DELETE.CANCEL'),
+      nzDirection: this.translate.currentLang === 'ar' ? 'rtl' : 'ltr',
+      nzOnOk: () =>
+        new Promise<false | void>((resolve) => {
+          this.recitationsService
+            .recitationTracksDelete({ asset_id: rec.id, track_ids: trackIds })
+            .subscribe({
+              next: () => {
+                this.message.success(
+                  this.translate.instant('ADMIN.RECITATIONS.TRACKS.BULK.DELETE_OK', { count })
+                );
+                this.afterTracksDeleted(count);
+                resolve();
+              },
+              error: (err: unknown) => {
+                this.message.error(
+                  resolveApiErrorMessage(
+                    err,
+                    { fallbackKey: 'ADMIN.RECITATIONS.TRACKS.BULK.DELETE_ERROR' },
+                    this.translate
+                  )
+                );
+                resolve(false);
+              },
+            });
+        }),
+    });
+  }
+
+  /** Reload after a delete, stepping back a page when the current one is now past the end. */
+  private afterTracksDeleted(count: number): void {
+    const remaining = Math.max(0, this.tracksTotal() - count);
+    const lastPage = Math.max(1, Math.ceil(remaining / this.tracksPageSize));
+    if (this.tracksPage() > lastPage) this.tracksPage.set(lastPage);
+    this.reloadQualitiesSilent();
     this.loadTracksPage();
   }
 
@@ -1296,13 +1434,16 @@ export class RecitationDetailComponent implements OnInit {
                 this.message.success(
                   this.translate.instant('ADMIN.RECITATIONS.TRACKS.MESSAGES.DELETE_OK')
                 );
-                this.reloadQualitiesSilent();
-                this.loadTracksPage();
+                this.afterTracksDeleted(1);
                 resolve();
               },
-              error: () => {
+              error: (err: unknown) => {
                 this.message.error(
-                  this.translate.instant('ADMIN.RECITATIONS.TRACKS.MESSAGES.DELETE_ERROR')
+                  resolveApiErrorMessage(
+                    err,
+                    { fallbackKey: 'ADMIN.RECITATIONS.TRACKS.MESSAGES.DELETE_ERROR' },
+                    this.translate
+                  )
                 );
                 resolve(false);
               },
