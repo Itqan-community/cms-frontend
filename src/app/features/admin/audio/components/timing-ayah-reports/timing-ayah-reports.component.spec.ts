@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import type { TrackIssue } from '../../models/audio-timestamps.models';
 import { TimingAyahReportsComponent } from './timing-ayah-reports.component';
 
@@ -32,7 +32,7 @@ describe('TimingAyahReportsComponent', () => {
   });
 
   function render(issues: TrackIssue[], canChangeStatus = true, busy: number[] = []) {
-    fixture.componentRef.setInput('ayahKey', '2:3');
+    fixture.componentRef.setInput('place', 'Al-Baqarah, ayah 3');
     fixture.componentRef.setInput('issues', issues);
     fixture.componentRef.setInput('canChangeStatus', canChangeStatus);
     fixture.componentRef.setInput('busyIds', new Set(busy));
@@ -49,6 +49,19 @@ describe('TimingAyahReportsComponent', () => {
     const link = items[0].querySelector('a.ayah-reports__open') as HTMLAnchorElement;
     expect(link.getAttribute('href')).toBe('/admin/issues/5');
     expect(link.getAttribute('target')).toBe('_blank');
+  });
+
+  it('names the ayah by its surah, not by a surah:ayah key', () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', {
+      ADMIN: { AUDIO: { TIMESTAMPS: { REPORTS: { TITLE: 'Reports on {{place}}' } } } },
+    });
+    translate.use('en');
+    render([PENDING]);
+
+    const title = el().querySelector('.ayah-reports__title')?.textContent ?? '';
+    expect(title).toContain('Al-Baqarah, ayah 3');
+    expect(title).not.toContain('2:3');
   });
 
   it('renders nothing when the ayah has no open reports', () => {

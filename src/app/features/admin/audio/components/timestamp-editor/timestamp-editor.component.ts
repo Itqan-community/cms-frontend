@@ -51,6 +51,7 @@ import type {
   TrackTimings,
 } from '../../models/audio-timestamps.models';
 import { IssuesService } from '../../../issues/services/issues.service';
+import { SURAHS_METADATA } from '../../../models/quran-metadata';
 import {
   clampView,
   followPlayhead,
@@ -560,6 +561,12 @@ export class TimestampEditorComponent implements OnInit {
   readonly reportCount = computed(() =>
     this.reportRows().reduce((sum, row) => sum + (row.openIssues ?? 0), 0)
   );
+
+  /** The panel ayah in words, by surah name, for the reports box. */
+  readonly panelPlace = computed(() => {
+    const number = this.panelRow()?.ayah.number;
+    return number == null ? null : this.ayahPlace(number, this.isRtl());
+  });
 
   /** The open reports on the ayah in the panel. */
   readonly panelReports = computed<readonly TrackIssue[]>(() => {
@@ -1868,6 +1875,7 @@ export class TimestampEditorComponent implements OnInit {
     this.modal.confirm({
       nzTitle: this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE_ALL_TITLE', {
         count: keys.length,
+        surah: this.surahName(),
       }),
       nzContent: this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE_ALL_CONTENT', {
         flagged,
@@ -1880,6 +1888,22 @@ export class TimestampEditorComponent implements OnInit {
           if (!(await this.review(keys.slice(i, i + REVIEW_BATCH), 'approved'))) break;
         }
       },
+    });
+  }
+
+  /** The track's surah by name in the interface language; its number if unknown. */
+  surahName(arabic = this.isRtl()): string {
+    const number = this.track()?.surah_number ?? 0;
+    const surah = SURAHS_METADATA[number - 1];
+    if (surah?.id !== number) return String(number);
+    return arabic ? surah.name_ar : surah.name_en;
+  }
+
+  /** "Al-Mulk, ayah 3" / "الملك، الآية ٣": how users read an ayah, not "67:3". */
+  ayahPlace(ayah: number, arabic = this.isRtl()): string {
+    return this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.REPORTS.PLACE', {
+      surah: this.surahName(arabic),
+      ayah: new Intl.NumberFormat(arabic ? 'ar-u-nu-arab' : 'en').format(ayah),
     });
   }
 
@@ -1902,6 +1926,9 @@ export class TimestampEditorComponent implements OnInit {
     try {
       const saved = await firstValueFrom(this.reportsApi.patch(issue.id, { status }));
       const now = saved.status as TrackIssue['status'];
+      const ayahKey = [...this.reportsByAyah()].find(([, list]) =>
+        list.some((i) => i.id === issue.id)
+      )?.[0];
       this.reportsByAyah.update((byAyah) => {
         const next = new Map(byAyah);
         for (const [key, list] of byAyah) {
@@ -1917,6 +1944,7 @@ export class TimestampEditorComponent implements OnInit {
       this.message.success(
         this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.REPORTS.STATUS_SAVED', {
           status: this.translate.instant(`ADMIN.ISSUES.STATUS.${now.toUpperCase()}`),
+          place: ayahKey ? this.ayahPlace(Number(ayahKey.split(':')[1])) : this.surahName(),
         })
       );
     } catch (error) {
