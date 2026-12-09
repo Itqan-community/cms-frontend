@@ -39,7 +39,7 @@
           @for (change of p.changes; track change.surah_number) {
             <li>
               <nz-tag [nzColor]="changeColor(change)">
-                <bdi>{{ i18n + '.SURAH' | translate: { n: change.surah_number } }}</bdi>
+                <bdi>{{ surahName(change.surah_number) }}</bdi>
                 · {{ changeLabel(change) }}
               </nz-tag>
             </li>
@@ -160,7 +160,7 @@
                   @for (change of changes; track change.surah_number) {
                     <li>
                       <nz-tag [nzColor]="changeColor(change)">
-                        <bdi>{{ i18n + '.SURAH' | translate: { n: change.surah_number } }}</bdi>
+                        <bdi>{{ surahName(change.surah_number) }}</bdi>
                         · {{ changeLabel(change) }}
                       </nz-tag>
                     </li>

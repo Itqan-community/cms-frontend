@@ -130,6 +130,13 @@ export function surahLabel(id: number, arabic: boolean): string {
   return `${id}. ${arabic ? surah.name_ar : surah.name_en}`;
 }
 
+/** A surah's name alone ("Al-Mulk" / "الملك"), for places that name a surah without its number. */
+export function surahName(id: number, arabic: boolean): string {
+  const surah = SURAHS_METADATA[id - 1];
+  if (surah?.id !== id) return String(id);
+  return arabic ? surah.name_ar : surah.name_en;
+}
+
 /**
  * Mapping of Juz number to its starting page in the standard 604-page Madani Mushaf.
  */

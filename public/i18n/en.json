@@ -1847,7 +1847,6 @@
         "SAVE": "Save",
         "EDIT": "Edit",
         "EDIT_TITLE": "Edit version {{name}}",
-        "SURAH": "Surah {{n}}",
         "CHANGE": {
           "ADDED": "added",
           "REMOVED": "removed",

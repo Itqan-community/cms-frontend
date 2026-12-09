@@ -31,6 +31,7 @@ import type {
   RecitationVersionBump,
 } from '../../models/recitation-versions.models';
 import { RecitationsService } from '../../services/recitations.service';
+import { surahName } from '../../../models/quran-metadata';
 import { VersionNumberFieldComponent } from '../../../components/version-number-field/version-number-field.component';
 
 const I18N = 'ADMIN.RECITATIONS.VERSIONS';
@@ -138,6 +139,11 @@ export class RecitationVersionsPanelComponent {
     const ar = version[`${field}_ar`];
     const en = version[`${field}_en`];
     return this.isArabic() ? ar || en : en || ar;
+  }
+
+  /** The surah's name in the UI language ("Al-Mulk" / "الملك"). */
+  surahName(surahNumber: number): string {
+    return surahName(surahNumber, this.isArabic());
   }
 
   changeLabel(change: RecitationSurahChange): string {
