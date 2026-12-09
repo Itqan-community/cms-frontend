@@ -2152,6 +2152,7 @@ describe('TimestampEditorComponent', () => {
       const options = modal.confirm.calls.mostRecent().args[0] as { nzTitle: string };
       expect(options.nzTitle).toContain('APPROVE_ALL_TITLE');
       expect(options.nzTitle).toContain('"count":2');
+      expect(options.nzTitle).toContain('"surah":"Al-Fatihah"');
       expect(timestamps.setReview).toHaveBeenCalledOnceWith(
         12,
         ['1:2', '1:3'],
@@ -2228,6 +2229,22 @@ describe('TimestampEditorComponent', () => {
       expect(component.panelReports().map((i) => i.id)).toEqual([6, 7]);
     });
 
+    it('names the panel ayah by surah name in the interface language', async () => {
+      await setup({ recitation: 'sample-recitation' }, { timings: THREE, issues: ISSUES() });
+      const translate = TestBed.inject(TranslateService);
+      spyOn(translate, 'instant').and.callFake(((key: string, params?: object) =>
+        params ? `${key} ${JSON.stringify(params)}` : key) as never);
+
+      component.selectAyah(component.reviewRows()[2]);
+
+      expect(component.panelPlace()).toBe(
+        'ADMIN.AUDIO.TIMESTAMPS.REPORTS.PLACE {"surah":"Al-Fatihah","ayah":"3"}'
+      );
+      expect(component.ayahPlace(3, true)).toBe(
+        'ADMIN.AUDIO.TIMESTAMPS.REPORTS.PLACE {"surah":"الفاتحة","ayah":"٣"}'
+      );
+    });
+
     it('steps through ayahs with reports, seeking and wrapping around', async () => {
       await setup({ recitation: 'sample-recitation' }, { timings: THREE, issues: ISSUES() });
       component.selectAyah(component.reviewRows()[0]);
@@ -2250,6 +2267,10 @@ describe('TimestampEditorComponent', () => {
       await component.setReportStatus({ issue: report(6), status: 'resolved' });
 
       expect(issues.patch).toHaveBeenCalledOnceWith(6, { status: 'resolved' });
+      const toast = (
+        TestBed.inject(NzMessageService) as jasmine.SpyObj<NzMessageService>
+      ).success.calls.mostRecent().args[0] as string;
+      expect(toast).not.toContain('1:3');
       expect(component.reviewRows()[2].openIssues).toBe(1);
       expect(component.reportBusy().has(6)).toBeFalse();
       const message = TestBed.inject(NzMessageService) as jasmine.SpyObj<NzMessageService>;

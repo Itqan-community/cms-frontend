@@ -1,12 +1,12 @@
 @if (issues().length > 0) {
   <section
     class="admin-panel ayah-reports"
-    [attr.aria-label]="'ADMIN.AUDIO.TIMESTAMPS.REPORTS.TITLE' | translate: { key: ayahKey() }"
+    [attr.aria-label]="'ADMIN.AUDIO.TIMESTAMPS.REPORTS.TITLE' | translate: { place: place() }"
   >
     <header class="ayah-reports__head">
       <ng-icon name="lucideMessageSquareText" aria-hidden="true" />
       <h3 class="ayah-reports__title">
-        {{ 'ADMIN.AUDIO.TIMESTAMPS.REPORTS.TITLE' | translate: { key: ayahKey() } }}
+        {{ 'ADMIN.AUDIO.TIMESTAMPS.REPORTS.TITLE' | translate: { place: place() } }}
       </h3>
       <span class="ayah-reports__count">{{ issues().length }}</span>
     </header>

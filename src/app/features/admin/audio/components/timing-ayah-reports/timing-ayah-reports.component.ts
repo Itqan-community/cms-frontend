@@ -25,7 +25,8 @@ export interface TrackIssueStatusChange {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TimingAyahReportsComponent {
-  readonly ayahKey = input<string | null>(null);
+  /** The ayah in words, by surah name (e.g. "Al-Mulk, ayah 3"). */
+  readonly place = input<string | null>(null);
   readonly issues = input<readonly TrackIssue[]>([]);
   readonly canChangeStatus = input(false);
   /** Reports whose status change is still in flight. */

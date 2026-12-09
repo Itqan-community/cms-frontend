@@ -736,7 +736,7 @@
             (approveNext)="approveAndNext()"
           />
           <app-timing-ayah-reports
-            [ayahKey]="panelRow()?.ayah?.ayahKey ?? null"
+            [place]="panelPlace()"
             [issues]="panelReports()"
             [canChangeStatus]="canChangeReportStatus()"
             [busyIds]="reportBusy()"
