@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { type Observable, firstValueFrom, fromEvent, takeUntil } from 'rxjs';
 import type {
+  RecitationTrackUploadFinishIn,
   RecitationTrackUploadFinishPart,
   RecitationTrackUploadRowState,
 } from '../models/recitation-tracks.models';
@@ -21,8 +22,15 @@ interface QueuedFileUpload {
   cbs: UploadOrchestratorCallbacks;
   signal: AbortSignal;
   qualityId?: number | null;
+  generation?: RecitationTrackGenerationOptions;
   done: () => void;
 }
+
+/** Sent with the upload finish call: whether and at which bitrates the server makes copies. */
+export type RecitationTrackGenerationOptions = Pick<
+  RecitationTrackUploadFinishIn,
+  'generate_lower_qualities' | 'generated_bitrates_kbps'
+>;
 
 function readStoredConcurrency(): number {
   try {
@@ -184,7 +192,8 @@ export class RecitationTracksUploadOrchestratorService {
     assetId: number,
     files: { filename: string; blob: File }[],
     cbs: UploadOrchestratorCallbacks,
-    qualityId?: number | null
+    qualityId?: number | null,
+    generation?: RecitationTrackGenerationOptions
   ): Promise<void> {
     const ac = new AbortController();
     this.activeRunControllers.add(ac);
@@ -194,7 +203,7 @@ export class RecitationTracksUploadOrchestratorService {
       const finished = files.map(
         (file) =>
           new Promise<void>((done) => {
-            this.pendingUploads.push({ assetId, file, cbs, signal, qualityId, done });
+            this.pendingUploads.push({ assetId, file, cbs, signal, qualityId, generation, done });
           })
       );
       this.startQueuedUploads();
@@ -228,9 +237,9 @@ export class RecitationTracksUploadOrchestratorService {
   }
 
   private async runQueuedUpload(job: QueuedFileUpload): Promise<void> {
-    const { assetId, file, cbs, signal, qualityId } = job;
+    const { assetId, file, cbs, signal, qualityId, generation } = job;
     try {
-      await this.uploadOneFile(assetId, file, cbs, signal, qualityId);
+      await this.uploadOneFile(assetId, file, cbs, signal, qualityId, generation);
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         cbs.onRowPatch(file.filename, { phase: 'cancelled', progress: 0, uploadedBytes: 0 });
@@ -249,13 +258,14 @@ export class RecitationTracksUploadOrchestratorService {
     file: { filename: string; blob: File },
     cbs: UploadOrchestratorCallbacks,
     globalSignal: AbortSignal,
-    qualityId?: number | null
+    qualityId?: number | null,
+    generation?: RecitationTrackGenerationOptions
   ): Promise<void> {
     const { filename } = file;
     const previous = this.perFileUploadChain.get(filename);
     const run = (async (): Promise<void> => {
       if (previous) await previous.catch(() => undefined);
-      await this.runSingleFileUpload(assetId, file, cbs, globalSignal, qualityId);
+      await this.runSingleFileUpload(assetId, file, cbs, globalSignal, qualityId, generation);
     })();
     this.perFileUploadChain.set(filename, run);
     try {
@@ -272,7 +282,8 @@ export class RecitationTracksUploadOrchestratorService {
     file: { filename: string; blob: File },
     cbs: UploadOrchestratorCallbacks,
     globalSignal: AbortSignal,
-    qualityId?: number | null
+    qualityId?: number | null,
+    generation?: RecitationTrackGenerationOptions
   ): Promise<void> {
     const { filename, blob } = file;
 
@@ -413,6 +424,7 @@ export class RecitationTracksUploadOrchestratorService {
             duration_ms: durationMs,
             size_bytes: blob.size,
             ...(qualityId != null ? { quality_id: qualityId } : {}),
+            ...(generation ?? {}),
           }),
           mergedSignal
         );

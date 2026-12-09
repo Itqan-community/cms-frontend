@@ -79,6 +79,47 @@ export interface RecitationTrackUploadFinishIn {
   duration_ms?: number | null;
   size_bytes?: number | null;
   quality_id?: number | null;
+  /** Make lower-bitrate copies on the server. Omitted: the recitation's default. */
+  generate_lower_qualities?: boolean;
+  /** MP3 bitrates for the copies. Omitted: the recitation's default. */
+  generated_bitrates_kbps?: number[];
+}
+
+/** Server state of the job that makes a source track's lower-bitrate copies. */
+export type RecitationTrackGenerationStatus =
+  | ''
+  | 'pending'
+  | 'running'
+  | 'done'
+  | 'skipped'
+  | 'failed';
+
+/** Bitrates (kbps) the server can generate, highest first. */
+export const GENERATED_BITRATE_CHOICES_KBPS: readonly number[] = [192, 128, 96, 64, 48, 32];
+/** Used when the recitation has no bitrates of its own (matches the backend default). */
+export const DEFAULT_GENERATED_BITRATES_KBPS: readonly number[] = [128, 64, 32];
+
+/** POST /portal/recitation-tracks/generate-qualities/ */
+export interface RecitationTrackGenerateQualitiesIn {
+  track_ids: number[];
+  bitrates_kbps?: number[];
+}
+
+export interface RecitationTrackGenerateQualitiesOut {
+  queued: number;
+  skipped_in_progress: number;
+}
+
+/** Fields shared by the API row and the table row for generated copies and their status. */
+export interface RecitationTrackGenerationFields {
+  bitrate_kbps?: number | null;
+  /** Set on a generated copy: the source track's id. */
+  generated_from_id?: number | null;
+  /** Generated copy: ms added to the source's timings (encoder padding). */
+  timing_offset_ms?: number;
+  generation_status?: RecitationTrackGenerationStatus;
+  generation_bitrates_kbps?: number[];
+  generation_error?: string;
 }
 
 export interface RecitationTrackUploadFinishOut {
@@ -89,6 +130,7 @@ export interface RecitationTrackUploadFinishOut {
   size_bytes: number;
   finished_at: string;
   key: string;
+  generation_status?: RecitationTrackGenerationStatus;
 }
 
 /** POST /portal/recitation-tracks/uploads/abort/ */
@@ -134,7 +176,7 @@ export interface RecitationTrackUploadRowState {
 /**
  * GET /portal/recitations/{recitation_slug}/recitation-tracks/ — single row (OpenAPI RecitationTrackOut).
  */
-export interface RecitationTrackOut extends TimingCoverage {
+export interface RecitationTrackOut extends TimingCoverage, RecitationTrackGenerationFields {
   id: number;
   surah_number: number;
   audio_url: string | null;
@@ -158,7 +200,9 @@ export interface PagedRecitationTrackOut {
 }
 
 /** Normalized row for the admin tracks table + audio preview. */
-export interface RecitationSurahTrackListItem extends TimingCoverage {
+export interface RecitationSurahTrackListItem
+  extends TimingCoverage,
+    RecitationTrackGenerationFields {
   id: number;
   asset_id: number;
   surah_number: number;
