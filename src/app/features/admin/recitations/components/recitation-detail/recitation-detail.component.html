@@ -188,7 +188,11 @@
             </div>
           }
 
-          @if (canUploadTiming()) {
+          @if (selectedQualityIsGenerated()) {
+            <p class="recitation-detail__timings-empty">
+              {{ 'ADMIN.RECITATIONS.GENERATED.TIMINGS_FOLLOW_SOURCE' | translate }}
+            </p>
+          } @else if (canUploadTiming()) {
             <div class="recitation-detail__timings-upload">
               <input
                 #timingsFileInput
@@ -285,7 +289,24 @@
           {{ 'ADMIN.RECITATIONS.TRACKS.SECTION_TITLE' | translate }}
         </h2>
 
-        @if (canUpdateRecitation()) {
+        @if (selectedQualityIsGenerated()) {
+          <nz-alert
+            nzType="info"
+            nzShowIcon
+            class="recitation-detail__generated-alert"
+            [nzMessage]="'ADMIN.RECITATIONS.GENERATED.QUALITY_ALERT_TITLE' | translate"
+            [nzDescription]="
+              'ADMIN.RECITATIONS.GENERATED.QUALITY_ALERT_BODY'
+                | translate
+                  : {
+                      source: selectedQualitySource() ? qualityLabel(selectedQualitySource()!) : '',
+                      kbps: selectedQuality()?.generated_bitrate_kbps ?? '',
+                    }
+            "
+          />
+        }
+
+        @if (canUpdateRecitation() && !selectedQualityIsGenerated()) {
           <div class="recitation-detail__tracks-upload">
             <input
               #mp3Input
@@ -344,6 +365,56 @@
                 >
                   <ng-icon name="lucideX" />
                   {{ 'ADMIN.RECITATIONS.TRACKS.CLEAR' | translate }}
+                </button>
+              }
+            </div>
+            <div
+              class="recitation-detail__generate"
+              role="group"
+              [attr.aria-label]="'ADMIN.RECITATIONS.GENERATED.OPTION_LABEL' | translate"
+            >
+              <span
+                nz-checkbox
+                [nzChecked]="generateCopies()"
+                (nzCheckedChange)="generateCopies.set($event)"
+                [nzDisabled]="hasInFlightUploadRows()"
+              >
+                {{ 'ADMIN.RECITATIONS.GENERATED.OPTION_LABEL' | translate }}
+              </span>
+              <ng-icon
+                name="lucideInfo"
+                class="recitation-detail__concurrency-info"
+                tabindex="0"
+                role="img"
+                nz-tooltip
+                [nzTooltipTitle]="'ADMIN.RECITATIONS.GENERATED.OPTION_HINT' | translate"
+                [attr.aria-label]="'ADMIN.RECITATIONS.GENERATED.OPTION_HINT' | translate"
+              />
+              @if (generateCopies()) {
+                <div class="recitation-detail__generate-bitrates">
+                  @for (kbps of generatedBitrateChoices; track kbps) {
+                    <span
+                      nz-checkbox
+                      [nzChecked]="isGenerateBitrateChecked(kbps)"
+                      (nzCheckedChange)="toggleGenerateBitrate(kbps, $event)"
+                      [nzDisabled]="hasInFlightUploadRows()"
+                    >
+                      {{ 'ADMIN.RECITATIONS.GENERATED.KBPS' | translate: { kbps: kbps } }}
+                    </span>
+                  }
+                </div>
+              }
+              @if (generationDefaultsChanged()) {
+                <button
+                  nz-button
+                  nzType="link"
+                  nzSize="small"
+                  type="button"
+                  [nzLoading]="generationDefaultsSaving()"
+                  [disabled]="generateCopies() && generateBitrates().length === 0"
+                  (click)="saveGenerationDefaults()"
+                >
+                  {{ 'ADMIN.RECITATIONS.GENERATED.SAVE_AS_DEFAULT' | translate }}
                 </button>
               }
             </div>
@@ -638,6 +709,41 @@
                     <span class="admin-mono">{{
                       track.filename ?? ('COMMON.EM_DASH' | translate)
                     }}</span>
+                    @if (track.generated_from_id) {
+                      <nz-tag
+                        nzColor="purple"
+                        class="recitation-detail__generation-tag"
+                        [nz-tooltip]="
+                          'ADMIN.RECITATIONS.GENERATED.OFFSET_HINT'
+                            | translate: { ms: track.timing_offset_ms ?? 0 }
+                        "
+                      >
+                        {{
+                          'ADMIN.RECITATIONS.GENERATED.GENERATED_TAG'
+                            | translate: { kbps: track.bitrate_kbps ?? '' }
+                        }}
+                      </nz-tag>
+                    } @else if (isGenerationInProgress(track)) {
+                      <nz-tag nzColor="processing" class="recitation-detail__generation-tag">
+                        <ng-icon name="lucideLoader" class="recitation-detail__spin" />
+                        {{ 'ADMIN.RECITATIONS.GENERATED.STATUS_GENERATING' | translate }}
+                      </nz-tag>
+                    } @else if (track.generation_status === 'failed') {
+                      <nz-tag
+                        nzColor="error"
+                        class="recitation-detail__generation-tag"
+                        [nz-tooltip]="track.generation_error || null"
+                      >
+                        {{ 'ADMIN.RECITATIONS.GENERATED.STATUS_FAILED' | translate }}
+                      </nz-tag>
+                    } @else if (track.generation_status === 'skipped') {
+                      <nz-tag
+                        class="recitation-detail__generation-tag"
+                        [nz-tooltip]="'ADMIN.RECITATIONS.GENERATED.STATUS_SKIPPED_HINT' | translate"
+                      >
+                        {{ 'ADMIN.RECITATIONS.GENERATED.STATUS_SKIPPED' | translate }}
+                      </nz-tag>
+                    }
                   </td>
                   <td>{{ formatDurationMs(track.duration_ms) }}</td>
                   <td>{{ formatBytes(track.size_bytes) }}</td>
@@ -657,7 +763,21 @@
                     }
                   </td>
                   <td>
-                    @if (canUploadTiming()) {
+                    @if (canUpdateRecitation() && track.generation_status === 'failed') {
+                      <button
+                        nz-button
+                        nzType="text"
+                        type="button"
+                        class="action-icon"
+                        [nzLoading]="retryingGenerationTrackIds().has(track.id)"
+                        [attr.title]="'ADMIN.RECITATIONS.GENERATED.RETRY' | translate"
+                        [attr.aria-label]="'ADMIN.RECITATIONS.GENERATED.RETRY' | translate"
+                        (click)="retryGeneration(track)"
+                      >
+                        <ng-icon name="lucideRotateCw" />
+                      </button>
+                    }
+                    @if (canUploadTiming() && !track.generated_from_id) {
                       <button
                         nz-button
                         nzType="text"
