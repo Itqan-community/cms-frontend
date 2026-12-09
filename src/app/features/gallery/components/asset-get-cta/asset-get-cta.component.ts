@@ -26,6 +26,8 @@ export class AssetGetCtaComponent {
   readonly package = input<AssetPackage | null>(null);
   /** The language picked on the page. */
   readonly language = input<string | null>(null);
+  /** The shelf address of a community package; null for official assets. */
+  readonly shelf = input<string | null>(null);
 
   readonly apiDocsUrl = environment.API_DOCS_URL;
   readonly cliUrl = QURAN_PM_URL;

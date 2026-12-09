@@ -54,6 +54,7 @@
               [layoutName]="asset()!.mushaf_layout?.name ?? null"
             />
             <app-timing-level-badge [level]="asset()!.timing_level" />
+            <app-community-badge [shelf]="asset()!.shelf" />
             @if (asset()!.is_open_access) {
               <nz-tag nzColor="green">{{ 'GALLERY.OPEN_ACCESS_BADGE' | translate }}</nz-tag>
             }
@@ -185,6 +186,7 @@
               [category]="asset()!.category"
               [package]="asset()!.package ?? null"
               [language]="selectedLanguage()"
+              [shelf]="asset()!.shelf?.address ?? null"
             />
           </div>
         </div>
