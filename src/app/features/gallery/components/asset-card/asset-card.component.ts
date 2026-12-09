@@ -8,6 +8,7 @@ import { assetKindIcon } from '../../../../core/enums/categories.enum';
 import { AssetTemplateBadgeComponent } from '../../../../shared/components/asset-template-badge/asset-template-badge.component';
 import { LicenseTagComponent } from '../../../../shared/components/license-tag/license-tag.component';
 import { TimingLevelBadgeComponent } from '../../../../shared/components/timing-level-badge/timing-level-badge.component';
+import { CommunityBadgeComponent } from '../../../../shared/components/community-badge/community-badge.component';
 import { Asset } from '../../models/assets.model';
 
 @Component({
@@ -21,6 +22,7 @@ import { Asset } from '../../models/assets.model';
     NgIcon,
     NzTagModule,
     TimingLevelBadgeComponent,
+    CommunityBadgeComponent,
   ],
   styleUrl: './asset-card.component.less',
   template: `
@@ -55,8 +57,9 @@ import { Asset } from '../../models/assets.model';
             </div>
           </div>
           <div class="button-container">
-            @if (asset().is_open_access || asset().timing_level) {
+            @if (asset().is_open_access || asset().timing_level || asset().shelf) {
               <div class="asset-card__access-row">
+                <app-community-badge [shelf]="asset().shelf" />
                 @if (asset().is_open_access) {
                   <nz-tag nzColor="green">{{ 'GALLERY.OPEN_ACCESS_BADGE' | translate }}</nz-tag>
                 }

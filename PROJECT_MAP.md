@@ -81,6 +81,7 @@ User Browser
 ```
 1. Gallery page: GET /cms-api/assets/?category=&search=&license_code=
    - cards tag open-access assets, and timed recitations with their `timing_level` (`TimingLevelBadgeComponent`: "توقيت لكل آية" / "Timed per ayah"; also on the asset detail title row)
+   - community packages (asset `shelf` set: on a publisher's shelf, not reviewed by Itqan) get an orange "Community" pill (`CommunityBadgeComponent`) on the card and the detail title row; their install command is `quran-pm add <owner>/<shelf>/<slug>`
 2. Asset detail: GET /cms-api/assets/{id}/  (includes is_open_access, access_status)
 3. No download in the gallery. "Use this asset" card: recitations -> public API docs (API_DOCS_URL);
    other assets -> `quran-pm add <slug> [--language]` + copy (when `package` is set) + quran-pm CLI link,
