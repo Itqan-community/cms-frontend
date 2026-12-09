@@ -2092,4 +2092,82 @@ describe('TimestampEditorComponent', () => {
       }
     });
   });
+  describe('approve all (B38)', () => {
+    /** 1:1 approved, 1:2 flagged, 1:3 unreviewed, 1:4 untimed. */
+    const MIXED: TrackTimings = {
+      ...TIMINGS,
+      ayahs: [
+        { ...timingAyah(1, 0, 9_000), reviewStatus: 'approved' },
+        { ...timingAyah(2, 10_000, 19_000), reviewStatus: 'flagged' },
+        timingAyah(3, 20_000, 29_000),
+        timingAyah(4, null, null),
+      ],
+    };
+
+    const reviewOk = (keys: string[]) =>
+      of({
+        ayahs: keys.map((k) => ({
+          ayahKey: k,
+          reviewStatus: 'approved' as const,
+          reviewedBy: 'Me',
+          reviewedAt: 't',
+        })),
+        reviewedCount: 3,
+        timedCount: 3,
+      });
+
+    it('confirms with how many will change and approves every timed ayah not yet approved', async () => {
+      await setup({ recitation: 'sample-recitation' }, { timings: MIXED });
+      timestamps.setReview.and.callFake((_id, keys) => reviewOk(keys));
+      let done: Promise<void> = Promise.resolve();
+      modal.confirm.and.callFake(((options: { nzOnOk: () => Promise<void> }) => {
+        done = options.nzOnOk();
+        return {} as never;
+      }) as never);
+      const translate = TestBed.inject(TranslateService);
+      spyOn(translate, 'instant').and.callFake(((key: string, params?: object) =>
+        params ? `${key} ${JSON.stringify(params)}` : key) as never);
+
+      component.approveAll();
+      await done;
+
+      const options = modal.confirm.calls.mostRecent().args[0] as { nzTitle: string };
+      expect(options.nzTitle).toContain('APPROVE_ALL_TITLE');
+      expect(options.nzTitle).toContain('"count":2');
+      expect(timestamps.setReview).toHaveBeenCalledOnceWith(
+        12,
+        ['1:2', '1:3'],
+        'approved',
+        'rev-1'
+      );
+      expect(component.reviewedCount()).toBe(3);
+      expect(component.reviewedPercent()).toBe(100);
+    });
+
+    it('needs no waveform: suspects are approved too', async () => {
+      await setup({ recitation: 'sample-recitation' }, { timings: MIXED });
+      component.peaks.set(null);
+
+      component.approveAll();
+
+      expect(modal.confirm).toHaveBeenCalled();
+    });
+
+    it('asks nothing when every timed ayah is already approved', async () => {
+      await setup(
+        { recitation: 'sample-recitation' },
+        {
+          timings: {
+            ...TIMINGS,
+            ayahs: [{ ...timingAyah(1, 0, 9_000), reviewStatus: 'approved' }],
+          },
+        }
+      );
+
+      component.approveAll();
+
+      expect(component.approveAllCount()).toBe(0);
+      expect(modal.confirm).not.toHaveBeenCalled();
+    });
+  });
 });
