@@ -605,7 +605,7 @@
                     nzWidth="48px"
                     [nzChecked]="pageTracksChecked()"
                     [nzIndeterminate]="pageTracksIndeterminate()"
-                    [nzDisabled]="tracksList().length === 0"
+                    [nzDisabled]="tracksList().length === 0 || !tracksSelectable()"
                     [nzLabel]="'ADMIN.RECITATIONS.TRACKS.BULK.SELECT_PAGE' | translate"
                     (nzCheckedChange)="togglePageTracksSelection($event)"
                   ></th>
@@ -625,6 +625,7 @@
                   @if (canDeleteRecitation()) {
                     <td
                       [nzChecked]="selectedTrackIds().has(track.id)"
+                      [nzDisabled]="!tracksSelectable()"
                       [nzLabel]="
                         'ADMIN.RECITATIONS.TRACKS.BULK.SELECT_TRACK'
                           | translate: { surah: track.surah_number }
