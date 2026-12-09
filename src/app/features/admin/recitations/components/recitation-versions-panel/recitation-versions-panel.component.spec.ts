@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalService } from 'ng-zorro-antd/modal';
 import { of, throwError } from 'rxjs';
@@ -164,6 +164,24 @@ describe('RecitationVersionsPanelComponent', () => {
 
     expect(service.recitationVersionRestore).toHaveBeenCalledWith('rec', 'default', 1);
     expect(restored).toHaveBeenCalled();
+  });
+
+  it('names changed surahs by name in the UI language, not by number', () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.use('en');
+    const fixture = create();
+    let text = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="versions-pending"]'
+    )!.textContent!;
+    expect(text).toContain('Al-Baqarah');
+    expect(text).not.toContain('Surah 2');
+
+    translate.use('ar');
+    fixture.detectChanges();
+    text = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="versions-pending"]'
+    )!.textContent!;
+    expect(text).toContain('البقرة');
   });
 
   it('loads and toggles the changes of one version', () => {
