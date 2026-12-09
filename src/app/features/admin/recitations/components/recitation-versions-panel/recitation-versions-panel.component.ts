@@ -101,11 +101,6 @@ export class RecitationVersionsPanelComponent {
 
   readonly hasChanges = computed(() => (this.pending()?.changes.length ?? 0) > 0);
   readonly hasVersions = computed(() => this.versions().length > 0);
-  readonly publishNumber = computed(() => {
-    const p = this.pending();
-    if (!p) return '';
-    return this.bump() === 'major' ? p.next_major : p.next_minor;
-  });
 
   constructor() {
     effect(() => {
