@@ -1,0 +1,275 @@
+<div class="shelves-page admin-list-page">
+  <div class="admin-list-header">
+    <div class="admin-list-header__text">
+      <h2 class="admin-list-header__title">
+        {{ 'ADMIN.SHELVES.TITLE' | translate }}
+        @if (!loading()) {
+          <app-admin-title-count [count]="list().length" />
+        }
+      </h2>
+      <p class="admin-list-header__subtitle">{{ 'ADMIN.SHELVES.SUBTITLE' | translate }}</p>
+    </div>
+    @if (canManage()) {
+      <button
+        nz-button
+        nzType="primary"
+        class="admin-add-btn"
+        type="button"
+        data-testid="shelves-create"
+        (click)="openCreate()"
+      >
+        <ng-icon name="lucidePlus" aria-hidden="true" />
+        {{ 'ADMIN.SHELVES.CREATE_BUTTON' | translate }}
+      </button>
+    }
+  </div>
+
+  @if (loadError(); as reason) {
+    <nz-alert nzType="error" [nzMessage]="reason" nzShowIcon class="shelves-page__alert" />
+  }
+
+  <div class="admin-table-wrap">
+    <nz-spin [nzSpinning]="loading()">
+      <nz-table
+        #shelvesTable
+        [nzData]="list()"
+        [nzFrontPagination]="false"
+        [nzShowPagination]="false"
+        nzSize="middle"
+        [nzNoResult]="emptyTpl"
+      >
+        <thead>
+          <tr>
+            <th>{{ 'ADMIN.SHELVES.COLUMNS.ADDRESS' | translate }}</th>
+            <th>{{ 'ADMIN.SHELVES.COLUMNS.NAME' | translate }}</th>
+            <th nzWidth="120px">{{ 'ADMIN.SHELVES.COLUMNS.PACKAGES' | translate }}</th>
+            <th nzWidth="160px">{{ 'ADMIN.SHELVES.COLUMNS.ACTIONS' | translate }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (shelf of shelvesTable.data; track shelf.id) {
+            <tr class="admin-list-row" [attr.data-shelf]="shelf.address">
+              <td>
+                <code dir="ltr">{{ shelf.address }}</code>
+                @if (shelf.is_suspended) {
+                  <nz-tag nzColor="red" class="shelves-page__suspended">
+                    {{ 'ADMIN.SHELVES.SUSPENDED' | translate }}
+                  </nz-tag>
+                }
+              </td>
+              <td class="admin-list-name">{{ shelf.name }}</td>
+              <td>{{ shelf.package_count }}</td>
+              <td>
+                <div class="shelves-page__actions">
+                  <button nz-button nzSize="small" type="button" (click)="openShelf(shelf)">
+                    <ng-icon name="lucideSquarePen" aria-hidden="true" />
+                    {{
+                      (canManage() ? 'ADMIN.SHELVES.ACTIONS.EDIT' : 'ADMIN.SHELVES.ACTIONS.VIEW')
+                        | translate
+                    }}
+                  </button>
+                  @if (canManage()) {
+                    <button
+                      nz-button
+                      nzDanger
+                      nzSize="small"
+                      type="button"
+                      [nzLoading]="deletingId() === shelf.id"
+                      [attr.aria-label]="'ADMIN.SHELVES.ACTIONS.DELETE' | translate"
+                      (click)="confirmDelete(shelf)"
+                    >
+                      <ng-icon name="lucideTrash2" aria-hidden="true" />
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </nz-table>
+    </nz-spin>
+  </div>
+
+  <ng-template #emptyTpl>
+    <nz-empty [nzNotFoundContent]="'ADMIN.SHELVES.EMPTY' | translate" />
+  </ng-template>
+</div>
+
+<nz-modal
+  [nzVisible]="createVisible()"
+  [nzTitle]="'ADMIN.SHELVES.CREATE_TITLE' | translate"
+  [nzOkText]="'ADMIN.SHELVES.ACTIONS.CREATE' | translate"
+  [nzCancelText]="'ADMIN.SHELVES.ACTIONS.CANCEL' | translate"
+  [nzOkLoading]="creating()"
+  (nzOnOk)="submitCreate()"
+  (nzOnCancel)="closeCreate()"
+>
+  <ng-container *nzModalContent>
+    <form nz-form nzLayout="vertical" [formGroup]="createForm" (ngSubmit)="submitCreate()">
+      <nz-form-item>
+        <nz-form-label nzRequired nzFor="shelf-slug">
+          {{ 'ADMIN.SHELVES.FIELDS.SLUG' | translate }}
+        </nz-form-label>
+        <nz-form-control
+          [nzErrorTip]="'ADMIN.SHELVES.FIELDS.SLUG_INVALID' | translate"
+          [nzExtra]="'ADMIN.SHELVES.FIELDS.SLUG_HINT' | translate"
+        >
+          <input nz-input id="shelf-slug" dir="ltr" formControlName="slug" maxlength="40" />
+        </nz-form-control>
+      </nz-form-item>
+      <nz-form-item>
+        <nz-form-label nzRequired nzFor="shelf-name">
+          {{ 'ADMIN.SHELVES.FIELDS.NAME' | translate }}
+        </nz-form-label>
+        <nz-form-control [nzErrorTip]="'ADMIN.SHELVES.FIELDS.NAME_REQUIRED' | translate">
+          <input nz-input id="shelf-name" formControlName="name" maxlength="100" />
+        </nz-form-control>
+      </nz-form-item>
+      <nz-form-item>
+        <nz-form-label nzFor="shelf-description">
+          {{ 'ADMIN.SHELVES.FIELDS.DESCRIPTION' | translate }}
+        </nz-form-label>
+        <nz-form-control>
+          <textarea
+            nz-input
+            id="shelf-description"
+            rows="3"
+            formControlName="description"
+          ></textarea>
+        </nz-form-control>
+      </nz-form-item>
+    </form>
+  </ng-container>
+</nz-modal>
+
+<nz-drawer
+  [nzVisible]="open() !== null"
+  [nzWidth]="560"
+  [nzTitle]="open()?.address ?? ''"
+  [nzFooter]="canManage() ? drawerFooter : undefined"
+  (nzOnClose)="close()"
+>
+  <ng-container *nzDrawerContent>
+    <nz-spin [nzSpinning]="detailLoading()">
+      @if (open(); as shelf) {
+        @if (shelf.is_suspended) {
+          <nz-alert
+            nzType="error"
+            nzShowIcon
+            class="shelves-page__alert"
+            [nzMessage]="'ADMIN.SHELVES.SUSPENDED_TITLE' | translate"
+            [nzDescription]="shelf.suspension_reason"
+          />
+        }
+        <p class="shelves-page__hint">{{ 'ADMIN.SHELVES.COMMUNITY_HINT' | translate }}</p>
+
+        <form nz-form nzLayout="vertical" [formGroup]="editForm" (ngSubmit)="save()">
+          <nz-form-item>
+            <nz-form-label nzRequired nzFor="shelf-edit-name">
+              {{ 'ADMIN.SHELVES.FIELDS.NAME' | translate }}
+            </nz-form-label>
+            <nz-form-control [nzErrorTip]="'ADMIN.SHELVES.FIELDS.NAME_REQUIRED' | translate">
+              <input
+                nz-input
+                id="shelf-edit-name"
+                formControlName="name"
+                maxlength="100"
+                [readonly]="!canManage()"
+              />
+            </nz-form-control>
+          </nz-form-item>
+          <nz-form-item>
+            <nz-form-label nzFor="shelf-edit-description">
+              {{ 'ADMIN.SHELVES.FIELDS.DESCRIPTION' | translate }}
+            </nz-form-label>
+            <nz-form-control>
+              <textarea
+                nz-input
+                id="shelf-edit-description"
+                rows="3"
+                formControlName="description"
+                [readonly]="!canManage()"
+              ></textarea>
+            </nz-form-control>
+          </nz-form-item>
+        </form>
+
+        <h3 class="shelves-page__section-title">
+          {{ 'ADMIN.SHELVES.ASSETS_TITLE' | translate }}
+          <nz-tag>{{ shelf.assets.length }}</nz-tag>
+        </h3>
+        @if (canManage() && !shelf.is_suspended) {
+          <div class="shelves-page__add">
+            <nz-select
+              class="shelves-page__add-select"
+              nzShowSearch
+              nzAllowClear
+              [nzPlaceHolder]="'ADMIN.SHELVES.ADD_ASSET_PLACEHOLDER' | translate"
+              [nzNotFoundContent]="'ADMIN.SHELVES.NO_AVAILABLE_ASSETS' | translate"
+              [ngModel]="assetToAdd()"
+              (ngModelChange)="assetToAdd.set($event)"
+            >
+              @for (asset of available(); track asset.id) {
+                <nz-option [nzValue]="asset.id" [nzLabel]="asset.name + ' (' + asset.slug + ')'" />
+              }
+            </nz-select>
+            <button
+              nz-button
+              type="button"
+              data-testid="shelves-add-asset"
+              [disabled]="assetToAdd() === null"
+              [nzLoading]="movingAssetId() !== null && movingAssetId() === assetToAdd()"
+              (click)="addAsset()"
+            >
+              {{ 'ADMIN.SHELVES.ACTIONS.ADD_ASSET' | translate }}
+            </button>
+          </div>
+        }
+        @if (shelf.assets.length === 0) {
+          <nz-empty [nzNotFoundContent]="'ADMIN.SHELVES.NO_ASSETS' | translate" />
+        }
+        <ul class="shelves-page__assets">
+          @for (asset of shelf.assets; track asset.id) {
+            <li class="shelves-page__asset" [attr.data-asset]="asset.slug">
+              <div>
+                <div class="shelves-page__asset-name">{{ asset.name }}</div>
+                <code dir="ltr" class="shelves-page__command">{{
+                  installCommand(shelf, asset.slug)
+                }}</code>
+              </div>
+              @if (canManage() && !shelf.is_suspended) {
+                <button
+                  nz-button
+                  nzSize="small"
+                  type="button"
+                  [nzLoading]="movingAssetId() === asset.id"
+                  (click)="removeAsset(asset)"
+                >
+                  {{ 'ADMIN.SHELVES.ACTIONS.REMOVE_ASSET' | translate }}
+                </button>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </nz-spin>
+  </ng-container>
+</nz-drawer>
+
+<ng-template #drawerFooter>
+  <div class="shelves-page__footer">
+    <button nz-button type="button" (click)="close()">
+      {{ 'ADMIN.SHELVES.ACTIONS.CANCEL' | translate }}
+    </button>
+    <button
+      nz-button
+      nzType="primary"
+      type="button"
+      data-testid="shelves-save"
+      [nzLoading]="saving()"
+      (click)="save()"
+    >
+      {{ 'ADMIN.SHELVES.ACTIONS.SAVE' | translate }}
+    </button>
+  </div>
+</ng-template>
