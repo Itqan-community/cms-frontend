@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
-import { NEVER, Observable, from, of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { NEVER, Observable, from, of, throwError } from 'rxjs';
 import {
   RECITATION_TRACKS_CHUNK_SIZE,
   RECITATION_TRACKS_CONCURRENCY_STORAGE_KEY,
@@ -32,6 +33,8 @@ describe('RecitationTracksUploadOrchestratorService', () => {
   let finishBodies: Record<string, unknown>[];
   /** When set, the multipart abort request never answers. */
   let hangAbort: boolean;
+  /** When set, `upload/start` fails with this error. */
+  let failStart: HttpErrorResponse | null;
 
   const file = (name: string): { filename: string; blob: File } => ({
     filename: name,
@@ -52,23 +55,26 @@ describe('RecitationTracksUploadOrchestratorService', () => {
     abortedUploads = [];
     hangAbort = false;
     finishBodies = [];
+    failStart = null;
 
     const recitationsService = {
       recitationTracksUploadStart: (body: { filename: string }) =>
-        hangStart
-          ? trackStuckStart(body.filename)
-          : from(
-              new Promise<{ key: string; upload_id: string; surah_number: number }>((resolve) => {
-                startedFilenames.push(body.filename);
-                activeFiles++;
-                maxActiveFiles = Math.max(maxActiveFiles, activeFiles);
-                pendingStarts.push({
-                  filename: body.filename,
-                  release: () =>
-                    resolve({ key: `k-${body.filename}`, upload_id: 'u', surah_number: 1 }),
-                });
-              })
-            ),
+        failStart
+          ? throwError(() => failStart)
+          : hangStart
+            ? trackStuckStart(body.filename)
+            : from(
+                new Promise<{ key: string; upload_id: string; surah_number: number }>((resolve) => {
+                  startedFilenames.push(body.filename);
+                  activeFiles++;
+                  maxActiveFiles = Math.max(maxActiveFiles, activeFiles);
+                  pendingStarts.push({
+                    filename: body.filename,
+                    release: () =>
+                      resolve({ key: `k-${body.filename}`, upload_id: 'u', surah_number: 1 }),
+                  });
+                })
+              ),
       recitationTracksUploadSignPart: () =>
         hangSignPart ? NEVER : of({ url: 'https://r2.test/part' }),
       recitationTracksUploadFinish: (body: Record<string, unknown>) => {
@@ -152,6 +158,29 @@ describe('RecitationTracksUploadOrchestratorService', () => {
         quality_id: 9,
         generate_lower_qualities: true,
         generated_bitrates_kbps: [64, 32],
+      })
+    );
+  });
+
+  it('shows the backend message on the row when the upload cannot start', async () => {
+    setup(null);
+    cbs.onRowPatch.calls.reset();
+    failStart = new HttpErrorResponse({
+      status: 503,
+      error: {
+        error_name: 'upload_storage_unavailable',
+        message: 'File storage is not set up on this server, so audio files cannot be uploaded.',
+      },
+    });
+
+    await service.uploadAllFiles(1, [file('001.mp3')], cbs, 9);
+
+    expect(cbs.onRowPatch).toHaveBeenCalledWith(
+      '001.mp3',
+      jasmine.objectContaining({
+        phase: 'failed',
+        errorMessage:
+          'File storage is not set up on this server, so audio files cannot be uploaded.',
       })
     );
   });

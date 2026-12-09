@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { type Observable, firstValueFrom, fromEvent, takeUntil } from 'rxjs';
@@ -7,6 +8,7 @@ import type {
   RecitationTrackUploadRowState,
 } from '../models/recitation-tracks.models';
 import { RecitationsService } from './recitations.service';
+import { resolveApiErrorMessage } from '../../../../shared/utils/api-error-resolver.util';
 
 export const RECITATION_TRACKS_CHUNK_SIZE = 8 * 1024 * 1024;
 /** How many files may upload at once; the user picks one, remembered per browser. */
@@ -468,6 +470,13 @@ export class RecitationTracksUploadOrchestratorService {
   private formatUploadError(err: unknown): string {
     if (err instanceof DOMException && err.name === 'AbortError') {
       return this.translate.instant('ADMIN.RECITATIONS.TRACKS.UPLOAD_ERRORS.CANCELLED');
+    }
+    if (err instanceof HttpErrorResponse) {
+      return resolveApiErrorMessage(
+        err,
+        { fallbackKey: 'ADMIN.RECITATIONS.TRACKS.UPLOAD_ERRORS.GENERIC' },
+        this.translate
+      );
     }
     const msg = err instanceof Error ? err.message : String(err);
     const r2Match = /^R2 responded (\d+)$/.exec(msg);
