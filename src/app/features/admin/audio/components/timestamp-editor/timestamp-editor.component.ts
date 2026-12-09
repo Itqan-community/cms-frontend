@@ -599,6 +599,8 @@ export class TimestampEditorComponent implements OnInit {
   readonly nonSuspectUnreviewed = computed(() =>
     this.reviewRows().filter((r) => r.ayah.reviewStatus === 'unreviewed' && !r.suspect)
   );
+  /** Timed ayahs "approve all" would change: every one not approved yet, suspects and flags included. */
+  readonly approveAllCount = computed(() => this.timedCount() - this.reviewedCount());
 
   /** The ayah under the playhead; a pause belongs to the ayah before it. */
   readonly playingAyahKey = computed(() => {
@@ -1788,6 +1790,36 @@ export class TimestampEditorComponent implements OnInit {
         'ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE_NON_SUSPECTS_CONTENT'
       ),
       nzOkText: this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE'),
+      nzDirection: this.isRtl() ? 'rtl' : 'ltr',
+      nzOnOk: async () => {
+        for (let i = 0; i < keys.length; i += REVIEW_BATCH) {
+          if (!(await this.review(keys.slice(i, i + REVIEW_BATCH), 'approved'))) break;
+        }
+      },
+    });
+  }
+
+  /**
+   * Approves every timed ayah of the track not approved yet, suspects and flagged ones included
+   * (B38). Unlike approving the non-suspects, it needs no sound check: the reviewer decides.
+   */
+  approveAll(): void {
+    const rows = this.reviewRows().filter(
+      (r) => r.ayah.startMs != null && r.ayah.reviewStatus !== 'approved'
+    );
+    if (rows.length === 0 || !this.canEdit()) return;
+    const keys = rows.map((r) => r.ayah.ayahKey);
+    const flagged = rows.filter((r) => r.ayah.reviewStatus === 'flagged').length;
+    const suspects = rows.filter((r) => r.suspect).length;
+    this.modal.confirm({
+      nzTitle: this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE_ALL_TITLE', {
+        count: keys.length,
+      }),
+      nzContent: this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE_ALL_CONTENT', {
+        flagged,
+        suspects,
+      }),
+      nzOkText: this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE_ALL'),
       nzDirection: this.isRtl() ? 'rtl' : 'ltr',
       nzOnOk: async () => {
         for (let i = 0; i < keys.length; i += REVIEW_BATCH) {

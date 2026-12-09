@@ -2867,7 +2867,12 @@
           "SEVERITY": "How likely it needs a fix: {{percent}}%",
           "TAB_HINTS": "May need a look",
           "TAB_REPETITIONS": "Repetitions",
-          "CONFIDENCE": "Confidence under"
+          "CONFIDENCE": "Confidence under",
+          "APPROVE_ALL": "Approve all",
+          "APPROVE_ALL_BUTTON": "Approve all ({{count}})",
+          "APPROVE_ALL_HINT": "Mark every timed ayah of this surah approved, including ayahs that may need a look and flagged ones",
+          "APPROVE_ALL_TITLE": "Approve {{count}} ayahs?",
+          "APPROVE_ALL_CONTENT": "Every timed ayah not approved yet will be marked approved, including {{suspects}} that may need a look and {{flagged}} flagged. You can still flag any of them afterwards."
         },
         "SHORTCUTS": {
           "TITLE": "Keyboard shortcuts",
