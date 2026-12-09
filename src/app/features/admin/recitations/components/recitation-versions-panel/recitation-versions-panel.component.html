@@ -181,7 +181,7 @@
   [nzTitle]="
     editing()
       ? (i18n + '.EDIT_TITLE' | translate: { name: editing()!.name })
-      : (i18n + '.PUBLISH_TITLE' | translate: { name: publishNumber() })
+      : (i18n + '.PUBLISH_TITLE' | translate)
   "
   [nzOkText]="(editing() ? i18n + '.SAVE' : i18n + '.PUBLISH') | translate"
   [nzCancelText]="'ADMIN.COMMON.CANCEL' | translate"
