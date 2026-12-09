@@ -110,6 +110,22 @@
               [nzStrokeWidth]="6"
             />
           </span>
+          @if (canEdit() && approveAllCount() > 0) {
+            <button
+              nz-button
+              type="button"
+              class="timestamp-editor__approve-all"
+              nz-tooltip
+              [nzTooltipTitle]="'ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE_ALL_HINT' | translate"
+              (click)="approveAll()"
+            >
+              <ng-icon name="lucideCheckCheck" />
+              {{
+                'ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE_ALL_BUTTON'
+                  | translate: { count: approveAllCount() }
+              }}
+            </button>
+          }
         }
         <button
           nz-button
