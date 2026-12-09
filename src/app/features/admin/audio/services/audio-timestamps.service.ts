@@ -12,9 +12,23 @@ import type {
   TimingRowIn,
   TimingSentence,
   TimingWord,
+  TrackIssue,
+  TrackIssueStatus,
   TrackTimings,
   WordRowIn,
 } from '../models/audio-timestamps.models';
+
+interface TrackIssueGroupOut {
+  ayah_key: string;
+  ayah: number;
+  issues: {
+    id: number;
+    description: string;
+    status: TrackIssueStatus;
+    created_at: string;
+    source_app: { name: string; slug: string } | null;
+  }[];
+}
 
 interface TrackTimingAyahOut {
   ayah_key: string;
@@ -193,6 +207,31 @@ export class AudioTimestampsService {
           reviewedCount: out.reviewed_count,
           timedCount: out.timed_count,
         }))
+      );
+  }
+
+  /** The open issue reports on the track's surah, by ayah key (oldest first per ayah). */
+  listIssues(trackId: number): Observable<Map<string, TrackIssue[]>> {
+    return this.http
+      .get<TrackIssueGroupOut[]>(`${this.baseUrl}/${trackId}/issues/`, {
+        context: callerShowsErrors(),
+      })
+      .pipe(
+        map(
+          (groups) =>
+            new Map(
+              groups.map((group) => [
+                group.ayah_key,
+                group.issues.map((issue) => ({
+                  id: issue.id,
+                  description: issue.description,
+                  status: issue.status,
+                  createdAt: issue.created_at,
+                  sourceApp: issue.source_app?.name ?? null,
+                })),
+              ])
+            )
+        )
       );
   }
 

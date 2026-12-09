@@ -285,4 +285,57 @@ describe('AudioTimestampsService', () => {
       timedCount: 1,
     });
   });
+
+  it("listIssues GETs the track's open reports by ayah, showing its own errors", async () => {
+    const result = firstValueFrom(service.listIssues(12));
+    const req = http.expectOne(`${environment.ADMIN_API_BASE_URL}/recitation-tracks/12/issues/`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.context.get(CALLER_SHOWS_ERRORS)).toBeTrue();
+    req.flush([
+      {
+        ayah_key: '2:3',
+        ayah: 3,
+        issues: [
+          {
+            id: 5,
+            description: 'Starts late',
+            status: 'pending',
+            created_at: '2026-12-08T10:00:00Z',
+            source_app: { name: 'Tilawah', slug: 'tilawah' },
+          },
+          {
+            id: 6,
+            description: 'Cut short',
+            status: 'under_review',
+            created_at: '2026-12-09T10:00:00Z',
+            source_app: null,
+          },
+        ],
+      },
+    ]);
+
+    expect(await result).toEqual(
+      new Map([
+        [
+          '2:3',
+          [
+            {
+              id: 5,
+              description: 'Starts late',
+              status: 'pending',
+              createdAt: '2026-12-08T10:00:00Z',
+              sourceApp: 'Tilawah',
+            },
+            {
+              id: 6,
+              description: 'Cut short',
+              status: 'under_review',
+              createdAt: '2026-12-09T10:00:00Z',
+              sourceApp: null,
+            },
+          ],
+        ],
+      ])
+    );
+  });
 });

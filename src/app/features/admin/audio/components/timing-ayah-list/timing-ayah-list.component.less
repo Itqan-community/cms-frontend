@@ -38,7 +38,7 @@
 
   &__row {
     display: grid;
-    grid-template-columns: 20px 52px minmax(0, 1fr) auto 18px;
+    grid-template-columns: 20px 52px minmax(0, 1fr) auto auto 18px;
     align-items: center;
     gap: 8px;
     width: 100%;
@@ -100,5 +100,18 @@
   &__suspect {
     color: var(--timing-suspect);
     display: inline-flex;
+  }
+
+  &__issues {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 0 6px;
+    border: 1px solid var(--color-warning-600, #fa8c16);
+    border-radius: 999px;
+    background: var(--color-warning-bg, #fff7e6);
+    color: var(--color-warning-text, #d46b08);
+    font-size: 11px;
+    line-height: 18px;
   }
 }

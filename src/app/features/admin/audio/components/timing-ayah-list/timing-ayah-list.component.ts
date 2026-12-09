@@ -42,7 +42,7 @@ export class TimingAyahListComponent {
   readonly filterChange = output<AyahListFilter>();
 
   readonly itemSize = AYAH_ROW_HEIGHT_PX;
-  readonly filters: AyahListFilter[] = ['all', 'suspects', 'unreviewed', 'flagged'];
+  readonly filters: AyahListFilter[] = ['all', 'suspects', 'unreviewed', 'flagged', 'issues'];
 
   private readonly viewport = viewChild(CdkVirtualScrollViewport);
 
@@ -125,6 +125,8 @@ function matches(row: AyahReviewRow, filter: AyahListFilter): boolean {
       return row.ayah.reviewStatus === 'unreviewed';
     case 'flagged':
       return row.ayah.reviewStatus === 'flagged';
+    case 'issues':
+      return (row.openIssues ?? 0) > 0;
     default:
       return true;
   }
