@@ -385,6 +385,16 @@ with `page_size=114`, one track per surah), "Clear selection" and "Delete N". De
 stronger text when the whole quality is selected), show the backend's message on failure, and step
 back a page when the current one is left empty. Single-row delete uses the same path.
 
+**Recitation versions (B40):** `RecitationVersionsPanelComponent` (below the tracks on the
+recitation detail page, for the selected quality) lists the quality's numbered versions from
+`GET /portal/recitations/{slug}/qualities/{quality}/versions/` and the live changes not yet in a
+version (`…/versions/pending/`: surahs added, removed, audio or timings changed). "Publish version"
+(`portal_update_recitation`) freezes the live audio and timings under the next `major.minor` (bump
+chosen with the shared `VersionNumberFieldComponent`) with ar/en summaries and optional names; each
+row can show its changes, edit its texts, restore an older version (confirm; the parent reloads
+tracks and qualities) and, for the newest one only, delete (`portal_delete_recitation`). The parent
+bumps `refreshKey` on every non-paging tracks reload so the pending list stays current.
+
 **Recitation qualities (variants):** A quality is the same recitation re-rendered at one audio
 quality, optionally with added effects. The vocabulary (`RecitationQualityBitrate` × `hasFx`) is
 **frontend-owned** and carried in the quality's `name_ar` / `name_en`, because the portal API
