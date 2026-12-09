@@ -18,6 +18,36 @@
               'ADMIN.RECITATIONS.QUALITIES.DEFAULT_BADGE' | translate
             }}</nz-tag>
           }
+          @if (quality.generated_from_id) {
+            <nz-tag
+              nzColor="purple"
+              class="quality-switcher__tab-tag"
+              [nz-tooltip]="'ADMIN.RECITATIONS.GENERATED.QUALITY_TAB_HINT' | translate"
+              >{{ 'ADMIN.RECITATIONS.GENERATED.QUALITY_TAB_TAG' | translate }}</nz-tag
+            >
+          }
+          @if (quality.generating_tracks_count) {
+            <nz-tag
+              nzColor="processing"
+              class="quality-switcher__tab-tag"
+              [nz-tooltip]="
+                'ADMIN.RECITATIONS.GENERATED.GENERATING_COUNT'
+                  | translate: { count: quality.generating_tracks_count }
+              "
+              >{{ 'ADMIN.RECITATIONS.GENERATED.STATUS_GENERATING' | translate }}</nz-tag
+            >
+          }
+          @if (quality.failed_generation_tracks_count) {
+            <nz-tag
+              nzColor="error"
+              class="quality-switcher__tab-tag"
+              [nz-tooltip]="
+                'ADMIN.RECITATIONS.GENERATED.FAILED_COUNT'
+                  | translate: { count: quality.failed_generation_tracks_count }
+              "
+              >{{ 'ADMIN.RECITATIONS.GENERATED.STATUS_FAILED' | translate }}</nz-tag
+            >
+          }
           @if (isHidden(quality)) {
             <ng-icon
               name="lucideEyeOff"
