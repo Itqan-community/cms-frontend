@@ -79,6 +79,7 @@ import { TimingReviewTagComponent } from '../timing-review-tag/timing-review-tag
 import { TimingLevelBadgeComponent } from '../../../../../shared/components/timing-level-badge/timing-level-badge.component';
 import { AssetDetailTabsComponent } from '../../../components/asset-detail-tabs/asset-detail-tabs.component';
 import { AssetChannelTagsComponent } from '../../../components/asset-channels/asset-channels.component';
+import { RecitationVersionsPanelComponent } from '../recitation-versions-panel/recitation-versions-panel.component';
 
 const TRACKS_PAGE_SIZE = 10;
 /** A quality holds at most one track per surah, so one page of this size lists all of them. */
@@ -90,6 +91,7 @@ const MAX_MP3_FILES = 114;
   standalone: true,
   imports: [
     AssetChannelTagsComponent,
+    RecitationVersionsPanelComponent,
     AssetDetailTabsComponent,
     DatePipe,
     RouterLink,
@@ -173,6 +175,8 @@ export class RecitationDetailComponent implements OnInit {
 
   readonly qualities = signal<RecitationQualityOut[]>([]);
   readonly selectedQualitySlug = signal<string | null>(null);
+  /** Bumped whenever the tracks are reloaded, so the versions panel refreshes its pending changes. */
+  readonly versionsRefreshKey = signal(0);
   readonly qualityFormModalVisible = signal(false);
   readonly qualityFormMode = signal<'create' | 'rename'>('create');
   readonly qualityFormSubmitting = signal(false);
@@ -595,6 +599,12 @@ export class RecitationDetailComponent implements OnInit {
     });
   }
 
+  /** A version restore replaced the live tracks and timings: reload them and the coverage. */
+  onVersionRestored(): void {
+    this.tracksPage.set(1);
+    this.loadQualitiesThenTracks();
+  }
+
   private applyQualitySelection(quality: RecitationQualityOut): void {
     this.selectedQualitySlug.set(quality.slug);
     this.writeQualityQueryParam(quality.slug);
@@ -814,7 +824,11 @@ export class RecitationDetailComponent implements OnInit {
   loadTracksPage(keepSelection = false): void {
     const rec = this.recitation();
     if (!rec) return;
-    if (!keepSelection) this.clearTrackSelection();
+    if (!keepSelection) {
+      this.clearTrackSelection();
+      // Tracks or timings may have changed: the versions panel re-reads its pending changes.
+      this.versionsRefreshKey.update((n) => n + 1);
+    }
     // Only the newest request may write the list, so a response for a quality or page
     // the user has already navigated away from is dropped instead of overwriting it.
     const requestId = ++this.tracksRequestId;

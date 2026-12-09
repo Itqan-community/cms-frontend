@@ -721,6 +721,17 @@
           (pageChange)="onTracksPageChange($event)"
         />
       </section>
+
+      @if (selectedQualitySlug(); as qualitySlug) {
+        <app-recitation-versions-panel
+          [recitationSlug]="recitation()!.slug ?? ''"
+          [qualitySlug]="qualitySlug"
+          [canUpdate]="canUpdateRecitation()"
+          [canDelete]="canDeleteRecitation()"
+          [refreshKey]="versionsRefreshKey()"
+          (restored)="onVersionRestored()"
+        />
+      }
     </app-asset-detail-tabs>
 
     <div class="admin-back">
