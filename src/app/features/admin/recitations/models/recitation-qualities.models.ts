@@ -17,6 +17,13 @@ export interface RecitationQualityOut extends Partial<TimingCoverage> {
    * where every quality is public. Gated by `environment.recitationQualityVisibility`.
    */
   is_visible?: boolean;
+  /** Set on a quality the server generated (lower-bitrate copies): the source quality's id. */
+  generated_from_id?: number | null;
+  generated_bitrate_kbps?: number | null;
+  /** Source quality: tracks whose lower-bitrate copies are still being made. */
+  generating_tracks_count?: number;
+  /** Source quality: tracks whose lower-bitrate copies failed. */
+  failed_generation_tracks_count?: number;
 }
 
 /** Nested on GET /portal/recitations/{slug}/ — lighter QualityOut on RecitationDetailOut. */
@@ -25,6 +32,8 @@ export interface RecitationDetailQualityRef {
   name: string;
   slug: string;
   is_default: boolean;
+  generated_from_id?: number | null;
+  generated_bitrate_kbps?: number | null;
 }
 
 /** POST/PATCH quality name fields — at least one non-empty name is required by the API. */

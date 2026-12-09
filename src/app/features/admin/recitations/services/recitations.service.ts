@@ -14,6 +14,8 @@ import type {
 import type {
   RecitationSurahTrackListItem,
   RecitationTrackDeleteTracksIn,
+  RecitationTrackGenerateQualitiesIn,
+  RecitationTrackGenerateQualitiesOut,
   RecitationTrackOut,
   RecitationTrackUploadAbortIn,
   RecitationTrackUploadAbortOut,
@@ -30,6 +32,7 @@ import {
   NamedId,
   RecitationDetails,
   RecitationFormValue,
+  RecitationGenerationDefaultsIn,
   RecitationListFilters,
   RecitationsListResponse,
 } from '../models/recitations.models';
@@ -111,6 +114,16 @@ export class RecitationsService {
   }
 
   patch(slug: string, body: Partial<RecitationFormValue>): Observable<RecitationDetails> {
+    return this.http.patch<RecitationDetails>(`${this.apiUrl}${slug}/`, body, {
+      context: callerShowsErrors(),
+    });
+  }
+
+  /** Save the recitation's upload defaults for generated (lower-bitrate) qualities. */
+  patchGenerationDefaults(
+    slug: string,
+    body: RecitationGenerationDefaultsIn
+  ): Observable<RecitationDetails> {
     return this.http.patch<RecitationDetails>(`${this.apiUrl}${slug}/`, body, {
       context: callerShowsErrors(),
     });
@@ -243,6 +256,17 @@ export class RecitationsService {
     );
   }
 
+  /** Queue (again) the server-side lower-bitrate copies of uploaded tracks. */
+  recitationTracksGenerateQualities(
+    body: RecitationTrackGenerateQualitiesIn
+  ): Observable<RecitationTrackGenerateQualitiesOut> {
+    return this.http.post<RecitationTrackGenerateQualitiesOut>(
+      `${this.recitationTracksBaseUrl}/generate-qualities/`,
+      body,
+      { context: callerShowsErrors() }
+    );
+  }
+
   recitationTracksUploadAbort(
     body: RecitationTrackUploadAbortIn
   ): Observable<RecitationTrackUploadAbortOut> {
@@ -308,6 +332,12 @@ export class RecitationsService {
       timed_ayahs_count: row.timed_ayahs_count,
       ayahs_count: row.ayahs_count,
       reviewed_ayahs_count: row.reviewed_ayahs_count ?? 0,
+      bitrate_kbps: row.bitrate_kbps ?? null,
+      generated_from_id: row.generated_from_id ?? null,
+      timing_offset_ms: row.timing_offset_ms ?? 0,
+      generation_status: row.generation_status ?? '',
+      generation_bitrates_kbps: row.generation_bitrates_kbps ?? [],
+      generation_error: row.generation_error ?? '',
     };
   }
 }
