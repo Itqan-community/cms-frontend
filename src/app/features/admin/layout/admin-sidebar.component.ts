@@ -97,6 +97,13 @@ export const TAB_ROLES: CmsTab = {
   description: 'ADMIN.MENU.ROLES_DESC',
   icon: 'lucideShieldCheck',
 };
+export const TAB_SHELVES: CmsTab = {
+  id: 'shelves',
+  path: 'shelves',
+  label: 'ADMIN.MENU.SHELVES',
+  description: 'ADMIN.MENU.SHELVES_DESC',
+  icon: 'lucideLibrary',
+};
 export const TAB_USAGE: CmsTab = {
   id: 'usage',
   path: 'usage',
@@ -141,6 +148,9 @@ export function buildAuthorizedAdminTabs(
   }
   if (adminAuth.hasPermission(PORTAL_PERMISSIONS.PORTAL_VIEW_ACCESS_REQUESTS)) {
     tabs.push(TAB_ACCESS_REQUESTS);
+  }
+  if (adminAuth.hasPermission(PORTAL_PERMISSIONS.PORTAL_MANAGE_SHELVES)) {
+    tabs.push(TAB_SHELVES);
   }
   if (adminAuth.hasPermission(PORTAL_PERMISSIONS.PORTAL_READ_USAGE)) {
     tabs.push(TAB_USAGE);
