@@ -213,9 +213,30 @@
   &__progress {
     display: inline-flex;
     flex-direction: column;
+    justify-content: center;
+    gap: 4px;
     min-width: 140px;
+    /* As tall as the buttons beside it, so text and bar centre on the toolbar row. */
+    height: 32px;
     font-size: 12px;
+    line-height: 16px;
     color: var(--admin-text-500);
+
+    nz-progress {
+      display: block;
+      line-height: 0;
+    }
+
+    /* ng-zorro gives the line a 14px text box; only the 6px track should take room. */
+    ::ng-deep .ant-progress-line {
+      margin: 0;
+      font-size: 0;
+      line-height: 0;
+    }
+
+    ::ng-deep .ant-progress-inner {
+      background: var(--admin-border-200);
+    }
   }
 
   &__shortcuts {
