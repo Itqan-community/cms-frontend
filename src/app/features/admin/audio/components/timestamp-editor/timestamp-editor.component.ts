@@ -379,8 +379,12 @@ export class TimestampEditorComponent implements OnInit {
   readonly reportsByAyah = signal<ReadonlyMap<string, readonly TrackIssue[]>>(new Map());
   /** Reports whose status change is in flight. */
   readonly reportBusy = signal<ReadonlySet<number>>(new Set());
-  /** The backend lets only staff change a report's status. */
-  readonly canChangeReportStatus = computed(() => this.adminAuth.isStaff());
+  /** Staff, or a member who may update this publisher's recitations (the backend's rule too). */
+  readonly canChangeReportStatus = computed(
+    () =>
+      this.adminAuth.isStaff() ||
+      this.adminAuth.hasPermission(PORTAL_PERMISSIONS.PORTAL_UPDATE_RECITATION)
+  );
 
   /**
    * `duration_ms` on the catalogue row is nullable, and a zero duration is not a harmless
