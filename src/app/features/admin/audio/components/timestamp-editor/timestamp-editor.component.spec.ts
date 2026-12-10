@@ -78,6 +78,8 @@ describe('TimestampEditorComponent', () => {
       issues?: Map<string, TrackIssue[]>;
       failIssues?: boolean;
       staff?: boolean;
+      /** Permissions the user lacks at the tenant (everything else is granted). */
+      denied?: string[];
     } = {}
   ): Promise<void> {
     recitations = jasmine.createSpyObj<RecitationsService>('RecitationsService', [
@@ -121,7 +123,10 @@ describe('TimestampEditorComponent', () => {
         { provide: AudioTimestampsService, useValue: timestamps },
         {
           provide: AdminAuthService,
-          useValue: { hasPermission: () => true, isStaff: () => options.staff ?? true },
+          useValue: {
+            hasPermission: (code: string) => !(options.denied ?? []).includes(code),
+            isStaff: () => options.staff ?? true,
+          },
         },
         { provide: IssuesService, useValue: issues },
         {
@@ -2315,10 +2320,28 @@ describe('TimestampEditorComponent', () => {
       expect(component.reportBusy().has(5)).toBeFalse();
     });
 
-    it("only staff may change a report's status", async () => {
+    it("a member who may update the recitation may change a report's status", async () => {
       await setup({ recitation: 'sample-recitation' }, { timings: THREE, staff: false });
 
+      expect(component.canChangeReportStatus()).toBeTrue();
+    });
+
+    it("a member who may not update the recitation may not change a report's status", async () => {
+      await setup(
+        { recitation: 'sample-recitation' },
+        { timings: THREE, staff: false, denied: ['portal_update_recitation'] }
+      );
+
       expect(component.canChangeReportStatus()).toBeFalse();
+    });
+
+    it("staff may change a report's status without the recitation permission", async () => {
+      await setup(
+        { recitation: 'sample-recitation' },
+        { timings: THREE, staff: true, denied: ['portal_update_recitation'] }
+      );
+
+      expect(component.canChangeReportStatus()).toBeTrue();
     });
 
     it('reports that fail to load leave the timings usable', async () => {

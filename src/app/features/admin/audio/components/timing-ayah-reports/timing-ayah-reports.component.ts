@@ -14,7 +14,7 @@ export interface TrackIssueStatusChange {
 
 /**
  * The open issue reports on the ayah under review, so a reviewer can fix the timing and then
- * close the report without leaving the editor. Status changes are staff-only on the backend.
+ * close the report without leaving the editor. Staff and the recitation's editors may change a status.
  */
 @Component({
   selector: 'app-timing-ayah-reports',
