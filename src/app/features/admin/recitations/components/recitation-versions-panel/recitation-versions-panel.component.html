@@ -13,6 +13,16 @@
       class="recitation-versions__alert"
     />
   } @else if (pending(); as p) {
+    @if (!p.published_version) {
+      <nz-alert
+        nzType="warning"
+        nzShowIcon
+        [nzMessage]="i18n + '.NOT_PUBLISHED_TITLE' | translate"
+        [nzDescription]="i18n + '.NOT_PUBLISHED_HINT' | translate"
+        class="recitation-versions__alert"
+        data-testid="versions-not-published"
+      />
+    }
     <div class="recitation-versions__pending" data-testid="versions-pending">
       <div class="recitation-versions__pending-head">
         <span class="recitation-versions__pending-title">
@@ -28,9 +38,9 @@
           }
         </span>
         @if (canUpdate() && hasChanges()) {
-          <button nz-button nzType="primary" (click)="openPublish()" data-testid="versions-publish">
+          <button nz-button nzType="primary" (click)="openCreate()" data-testid="versions-create">
             <ng-icon name="lucideSave" />
-            {{ i18n + '.PUBLISH' | translate }}
+            {{ i18n + '.CREATE' | translate }}
           </button>
         }
       </div>
@@ -62,6 +72,7 @@
     <thead>
       <tr>
         <th>{{ i18n + '.COL_VERSION' | translate }}</th>
+        <th>{{ i18n + '.COL_STATUS' | translate }}</th>
         <th>{{ i18n + '.COL_SUMMARY' | translate }}</th>
         <th>{{ i18n + '.COL_SURAHS' | translate }}</th>
         <th>{{ i18n + '.COL_AUTHOR' | translate }}</th>
@@ -75,27 +86,21 @@
           <td>
             <span class="recitation-versions__number" dir="ltr">{{ version.name }}</span>
             @if (version.is_latest) {
-              <nz-tag nzColor="green">{{ i18n + '.LATEST' | translate }}</nz-tag>
+              <nz-tag>{{ i18n + '.LATEST' | translate }}</nz-tag>
             }
             @if (text(version, 'label')) {
               <div class="recitation-versions__label">{{ text(version, 'label') }}</div>
             }
           </td>
+          <td>
+            <nz-tag [nzColor]="statusColor(version.status)" data-testid="versions-status">
+              {{ statusLabel(version) }}
+            </nz-tag>
+          </td>
           <td class="recitation-versions__summary" dir="auto">
             {{ text(version, 'summary') || '—' }}
           </td>
-          <td>
-            {{ version.tracks_count }}
-            @if (version.unfrozen_count > 0) {
-              <nz-tag
-                nz-tooltip
-                [nzTooltipTitle]="i18n + '.COPYING_HINT' | translate"
-                class="recitation-versions__copying"
-              >
-                {{ i18n + '.COPYING' | translate }}
-              </nz-tag>
-            }
-          </td>
+          <td>{{ version.tracks_count }}</td>
           <td>{{ version.created_by || '—' }}</td>
           <td>{{ version.created_at | date: 'yyyy-MM-dd HH:mm' }}</td>
           <td class="recitation-versions__actions">
@@ -109,6 +114,19 @@
               <ng-icon name="lucideList" />
               {{ i18n + '.SHOW_CHANGES' | translate }}
             </button>
+            @if (canPublishVersion(version)) {
+              <button
+                nz-button
+                nzType="link"
+                nzSize="small"
+                [nzLoading]="busyVersionId() === version.id"
+                (click)="confirmPublish(version)"
+                data-testid="versions-publish"
+              >
+                <ng-icon name="lucideSend" />
+                {{ i18n + '.PUBLISH' | translate }}
+              </button>
+            }
             @if (canUpdate()) {
               <button nz-button nzType="link" nzSize="small" (click)="openEdit(version)">
                 <ng-icon name="lucideSquarePen" />
@@ -146,7 +164,7 @@
         </tr>
         @if (changesOf(version); as changes) {
           <tr class="recitation-versions__changes-row">
-            <td colspan="6">
+            <td colspan="7">
               @if (changes === 'loading') {
                 <span class="recitation-versions__muted">{{
                   'ADMIN.COMMON.LOADING' | translate
@@ -156,13 +174,70 @@
                   i18n + '.NO_CHANGES_IN_VERSION' | translate
                 }}</span>
               } @else {
-                <ul class="recitation-versions__changes">
+                @if (canReview() && version.status === 'awaiting_review') {
+                  <div class="recitation-versions__review-head">
+                    <button
+                      nz-button
+                      nzSize="small"
+                      [nzLoading]="busyVersionId() === version.id"
+                      (click)="approveAll(version)"
+                      data-testid="versions-approve-all"
+                    >
+                      <ng-icon name="lucideCheckCheck" />
+                      {{ i18n + '.APPROVE_ALL' | translate }}
+                    </button>
+                  </div>
+                }
+                <ul class="recitation-versions__review-list">
                   @for (change of changes; track change.surah_number) {
-                    <li>
+                    <li class="recitation-versions__review-item" data-testid="versions-change">
                       <nz-tag [nzColor]="changeColor(change)">
                         <bdi>{{ surahName(change.surah_number) }}</bdi>
                         · {{ changeLabel(change) }}
                       </nz-tag>
+                      @if (change.review_state === 'approved') {
+                        <nz-tag nzColor="green">
+                          <ng-icon name="lucideCheck" />
+                          {{ i18n + '.REVIEW.APPROVED' | translate }}
+                        </nz-tag>
+                      } @else if (change.review_state === 'commented') {
+                        <nz-tag nzColor="orange">{{
+                          i18n + '.REVIEW.COMMENTED' | translate
+                        }}</nz-tag>
+                      } @else if (hasChangeId(change)) {
+                        <nz-tag>{{ i18n + '.REVIEW.UNREVIEWED' | translate }}</nz-tag>
+                      }
+                      @if (change.review_state === 'commented' && change.comment) {
+                        <span class="recitation-versions__comment" dir="auto">{{
+                          change.comment
+                        }}</span>
+                      }
+                      @if (canReview() && hasChangeId(change) && !version.first_published_at) {
+                        <span class="recitation-versions__review-actions">
+                          @if (change.review_state !== 'approved') {
+                            <button
+                              nz-button
+                              nzType="link"
+                              nzSize="small"
+                              [disabled]="saving()"
+                              (click)="approveChange(version, change)"
+                              data-testid="versions-approve"
+                            >
+                              {{ i18n + '.REVIEW.APPROVE' | translate }}
+                            </button>
+                          }
+                          <button
+                            nz-button
+                            nzType="link"
+                            nzSize="small"
+                            [disabled]="saving()"
+                            (click)="openComment(version, change)"
+                            data-testid="versions-comment"
+                          >
+                            {{ i18n + '.REVIEW.COMMENT' | translate }}
+                          </button>
+                        </span>
+                      }
                     </li>
                   }
                 </ul>
@@ -181,9 +256,9 @@
   [nzTitle]="
     editing()
       ? (i18n + '.EDIT_TITLE' | translate: { name: editing()!.name })
-      : (i18n + '.PUBLISH_TITLE' | translate)
+      : (i18n + '.CREATE_TITLE' | translate)
   "
-  [nzOkText]="(editing() ? i18n + '.SAVE' : i18n + '.PUBLISH') | translate"
+  [nzOkText]="(editing() ? i18n + '.SAVE' : i18n + '.CREATE') | translate"
   [nzCancelText]="'ADMIN.COMMON.CANCEL' | translate"
   [nzOkLoading]="saving()"
   (nzOnOk)="submitForm()"
@@ -192,7 +267,7 @@
   <ng-container *nzModalContent>
     <form nz-form nzLayout="vertical" [formGroup]="form" (ngSubmit)="submitForm()">
       @if (!editing()) {
-        <p class="recitation-versions__muted">{{ i18n + '.PUBLISH_HINT' | translate }}</p>
+        <p class="recitation-versions__muted">{{ i18n + '.CREATE_HINT' | translate }}</p>
         @if (pending()?.latest_version; as latest) {
           <app-version-number-field [latest]="latest" [(bump)]="bump" />
         }
@@ -222,5 +297,72 @@
         </nz-form-control>
       </nz-form-item>
     </form>
+  </ng-container>
+</nz-modal>
+
+<nz-modal
+  [nzVisible]="!!commentTarget()"
+  [nzTitle]="i18n + '.REVIEW.COMMENT_TITLE' | translate"
+  [nzOkText]="i18n + '.REVIEW.COMMENT' | translate"
+  [nzCancelText]="'ADMIN.COMMON.CANCEL' | translate"
+  [nzOkLoading]="saving()"
+  [nzOkDisabled]="!commentText().trim()"
+  (nzOnOk)="submitComment()"
+  (nzOnCancel)="closeComment()"
+>
+  <ng-container *nzModalContent>
+    @if (commentTarget(); as target) {
+      <p class="recitation-versions__muted">
+        <bdi>{{ surahName(target.change.surah_number) }}</bdi>
+        · {{ changeLabel(target.change) }}
+      </p>
+    }
+    <nz-form-item>
+      <nz-form-label nzFor="recitation-version-comment">{{
+        i18n + '.REVIEW.COMMENT_LABEL' | translate
+      }}</nz-form-label>
+      <nz-form-control>
+        <textarea
+          id="recitation-version-comment"
+          nz-input
+          rows="3"
+          dir="auto"
+          [ngModel]="commentText()"
+          (ngModelChange)="commentText.set($event)"
+        ></textarea>
+      </nz-form-control>
+    </nz-form-item>
+  </ng-container>
+</nz-modal>
+
+<nz-modal
+  [nzVisible]="!!rollbackTarget()"
+  [nzTitle]="i18n + '.PUBLISH_CONFIRM_TITLE' | translate: { name: rollbackTarget()?.name ?? '' }"
+  [nzOkText]="i18n + '.PUBLISH' | translate"
+  [nzCancelText]="'ADMIN.COMMON.CANCEL' | translate"
+  [nzOkLoading]="saving()"
+  [nzOkDisabled]="!rollbackReason().trim()"
+  (nzOnOk)="submitRollback()"
+  (nzOnCancel)="closeRollback()"
+>
+  <ng-container *nzModalContent>
+    <p class="recitation-versions__muted">{{ i18n + '.ROLLBACK_HINT' | translate }}</p>
+    <nz-form-item>
+      <nz-form-label nzFor="recitation-version-rollback-reason">{{
+        i18n + '.ROLLBACK_REASON' | translate
+      }}</nz-form-label>
+      <nz-form-control>
+        <textarea
+          id="recitation-version-rollback-reason"
+          nz-input
+          rows="3"
+          dir="auto"
+          maxlength="500"
+          [ngModel]="rollbackReason()"
+          (ngModelChange)="rollbackReason.set($event)"
+          data-testid="versions-rollback-reason"
+        ></textarea>
+      </nz-form-control>
+    </nz-form-item>
   </ng-container>
 </nz-modal>
