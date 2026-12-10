@@ -2983,7 +2983,7 @@
           "START_REVIEW": "Start review",
           "DISMISS": "Dismiss",
           "OPEN": "Open report",
-          "STAFF_ONLY": "Only Fanar staff can change a report's status. Open the report to reply to it.",
+          "STAFF_ONLY": "Only Fanar staff and people who can edit this recitation can change a report's status. Open the report to reply to it.",
           "STATUS_SAVED": "Report on {{place}} marked: {{status}}",
           "STATUS_ERROR": "Could not change the report's status.",
           "LOAD_ERROR": "Could not load this surah's issue reports.",
