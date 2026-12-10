@@ -10,7 +10,9 @@ import type {
 import type {
   RecitationPendingChanges,
   RecitationSurahChange,
+  RecitationChangeReviewIn,
   RecitationVersion,
+  RecitationVersionCreateIn,
   RecitationVersionPublishIn,
   RecitationVersionTextIn,
 } from '../models/recitation-versions.models';
@@ -228,10 +230,11 @@ export class RecitationsService {
     );
   }
 
-  recitationVersionPublish(
+  /** Freeze the quality's draft into its next version (then reviewed and published). */
+  recitationVersionCreate(
     recitationSlug: string,
     qualitySlug: string,
-    body: RecitationVersionPublishIn
+    body: RecitationVersionCreateIn
   ): Observable<RecitationVersion> {
     return this.http.post<RecitationVersion>(
       this.recitationVersionsUrl(recitationSlug, qualitySlug),
@@ -247,6 +250,48 @@ export class RecitationsService {
   ): Observable<RecitationSurahChange[]> {
     return this.http.get<RecitationSurahChange[]>(
       `${this.recitationVersionItemUrl(recitationSlug, qualitySlug, versionId)}changes/`,
+      { context: callerShowsErrors() }
+    );
+  }
+
+  /** Approve a version's surah changes: the given ones, or all when `changeIds` is omitted. */
+  recitationVersionApproveChanges(
+    recitationSlug: string,
+    qualitySlug: string,
+    versionId: number,
+    changeIds?: number[]
+  ): Observable<{ approved: number }> {
+    return this.http.post<{ approved: number }>(
+      `${this.recitationVersionItemUrl(recitationSlug, qualitySlug, versionId)}changes/approve/`,
+      changeIds ? { change_ids: changeIds } : {},
+      { context: callerShowsErrors() }
+    );
+  }
+
+  recitationVersionReviewChange(
+    recitationSlug: string,
+    qualitySlug: string,
+    versionId: number,
+    changeId: number,
+    body: RecitationChangeReviewIn
+  ): Observable<RecitationSurahChange> {
+    return this.http.patch<RecitationSurahChange>(
+      `${this.recitationVersionItemUrl(recitationSlug, qualitySlug, versionId)}changes/${changeId}/`,
+      body,
+      { context: callerShowsErrors() }
+    );
+  }
+
+  /** Make a version the one apps get (an older one is a rollback and needs a reason). */
+  recitationVersionPublish(
+    recitationSlug: string,
+    qualitySlug: string,
+    versionId: number,
+    body: RecitationVersionPublishIn
+  ): Observable<RecitationVersion> {
+    return this.http.post<RecitationVersion>(
+      `${this.recitationVersionItemUrl(recitationSlug, qualitySlug, versionId)}publish/`,
+      body,
       { context: callerShowsErrors() }
     );
   }
@@ -281,8 +326,8 @@ export class RecitationsService {
     recitationSlug: string,
     qualitySlug: string,
     versionId: number
-  ): Observable<RecitationVersion> {
-    return this.http.post<RecitationVersion>(
+  ): Observable<RecitationPendingChanges> {
+    return this.http.post<RecitationPendingChanges>(
       `${this.recitationVersionItemUrl(recitationSlug, qualitySlug, versionId)}restore/`,
       {},
       { context: callerShowsErrors() }

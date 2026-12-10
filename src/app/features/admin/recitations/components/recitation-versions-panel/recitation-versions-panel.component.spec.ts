@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalService } from 'ng-zorro-antd/modal';
@@ -22,8 +23,13 @@ function makeVersion(overrides: Partial<RecitationVersion> = {}): RecitationVers
     created_by: 'Ahmad',
     created_at: '2026-12-09T10:00:00Z',
     tracks_count: 114,
-    unfrozen_count: 0,
     is_latest: true,
+    status: 'approved',
+    is_published: false,
+    first_published_at: null,
+    changes_count: 1,
+    approved_count: 1,
+    publishing_rolls_back: false,
     delete_blocked_reason: null,
     ...overrides,
   };
@@ -31,6 +37,7 @@ function makeVersion(overrides: Partial<RecitationVersion> = {}): RecitationVers
 
 const PENDING: RecitationPendingChanges = {
   latest_version: '1.0',
+  published_version: '1.0',
   next_minor: '1.1',
   next_major: '2.0',
   changes: [{ surah_number: 2, change: 'modified', audio_changed: false, timings_changed: true }],
@@ -41,12 +48,14 @@ describe('RecitationVersionsPanelComponent', () => {
   let message: jasmine.SpyObj<NzMessageService>;
   let modal: jasmine.SpyObj<NzModalService>;
 
-  function create(canUpdate = true, canDelete = true) {
+  function create(canUpdate = true, canDelete = true, canReview = true, canPublish = true) {
     const fixture = TestBed.createComponent(RecitationVersionsPanelComponent);
     fixture.componentRef.setInput('recitationSlug', 'rec');
     fixture.componentRef.setInput('qualitySlug', 'default');
     fixture.componentRef.setInput('canUpdate', canUpdate);
     fixture.componentRef.setInput('canDelete', canDelete);
+    fixture.componentRef.setInput('canReview', canReview);
+    fixture.componentRef.setInput('canPublish', canPublish);
     fixture.detectChanges();
     return fixture;
   }
@@ -55,7 +64,10 @@ describe('RecitationVersionsPanelComponent', () => {
     service = jasmine.createSpyObj<RecitationsService>('RecitationsService', [
       'recitationVersionsList',
       'recitationVersionsPending',
+      'recitationVersionCreate',
       'recitationVersionPublish',
+      'recitationVersionApproveChanges',
+      'recitationVersionReviewChange',
       'recitationVersionChanges',
       'recitationVersionUpdate',
       'recitationVersionDelete',
@@ -64,7 +76,13 @@ describe('RecitationVersionsPanelComponent', () => {
     service.recitationVersionsList.and.returnValue(
       of([
         makeVersion({ id: 2, name: '1.1' }),
-        makeVersion({ is_latest: false, delete_blocked_reason: 'version_not_latest' }),
+        makeVersion({
+          is_latest: false,
+          status: 'published',
+          is_published: true,
+          first_published_at: '2026-12-09T10:00:00Z',
+          delete_blocked_reason: 'version_published',
+        }),
       ])
     );
     service.recitationVersionsPending.and.returnValue(of(PENDING));
@@ -76,6 +94,7 @@ describe('RecitationVersionsPanelComponent', () => {
       providers: [
         { provide: RecitationsService, useValue: service },
         { provide: NzMessageService, useValue: message },
+        provideNoopAnimations(),
       ],
     }).overrideProvider(NzModalService, { useValue: modal });
   });
@@ -87,7 +106,16 @@ describe('RecitationVersionsPanelComponent', () => {
     expect(service.recitationVersionsList).toHaveBeenCalledWith('rec', 'default');
     expect(service.recitationVersionsPending).toHaveBeenCalledWith('rec', 'default');
     expect(fixture.componentInstance.versions().length).toBe(2);
-    expect(el.querySelector('[data-testid="versions-publish"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="versions-create"]')).not.toBeNull();
+    expect(el.querySelectorAll('[data-testid="versions-status"]').length).toBe(2);
+    expect(el.querySelector('[data-testid="versions-not-published"]')).toBeNull();
+  });
+
+  it('warns that apps get nothing while the quality has no published version', () => {
+    service.recitationVersionsPending.and.returnValue(of({ ...PENDING, published_version: null }));
+    const el: HTMLElement = create().nativeElement;
+
+    expect(el.querySelector('[data-testid="versions-not-published"]')).not.toBeNull();
   });
 
   it('reloads when the parent bumps the refresh key', () => {
@@ -98,26 +126,26 @@ describe('RecitationVersionsPanelComponent', () => {
     expect(service.recitationVersionsPending).toHaveBeenCalledTimes(2);
   });
 
-  it('hides publish without the update permission and delete on non-latest versions', () => {
+  it('hides create without the update permission and delete on blocked versions', () => {
     const fixture = create(false, true);
     const el: HTMLElement = fixture.nativeElement;
 
-    expect(el.querySelector('[data-testid="versions-publish"]')).toBeNull();
+    expect(el.querySelector('[data-testid="versions-create"]')).toBeNull();
     expect(el.querySelectorAll('[data-testid="versions-delete"]').length).toBe(1);
     expect(el.querySelectorAll('[data-testid="versions-restore"]').length).toBe(0);
   });
 
-  it('publishes with the chosen bump and summaries, then reloads', () => {
-    service.recitationVersionPublish.and.returnValue(of(makeVersion({ id: 3, name: '2.0' })));
+  it('creates a version from the draft with the chosen bump and summaries, then reloads', () => {
+    service.recitationVersionCreate.and.returnValue(of(makeVersion({ id: 3, name: '2.0' })));
     const fixture = create();
     const component = fixture.componentInstance;
 
-    component.openPublish();
+    component.openCreate();
     component.bump.set('major');
     component.form.patchValue({ summary_ar: 'تصحيح', summary_en: 'Fix' });
     component.submitForm();
 
-    expect(service.recitationVersionPublish).toHaveBeenCalledWith('rec', 'default', {
+    expect(service.recitationVersionCreate).toHaveBeenCalledWith('rec', 'default', {
       bump: 'major',
       label_en: '',
       label_ar: '',
@@ -129,8 +157,8 @@ describe('RecitationVersionsPanelComponent', () => {
     expect(service.recitationVersionsList).toHaveBeenCalledTimes(2);
   });
 
-  it('shows the backend message once when publishing fails', () => {
-    service.recitationVersionPublish.and.returnValue(
+  it('shows the backend message once when creating fails', () => {
+    service.recitationVersionCreate.and.returnValue(
       throwError(
         () =>
           new HttpErrorResponse({
@@ -144,7 +172,7 @@ describe('RecitationVersionsPanelComponent', () => {
     );
     const component = create().componentInstance;
 
-    component.openPublish();
+    component.openCreate();
     component.submitForm();
 
     expect(message.error).toHaveBeenCalledTimes(1);
@@ -152,8 +180,8 @@ describe('RecitationVersionsPanelComponent', () => {
     expect(component.formOpen()).toBeTrue();
   });
 
-  it('restores after confirmation and tells the parent', () => {
-    service.recitationVersionRestore.and.returnValue(of(makeVersion({ id: 4, name: '1.2' })));
+  it('restores into the draft after confirmation and tells the parent', () => {
+    service.recitationVersionRestore.and.returnValue(of(PENDING));
     const fixture = create();
     const component = fixture.componentInstance;
     const restored = jasmine.createSpy('restored');
@@ -193,5 +221,163 @@ describe('RecitationVersionsPanelComponent', () => {
     expect(component.changesOf(version)).toEqual(PENDING.changes);
     component.toggleChanges(version);
     expect(component.changesOf(version)).toBeUndefined();
+  });
+
+  it('shows publish only for approved versions and with the publish permission', () => {
+    let el: HTMLElement = create().nativeElement;
+    expect(el.querySelectorAll('[data-testid="versions-publish"]').length).toBe(1);
+
+    el = create(true, true, true, false).nativeElement;
+    expect(el.querySelectorAll('[data-testid="versions-publish"]').length).toBe(0);
+  });
+
+  it('publishes after confirmation and tells the parent', () => {
+    service.recitationVersionPublish.and.returnValue(
+      of(makeVersion({ id: 2, name: '1.1', status: 'published', is_published: true }))
+    );
+    const component = create().componentInstance;
+    const published = jasmine.createSpy('published');
+    component.published.subscribe(published);
+
+    component.confirmPublish(makeVersion({ id: 2, name: '1.1' }));
+    (modal.confirm.calls.mostRecent().args[0]!.nzOnOk as () => void)();
+
+    expect(service.recitationVersionPublish).toHaveBeenCalledWith('rec', 'default', 2, {});
+    expect(published).toHaveBeenCalled();
+  });
+
+  it('asks a reason before a rollback publish and sends it', () => {
+    service.recitationVersionPublish.and.returnValue(of(makeVersion({ status: 'published' })));
+    const component = create().componentInstance;
+    const older = makeVersion({ publishing_rolls_back: true, status: 'previously_published' });
+
+    component.confirmPublish(older);
+    expect(modal.confirm).not.toHaveBeenCalled();
+    expect(component.rollbackTarget()).toBe(older);
+
+    component.submitRollback();
+    expect(service.recitationVersionPublish).not.toHaveBeenCalled();
+
+    component.rollbackReason.set('Timings of 1.1 were wrong');
+    component.submitRollback();
+    expect(service.recitationVersionPublish).toHaveBeenCalledWith('rec', 'default', 1, {
+      reason: 'Timings of 1.1 were wrong',
+    });
+    expect(component.rollbackTarget()).toBeNull();
+  });
+
+  it('shows the backend message once when publishing fails', () => {
+    service.recitationVersionPublish.and.returnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: {
+              error_name: 'version_not_approved',
+              message: 'This version has 1 change(s) that are not approved yet.',
+            },
+          })
+      )
+    );
+    const component = create().componentInstance;
+
+    component.confirmPublish(makeVersion({ id: 2, name: '1.1' }));
+    (modal.confirm.calls.mostRecent().args[0]!.nzOnOk as () => void)();
+
+    expect(message.error).toHaveBeenCalledTimes(1);
+    expect(message.error.calls.mostRecent().args[0]).toContain('not approved');
+  });
+
+  describe('review', () => {
+    const awaiting = makeVersion({
+      id: 5,
+      name: '1.2',
+      status: 'awaiting_review',
+      approved_count: 0,
+    });
+    const change = {
+      ...PENDING.changes[0],
+      change_id: 9,
+      review_state: null,
+      comment: '',
+      reviewed_by: null,
+      reviewed_at: null,
+    };
+
+    beforeEach(() => {
+      service.recitationVersionsList.and.returnValue(of([awaiting]));
+      service.recitationVersionChanges.and.returnValue(of([change]));
+    });
+
+    it('approves one surah change and refreshes the version row', () => {
+      service.recitationVersionReviewChange.and.returnValue(
+        of({ ...change, review_state: 'approved', reviewed_by: 'Reviewer' })
+      );
+      const fixture = create();
+      const component = fixture.componentInstance;
+      component.toggleChanges(awaiting);
+      fixture.detectChanges();
+
+      (
+        (fixture.nativeElement as HTMLElement).querySelector(
+          '[data-testid="versions-approve"]'
+        ) as HTMLButtonElement
+      ).click();
+
+      expect(service.recitationVersionReviewChange).toHaveBeenCalledWith('rec', 'default', 5, 9, {
+        state: 'approved',
+        comment: '',
+      });
+      const changes = component.changesOf(awaiting) as { review_state?: string | null }[];
+      expect(changes[0].review_state).toBe('approved');
+      expect(service.recitationVersionsList).toHaveBeenCalledTimes(2);
+    });
+
+    it('comments on a change only with a comment', () => {
+      service.recitationVersionReviewChange.and.returnValue(
+        of({ ...change, review_state: 'commented', comment: 'Check ayah 3' })
+      );
+      const component = create().componentInstance;
+      component.toggleChanges(awaiting);
+
+      component.openComment(awaiting, change);
+      component.submitComment();
+      expect(service.recitationVersionReviewChange).not.toHaveBeenCalled();
+
+      component.commentText.set('Check ayah 3');
+      component.submitComment();
+      expect(service.recitationVersionReviewChange).toHaveBeenCalledWith('rec', 'default', 5, 9, {
+        state: 'commented',
+        comment: 'Check ayah 3',
+      });
+      expect(component.commentTarget()).toBeNull();
+    });
+
+    it('approves all changes of a version', () => {
+      service.recitationVersionApproveChanges.and.returnValue(of({ approved: 1 }));
+      const fixture = create();
+      fixture.componentInstance.toggleChanges(awaiting);
+      fixture.detectChanges();
+
+      (
+        (fixture.nativeElement as HTMLElement).querySelector(
+          '[data-testid="versions-approve-all"]'
+        ) as HTMLButtonElement
+      ).click();
+
+      expect(service.recitationVersionApproveChanges).toHaveBeenCalledWith('rec', 'default', 5);
+      expect(message.success).toHaveBeenCalled();
+    });
+
+    it('hides the review controls without the review permission', () => {
+      const fixture = create(true, true, false);
+      fixture.componentInstance.toggleChanges(awaiting);
+      fixture.detectChanges();
+      const el: HTMLElement = fixture.nativeElement;
+
+      expect(el.querySelector('[data-testid="versions-approve-all"]')).toBeNull();
+      expect(el.querySelector('[data-testid="versions-approve"]')).toBeNull();
+      expect(el.querySelector('[data-testid="versions-comment"]')).toBeNull();
+    });
   });
 });
