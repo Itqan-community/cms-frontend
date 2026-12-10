@@ -58,8 +58,37 @@
     max-inline-size: 360px;
   }
 
-  &__copying {
-    margin-inline-start: 6px;
+  &__review-head {
+    margin-block-end: 8px;
+  }
+
+  &__review-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  &__review-item {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+
+    nz-tag {
+      margin-inline-end: 0;
+    }
+  }
+
+  &__comment {
+    color: var(--color-text-secondary);
+    white-space: pre-line;
+  }
+
+  &__review-actions {
+    margin-inline-start: auto;
   }
 
   &__actions {
