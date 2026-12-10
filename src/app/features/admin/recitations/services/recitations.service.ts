@@ -8,6 +8,15 @@ import type {
   RecitationQualityWriteIn,
 } from '../models/recitation-qualities.models';
 import type {
+  RecitationPendingChanges,
+  RecitationSurahChange,
+  RecitationChangeReviewIn,
+  RecitationVersion,
+  RecitationVersionCreateIn,
+  RecitationVersionPublishIn,
+  RecitationVersionTextIn,
+} from '../models/recitation-versions.models';
+import type {
   RecitationTimingDeleteOut,
   RecitationTimingUploadOut,
 } from '../models/recitation-timings.models';
@@ -197,6 +206,134 @@ export class RecitationsService {
     return this.http.delete<void>(this.recitationQualityItemUrl(recitationSlug, qualitySlug));
   }
 
+  // --- Recitation versions (portal) ---
+
+  recitationVersionsList(
+    recitationSlug: string,
+    qualitySlug: string
+  ): Observable<RecitationVersion[]> {
+    return this.http.get<RecitationVersion[]>(
+      this.recitationVersionsUrl(recitationSlug, qualitySlug),
+      {
+        context: callerShowsErrors(),
+      }
+    );
+  }
+
+  recitationVersionsPending(
+    recitationSlug: string,
+    qualitySlug: string
+  ): Observable<RecitationPendingChanges> {
+    return this.http.get<RecitationPendingChanges>(
+      `${this.recitationVersionsUrl(recitationSlug, qualitySlug)}pending/`,
+      { context: callerShowsErrors() }
+    );
+  }
+
+  /** Freeze the quality's draft into its next version (then reviewed and published). */
+  recitationVersionCreate(
+    recitationSlug: string,
+    qualitySlug: string,
+    body: RecitationVersionCreateIn
+  ): Observable<RecitationVersion> {
+    return this.http.post<RecitationVersion>(
+      this.recitationVersionsUrl(recitationSlug, qualitySlug),
+      body,
+      { context: callerShowsErrors() }
+    );
+  }
+
+  recitationVersionChanges(
+    recitationSlug: string,
+    qualitySlug: string,
+    versionId: number
+  ): Observable<RecitationSurahChange[]> {
+    return this.http.get<RecitationSurahChange[]>(
+      `${this.recitationVersionItemUrl(recitationSlug, qualitySlug, versionId)}changes/`,
+      { context: callerShowsErrors() }
+    );
+  }
+
+  /** Approve a version's surah changes: the given ones, or all when `changeIds` is omitted. */
+  recitationVersionApproveChanges(
+    recitationSlug: string,
+    qualitySlug: string,
+    versionId: number,
+    changeIds?: number[]
+  ): Observable<{ approved: number }> {
+    return this.http.post<{ approved: number }>(
+      `${this.recitationVersionItemUrl(recitationSlug, qualitySlug, versionId)}changes/approve/`,
+      changeIds ? { change_ids: changeIds } : {},
+      { context: callerShowsErrors() }
+    );
+  }
+
+  recitationVersionReviewChange(
+    recitationSlug: string,
+    qualitySlug: string,
+    versionId: number,
+    changeId: number,
+    body: RecitationChangeReviewIn
+  ): Observable<RecitationSurahChange> {
+    return this.http.patch<RecitationSurahChange>(
+      `${this.recitationVersionItemUrl(recitationSlug, qualitySlug, versionId)}changes/${changeId}/`,
+      body,
+      { context: callerShowsErrors() }
+    );
+  }
+
+  /** Make a version the one apps get (an older one is a rollback and needs a reason). */
+  recitationVersionPublish(
+    recitationSlug: string,
+    qualitySlug: string,
+    versionId: number,
+    body: RecitationVersionPublishIn
+  ): Observable<RecitationVersion> {
+    return this.http.post<RecitationVersion>(
+      `${this.recitationVersionItemUrl(recitationSlug, qualitySlug, versionId)}publish/`,
+      body,
+      { context: callerShowsErrors() }
+    );
+  }
+
+  recitationVersionUpdate(
+    recitationSlug: string,
+    qualitySlug: string,
+    versionId: number,
+    body: RecitationVersionTextIn
+  ): Observable<RecitationVersion> {
+    return this.http.patch<RecitationVersion>(
+      this.recitationVersionItemUrl(recitationSlug, qualitySlug, versionId),
+      body,
+      { context: callerShowsErrors() }
+    );
+  }
+
+  recitationVersionDelete(
+    recitationSlug: string,
+    qualitySlug: string,
+    versionId: number
+  ): Observable<void> {
+    return this.http.delete<void>(
+      this.recitationVersionItemUrl(recitationSlug, qualitySlug, versionId),
+      {
+        context: callerShowsErrors(),
+      }
+    );
+  }
+
+  recitationVersionRestore(
+    recitationSlug: string,
+    qualitySlug: string,
+    versionId: number
+  ): Observable<RecitationPendingChanges> {
+    return this.http.post<RecitationPendingChanges>(
+      `${this.recitationVersionItemUrl(recitationSlug, qualitySlug, versionId)}restore/`,
+      {},
+      { context: callerShowsErrors() }
+    );
+  }
+
   // --- Recitation surah tracks (portal) ---
 
   recitationTracksValidateUpload(
@@ -290,6 +427,18 @@ export class RecitationsService {
 
   private recitationQualityItemUrl(recitationSlug: string, qualitySlug: string): string {
     return `${this.recitationQualitiesUrl(recitationSlug)}${encodeURIComponent(qualitySlug)}/`;
+  }
+
+  private recitationVersionsUrl(recitationSlug: string, qualitySlug: string): string {
+    return `${this.recitationQualityItemUrl(recitationSlug, qualitySlug)}versions/`;
+  }
+
+  private recitationVersionItemUrl(
+    recitationSlug: string,
+    qualitySlug: string,
+    versionId: number
+  ): string {
+    return `${this.recitationVersionsUrl(recitationSlug, qualitySlug)}${versionId}/`;
   }
 
   private mapAssetTrackRow(row: RecitationTrackOut, assetId: number): RecitationSurahTrackListItem {

@@ -139,6 +139,16 @@
           (toggleVisibility)="onToggleQualityVisibility($event)"
           (setDefaultQuality)="confirmSetDefaultQuality($event)"
         />
+        @if (selectedQualityUnpublished()) {
+          <nz-alert
+            class="recitation-detail__not-published"
+            nzType="warning"
+            nzShowIcon
+            [nzMessage]="'ADMIN.RECITATIONS.VERSIONS.NOT_PUBLISHED_TITLE' | translate"
+            [nzDescription]="'ADMIN.RECITATIONS.VERSIONS.NOT_PUBLISHED_HINT' | translate"
+            data-testid="quality-not-published"
+          />
+        }
       }
 
       <section class="admin-panel recitation-detail__timings-section">
@@ -721,6 +731,20 @@
           (pageChange)="onTracksPageChange($event)"
         />
       </section>
+
+      @if (selectedQualitySlug(); as qualitySlug) {
+        <app-recitation-versions-panel
+          [recitationSlug]="recitation()!.slug ?? ''"
+          [qualitySlug]="qualitySlug"
+          [canUpdate]="canUpdateRecitation()"
+          [canDelete]="canDeleteRecitation()"
+          [canReview]="canReviewContent()"
+          [canPublish]="canPublishContent()"
+          [refreshKey]="versionsRefreshKey()"
+          (restored)="onVersionRestored()"
+          (published)="onVersionPublished()"
+        />
+      }
     </app-asset-detail-tabs>
 
     <div class="admin-back">
