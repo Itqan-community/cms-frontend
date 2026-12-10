@@ -7,7 +7,9 @@ import { ReplaySubject, Subject, of, throwError } from 'rxjs';
 import { AdminAuthService } from '../../../services/admin-auth.service';
 import { RecitationsService } from '../../../recitations/services/recitations.service';
 import type { RecitationSurahTrackListItem } from '../../../recitations/models/recitation-tracks.models';
-import type { TimingAyah, TrackTimings } from '../../models/audio-timestamps.models';
+import type { TimingAyah, TrackIssue, TrackTimings } from '../../models/audio-timestamps.models';
+import type { IssueReportOut } from '../../../issues/models/issues.models';
+import { IssuesService } from '../../../issues/services/issues.service';
 import {
   AudioTimestampsService,
   TimingsConflictError,
@@ -61,6 +63,7 @@ describe('TimestampEditorComponent', () => {
   let recitations: jasmine.SpyObj<RecitationsService>;
   let timestamps: jasmine.SpyObj<AudioTimestampsService>;
   let modal: jasmine.SpyObj<NzModalService>;
+  let issues: jasmine.SpyObj<IssuesService>;
 
   /** Query params decide whether the page has enough context to load anything. */
   async function setup(
@@ -72,6 +75,11 @@ describe('TimestampEditorComponent', () => {
       longTrack?: boolean;
       precomputedPeaks?: boolean;
       timings?: TrackTimings;
+      issues?: Map<string, TrackIssue[]>;
+      failIssues?: boolean;
+      staff?: boolean;
+      /** Permissions the user lacks at the tenant (everything else is granted). */
+      denied?: string[];
     } = {}
   ): Promise<void> {
     recitations = jasmine.createSpyObj<RecitationsService>('RecitationsService', [
@@ -81,7 +89,14 @@ describe('TimestampEditorComponent', () => {
       'loadTrackTimings',
       'saveTrackTimings',
       'setReview',
+      'listIssues',
     ]);
+    timestamps.listIssues.and.returnValue(
+      options.failIssues
+        ? throwError(() => new Error('issues down'))
+        : of(options.issues ?? new Map<string, TrackIssue[]>())
+    );
+    issues = jasmine.createSpyObj<IssuesService>('IssuesService', ['patch']);
     modal = jasmine.createSpyObj<NzModalService>('NzModalService', ['confirm']);
 
     const baseTrack = options.noDuration
@@ -106,7 +121,14 @@ describe('TimestampEditorComponent', () => {
       providers: [
         { provide: RecitationsService, useValue: recitations },
         { provide: AudioTimestampsService, useValue: timestamps },
-        { provide: AdminAuthService, useValue: { hasPermission: () => true } },
+        {
+          provide: AdminAuthService,
+          useValue: {
+            hasPermission: (code: string) => !(options.denied ?? []).includes(code),
+            isStaff: () => options.staff ?? true,
+          },
+        },
+        { provide: IssuesService, useValue: issues },
         {
           provide: NzMessageService,
           useValue: jasmine.createSpyObj<NzMessageService>('NzMessageService', [
@@ -2090,6 +2112,245 @@ describe('TimestampEditorComponent', () => {
       } finally {
         input.remove();
       }
+    });
+  });
+
+  describe('approve all (B38)', () => {
+    /** 1:1 approved, 1:2 flagged, 1:3 unreviewed, 1:4 untimed. */
+    const MIXED: TrackTimings = {
+      ...TIMINGS,
+      ayahs: [
+        { ...timingAyah(1, 0, 9_000), reviewStatus: 'approved' },
+        { ...timingAyah(2, 10_000, 19_000), reviewStatus: 'flagged' },
+        timingAyah(3, 20_000, 29_000),
+        timingAyah(4, null, null),
+      ],
+    };
+
+    const reviewOk = (keys: string[]) =>
+      of({
+        ayahs: keys.map((k) => ({
+          ayahKey: k,
+          reviewStatus: 'approved' as const,
+          reviewedBy: 'Me',
+          reviewedAt: 't',
+        })),
+        reviewedCount: 3,
+        timedCount: 3,
+      });
+
+    it('confirms with how many will change and approves every timed ayah not yet approved', async () => {
+      await setup({ recitation: 'sample-recitation' }, { timings: MIXED });
+      timestamps.setReview.and.callFake((_id, keys) => reviewOk(keys));
+      let done: Promise<void> = Promise.resolve();
+      modal.confirm.and.callFake(((options: { nzOnOk: () => Promise<void> }) => {
+        done = options.nzOnOk();
+        return {} as never;
+      }) as never);
+      const translate = TestBed.inject(TranslateService);
+      spyOn(translate, 'instant').and.callFake(((key: string, params?: object) =>
+        params ? `${key} ${JSON.stringify(params)}` : key) as never);
+
+      component.approveAll();
+      await done;
+
+      const options = modal.confirm.calls.mostRecent().args[0] as { nzTitle: string };
+      expect(options.nzTitle).toContain('APPROVE_ALL_TITLE');
+      expect(options.nzTitle).toContain('PLURAL.AYAHS.other {\\"count\\":2}');
+      expect(options.nzTitle).toContain('"surah":"Al-Fatihah"');
+      expect(timestamps.setReview).toHaveBeenCalledOnceWith(
+        12,
+        ['1:2', '1:3'],
+        'approved',
+        'rev-1'
+      );
+      expect(component.reviewedCount()).toBe(3);
+      expect(component.reviewedPercent()).toBe(100);
+    });
+
+    it('says the count in the right Arabic plural form', async () => {
+      await setup({ recitation: 'sample-recitation' }, { timings: MIXED });
+      const translate = TestBed.inject(TranslateService);
+      translate.use('ar');
+      spyOn(translate, 'instant').and.callFake(((key: string, params?: object) =>
+        params ? `${key} ${JSON.stringify(params)}` : key) as never);
+
+      component.approveAll();
+
+      const options = modal.confirm.calls.mostRecent().args[0] as { nzTitle: string };
+      expect(options.nzTitle).toContain('PLURAL.AYAHS.two');
+      expect(options.nzTitle).toContain('"surah":"الفاتحة"');
+    });
+
+    it('needs no waveform: suspects are approved too', async () => {
+      await setup({ recitation: 'sample-recitation' }, { timings: MIXED });
+      component.peaks.set(null);
+
+      component.approveAll();
+
+      expect(modal.confirm).toHaveBeenCalled();
+    });
+
+    it('asks nothing when every timed ayah is already approved', async () => {
+      await setup(
+        { recitation: 'sample-recitation' },
+        {
+          timings: {
+            ...TIMINGS,
+            ayahs: [{ ...timingAyah(1, 0, 9_000), reviewStatus: 'approved' }],
+          },
+        }
+      );
+
+      component.approveAll();
+
+      expect(component.approveAllCount()).toBe(0);
+      expect(modal.confirm).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('issue reports (B39)', () => {
+    const report = (id: number, status: TrackIssue['status'] = 'pending'): TrackIssue => ({
+      id,
+      description: 'Starts too late',
+      status,
+      createdAt: '2026-12-08T10:00:00Z',
+      sourceApp: null,
+    });
+    const THREE: TrackTimings = {
+      ...TIMINGS,
+      ayahs: [
+        timingAyah(1, 0, 9_000),
+        timingAyah(2, 10_000, 19_000),
+        timingAyah(3, 20_000, 29_000),
+      ],
+    };
+    const ISSUES = () =>
+      new Map<string, TrackIssue[]>([
+        ['1:1', [report(5)]],
+        ['1:3', [report(6), report(7, 'under_review')]],
+      ]);
+
+    it("loads the track's open reports and counts them per ayah row and region", async () => {
+      await setup({ recitation: 'sample-recitation' }, { timings: THREE, issues: ISSUES() });
+
+      expect(timestamps.listIssues).toHaveBeenCalledWith(12);
+      expect(component.reviewRows().map((r) => r.openIssues)).toEqual([1, 0, 2]);
+      expect(component.regions().map((r) => r.issues)).toEqual([1, 0, 2]);
+      expect(component.reportRows().map((r) => r.ayah.ayahKey)).toEqual(['1:1', '1:3']);
+    });
+
+    it("shows the selected ayah's reports", async () => {
+      await setup({ recitation: 'sample-recitation' }, { timings: THREE, issues: ISSUES() });
+
+      component.selectAyah(component.reviewRows()[2]);
+
+      expect(component.panelReports().map((i) => i.id)).toEqual([6, 7]);
+    });
+
+    it('names the panel ayah by surah name in the interface language', async () => {
+      await setup({ recitation: 'sample-recitation' }, { timings: THREE, issues: ISSUES() });
+      const translate = TestBed.inject(TranslateService);
+      spyOn(translate, 'instant').and.callFake(((key: string, params?: object) =>
+        params ? `${key} ${JSON.stringify(params)}` : key) as never);
+
+      component.selectAyah(component.reviewRows()[2]);
+
+      expect(component.panelPlace()).toBe(
+        'ADMIN.AUDIO.TIMESTAMPS.REPORTS.PLACE {"surah":"Al-Fatihah","ayah":"3"}'
+      );
+      expect(component.ayahPlace(3, true)).toBe(
+        'ADMIN.AUDIO.TIMESTAMPS.REPORTS.PLACE {"surah":"الفاتحة","ayah":"٣"}'
+      );
+    });
+
+    it('steps through ayahs with reports, seeking and wrapping around', async () => {
+      await setup({ recitation: 'sample-recitation' }, { timings: THREE, issues: ISSUES() });
+      component.selectAyah(component.reviewRows()[0]);
+
+      component.goToReport(1);
+      expect(component.selectedAyahKey()).toBe('1:3');
+      expect(component.playheadMs()).toBe(20_000);
+
+      component.goToReport(1);
+      expect(component.selectedAyahKey()).toBe('1:1');
+
+      component.goToReport(-1);
+      expect(component.selectedAyahKey()).toBe('1:3');
+    });
+
+    it('resolving a report saves its status and drops it from the open ones', async () => {
+      await setup({ recitation: 'sample-recitation' }, { timings: THREE, issues: ISSUES() });
+      issues.patch.and.returnValue(of({ id: 6, status: 'resolved' } as IssueReportOut));
+
+      await component.setReportStatus({ issue: report(6), status: 'resolved' });
+
+      expect(issues.patch).toHaveBeenCalledOnceWith(6, { status: 'resolved' });
+      const toast = (
+        TestBed.inject(NzMessageService) as jasmine.SpyObj<NzMessageService>
+      ).success.calls.mostRecent().args[0] as string;
+      expect(toast).not.toContain('1:3');
+      expect(component.reviewRows()[2].openIssues).toBe(1);
+      expect(component.reportBusy().has(6)).toBeFalse();
+      const message = TestBed.inject(NzMessageService) as jasmine.SpyObj<NzMessageService>;
+      expect(message.success).toHaveBeenCalledTimes(1);
+    });
+
+    it('a report moved to under review stays open with its new status', async () => {
+      await setup({ recitation: 'sample-recitation' }, { timings: THREE, issues: ISSUES() });
+      issues.patch.and.returnValue(of({ id: 5, status: 'under_review' } as IssueReportOut));
+
+      await component.setReportStatus({ issue: report(5), status: 'under_review' });
+
+      component.selectAyah(component.reviewRows()[0]);
+      expect(component.panelReports().map((i) => i.status)).toEqual(['under_review']);
+    });
+
+    it("a refused status change keeps the report and shows the backend's message once", async () => {
+      await setup({ recitation: 'sample-recitation' }, { timings: THREE, issues: ISSUES() });
+      issues.patch.and.returnValue(
+        throwError(() => ({ status: 403, error: { message: 'Not allowed here.' } }))
+      );
+      const message = TestBed.inject(NzMessageService) as jasmine.SpyObj<NzMessageService>;
+
+      await component.setReportStatus({ issue: report(5), status: 'resolved' });
+
+      expect(component.reviewRows()[0].openIssues).toBe(1);
+      expect(message.error).toHaveBeenCalledTimes(1);
+      expect(component.reportBusy().has(5)).toBeFalse();
+    });
+
+    it("a member who may update the recitation may change a report's status", async () => {
+      await setup({ recitation: 'sample-recitation' }, { timings: THREE, staff: false });
+
+      expect(component.canChangeReportStatus()).toBeTrue();
+    });
+
+    it("a member who may not update the recitation may not change a report's status", async () => {
+      await setup(
+        { recitation: 'sample-recitation' },
+        { timings: THREE, staff: false, denied: ['portal_update_recitation'] }
+      );
+
+      expect(component.canChangeReportStatus()).toBeFalse();
+    });
+
+    it("staff may change a report's status without the recitation permission", async () => {
+      await setup(
+        { recitation: 'sample-recitation' },
+        { timings: THREE, staff: true, denied: ['portal_update_recitation'] }
+      );
+
+      expect(component.canChangeReportStatus()).toBeTrue();
+    });
+
+    it('reports that fail to load leave the timings usable', async () => {
+      await setup({ recitation: 'sample-recitation' }, { timings: THREE, failIssues: true });
+
+      expect(component.reviewRows().length).toBe(3);
+      expect(component.reportRows()).toEqual([]);
+      const message = TestBed.inject(NzMessageService) as jasmine.SpyObj<NzMessageService>;
+      expect(message.error).toHaveBeenCalledTimes(1);
     });
   });
 });

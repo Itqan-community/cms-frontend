@@ -64,6 +64,43 @@
               <ng-icon name="lucideChevronDown" />
             </button>
           </span>
+          @if (reportRows().length > 0) {
+            <span class="timestamp-editor__capsule-nav timestamp-editor__reports">
+              <button
+                nz-button
+                type="button"
+                class="timestamp-editor__capsule timestamp-editor__capsule--reports"
+                nz-tooltip
+                [nzTooltipTitle]="'ADMIN.AUDIO.TIMESTAMPS.REPORTS.CAPSULE_HINT' | translate"
+                (click)="setListFilter('issues')"
+              >
+                <ng-icon name="lucideMessageSquareText" />
+                {{ reportCapsule() }}
+              </button>
+              <button
+                nz-button
+                type="button"
+                class="btn__icon"
+                [attr.aria-label]="'ADMIN.AUDIO.TIMESTAMPS.REPORTS.PREVIOUS' | translate"
+                nz-tooltip
+                [nzTooltipTitle]="'ADMIN.AUDIO.TIMESTAMPS.REPORTS.PREVIOUS' | translate"
+                (click)="goToReport(-1)"
+              >
+                <ng-icon name="lucideChevronUp" />
+              </button>
+              <button
+                nz-button
+                type="button"
+                class="btn__icon"
+                [attr.aria-label]="'ADMIN.AUDIO.TIMESTAMPS.REPORTS.NEXT' | translate"
+                nz-tooltip
+                [nzTooltipTitle]="'ADMIN.AUDIO.TIMESTAMPS.REPORTS.NEXT' | translate"
+                (click)="goToReport(1)"
+              >
+                <ng-icon name="lucideChevronDown" />
+              </button>
+            </span>
+          }
           @if (repetitions().length > 0) {
             <span class="timestamp-editor__capsule-nav timestamp-editor__repetitions">
               <span class="timestamp-editor__hint">
@@ -110,6 +147,22 @@
               [nzStrokeWidth]="6"
             />
           </span>
+          @if (canEdit() && approveAllCount() > 0) {
+            <button
+              nz-button
+              type="button"
+              class="timestamp-editor__approve-all"
+              nz-tooltip
+              [nzTooltipTitle]="'ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE_ALL_HINT' | translate"
+              (click)="approveAll()"
+            >
+              <ng-icon name="lucideCheckCheck" />
+              {{
+                'ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE_ALL_BUTTON'
+                  | translate: { count: approveAllCount() }
+              }}
+            </button>
+          }
         }
         <button
           nz-button
@@ -658,26 +711,35 @@
       </div>
     } @else {
       <div class="timestamp-editor__review">
-        <app-timing-ayah-panel
-          [row]="panelRow()"
-          [canEdit]="canEdit()"
-          [looping]="looping()"
-          [following]="!selectedAyahKey()"
-          [words]="panelWords()"
-          [sentences]="panelSentences()"
-          (playSentence)="playSentence($event)"
-          [playheadMs]="playheadMs()"
-          [confidenceThreshold]="confidenceThreshold()"
-          (playWord)="playWord($event)"
-          (editTimes)="editPanelTimes()"
-          (resetTimes)="resetPanelTimes()"
-          (playAyah)="playAyah()"
-          (loop)="toggleLoop()"
-          (playEdge)="playEdge($event)"
-          (approve)="approve()"
-          (flag)="toggleFlag()"
-          (approveNext)="approveAndNext()"
-        />
+        <div class="timestamp-editor__review-main">
+          <app-timing-ayah-panel
+            [row]="panelRow()"
+            [canEdit]="canEdit()"
+            [looping]="looping()"
+            [following]="!selectedAyahKey()"
+            [words]="panelWords()"
+            [sentences]="panelSentences()"
+            (playSentence)="playSentence($event)"
+            [playheadMs]="playheadMs()"
+            [confidenceThreshold]="confidenceThreshold()"
+            (playWord)="playWord($event)"
+            (editTimes)="editPanelTimes()"
+            (resetTimes)="resetPanelTimes()"
+            (playAyah)="playAyah()"
+            (loop)="toggleLoop()"
+            (playEdge)="playEdge($event)"
+            (approve)="approve()"
+            (flag)="toggleFlag()"
+            (approveNext)="approveAndNext()"
+          />
+          <app-timing-ayah-reports
+            [place]="panelPlace()"
+            [issues]="panelReports()"
+            [canChangeStatus]="canChangeReportStatus()"
+            [busyIds]="reportBusy()"
+            (statusChange)="setReportStatus($event)"
+          />
+        </div>
         <app-timing-ayah-list
           [rows]="reviewRows()"
           [selectedKey]="selectedAyahKey()"

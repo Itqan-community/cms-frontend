@@ -70,6 +70,22 @@
             {{ 'ADMIN.AUDIO.TIMESTAMPS.LIST.UNTIMED' | translate }}
           }
         </span>
+        <span class="ayah-list__issues-cell">
+          @if (row.openIssues) {
+            <span
+              class="ayah-list__issues"
+              [title]="
+                'ADMIN.AUDIO.TIMESTAMPS.REPORTS.COUNT' | translate: { count: row.openIssues }
+              "
+            >
+              <ng-icon name="lucideMessageSquareText" aria-hidden="true" />
+              <span aria-hidden="true">{{ row.openIssues }}</span>
+              <span class="sr-only">{{
+                'ADMIN.AUDIO.TIMESTAMPS.REPORTS.COUNT' | translate: { count: row.openIssues }
+              }}</span>
+            </span>
+          }
+        </span>
         @if (row.suspect) {
           <span
             class="ayah-list__suspect"

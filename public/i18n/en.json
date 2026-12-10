@@ -2821,7 +2821,8 @@
           "flagged": "Flagged",
           "EMPTY": "No ayahs match this filter.",
           "UNTIMED": "untimed",
-          "SEARCH": "Search: ayah number or words"
+          "SEARCH": "Search: ayah number or words",
+          "issues": "Reports"
         },
         "SUSPECT": {
           "invalid": "Overlaps or crosses a neighbouring boundary",
@@ -2867,7 +2868,12 @@
           "SEVERITY": "How likely it needs a fix: {{percent}}%",
           "TAB_HINTS": "May need a look",
           "TAB_REPETITIONS": "Repetitions",
-          "CONFIDENCE": "Confidence under"
+          "CONFIDENCE": "Confidence under",
+          "APPROVE_ALL": "Approve all",
+          "APPROVE_ALL_BUTTON": "Approve all ({{count}})",
+          "APPROVE_ALL_HINT": "Mark every timed ayah of this surah approved, including ayahs that may need a look and flagged ones",
+          "APPROVE_ALL_TITLE": "Approve {{ayahs}} of {{surah}}?",
+          "APPROVE_ALL_CONTENT": "Every timed ayah not approved yet will be marked approved. Of these, may need a look: {{suspects}}; flagged: {{flagged}}. You can still flag any of them afterwards."
         },
         "SHORTCUTS": {
           "TITLE": "Keyboard shortcuts",
@@ -2963,6 +2969,34 @@
           "TYPES": {
             "waqf_ibtida": "Repeated after a stop",
             "verse_retake": "Ayah recited again"
+          }
+        },
+        "REPORTS": {
+          "TITLE": "Reports on {{place}}",
+          "COUNT": "Open reports: {{count}}",
+          "CAPSULE": "Reports: {{count}} on {{ayahs}}",
+          "CAPSULE_HINT": "Show only ayahs with open reports",
+          "PREVIOUS": "Previous ayah with reports",
+          "NEXT": "Next ayah with reports",
+          "FROM_FANAR": "Reported on Fanar",
+          "RESOLVE": "Resolve",
+          "START_REVIEW": "Start review",
+          "DISMISS": "Dismiss",
+          "OPEN": "Open report",
+          "STAFF_ONLY": "Only Fanar staff and people who can edit this recitation can change a report's status. Open the report to reply to it.",
+          "STATUS_SAVED": "Report on {{place}} marked: {{status}}",
+          "STATUS_ERROR": "Could not change the report's status.",
+          "LOAD_ERROR": "Could not load this surah's issue reports.",
+          "PLACE": "{{surah}}, ayah {{ayah}}"
+        },
+        "PLURAL": {
+          "AYAHS": {
+            "zero": "{{count}} ayahs",
+            "one": "{{count}} ayah",
+            "two": "{{count}} ayahs",
+            "few": "{{count}} ayahs",
+            "many": "{{count}} ayahs",
+            "other": "{{count}} ayahs"
           }
         }
       }

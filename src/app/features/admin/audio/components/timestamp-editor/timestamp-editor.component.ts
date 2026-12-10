@@ -47,8 +47,12 @@ import type {
   TimingLevel,
   TimingSentence,
   TimingWord,
+  TrackIssue,
   TrackTimings,
 } from '../../models/audio-timestamps.models';
+import { IssuesService } from '../../../issues/services/issues.service';
+import { SURAHS_METADATA } from '../../../models/quran-metadata';
+import { pluralKey } from '../../../../../shared/utils/plural.util';
 import {
   clampView,
   followPlayhead,
@@ -107,6 +111,10 @@ import {
 } from '../../utils/timing-levels.util';
 import { TimingAyahListComponent } from '../timing-ayah-list/timing-ayah-list.component';
 import { TimingAyahPanelComponent } from '../timing-ayah-panel/timing-ayah-panel.component';
+import {
+  TimingAyahReportsComponent,
+  type TrackIssueStatusChange,
+} from '../timing-ayah-reports/timing-ayah-reports.component';
 import { TimingReviewDrawerComponent } from '../timing-review-drawer/timing-review-drawer.component';
 import type { AyahRegion, RegionTint } from '../waveform-canvas/waveform-renderer';
 import {
@@ -171,7 +179,18 @@ export const WAVEFORM_HEIGHTS = [160, 240, 360] as const;
 export const WAVEFORM_MIN_HEIGHT = 120;
 export const WAVEFORM_MAX_HEIGHT = 500;
 
-const LIST_FILTERS: readonly AyahListFilter[] = ['all', 'suspects', 'unreviewed', 'flagged'];
+const LIST_FILTERS: readonly AyahListFilter[] = [
+  'all',
+  'suspects',
+  'unreviewed',
+  'flagged',
+  'issues',
+];
+/** Report statuses that keep a report open (listed on its ayah). */
+const OPEN_REPORT_STATUSES: ReadonlySet<TrackIssue['status']> = new Set([
+  'pending',
+  'under_review',
+]);
 
 /** Per-viewer conveniences, kept in this browser only. */
 const PREF_KEYS = {
@@ -228,6 +247,7 @@ interface EditSnapshot {
     TimingAyahPanelComponent,
     TimingAyahListComponent,
     TimingReviewDrawerComponent,
+    TimingAyahReportsComponent,
   ],
   templateUrl: './timestamp-editor.component.html',
   styleUrl: './timestamp-editor.component.less',
@@ -241,6 +261,7 @@ export class TimestampEditorComponent implements OnInit {
   private readonly message = inject(NzMessageService);
   private readonly modal = inject(NzModalService);
   private readonly translate = inject(TranslateService);
+  private readonly reportsApi = inject(IssuesService);
 
   private readonly audioRef = viewChild<ElementRef<HTMLAudioElement>>('audio');
 
@@ -352,6 +373,17 @@ export class TimestampEditorComponent implements OnInit {
 
   readonly canEdit = computed(() =>
     this.adminAuth.hasPermission(PORTAL_PERMISSIONS.PORTAL_UPLOAD_TIMING)
+  );
+
+  /** Open issue reports on the surah, by ayah key (B39). */
+  readonly reportsByAyah = signal<ReadonlyMap<string, readonly TrackIssue[]>>(new Map());
+  /** Reports whose status change is in flight. */
+  readonly reportBusy = signal<ReadonlySet<number>>(new Set());
+  /** Staff, or a member who may update this publisher's recitations (the backend's rule too). */
+  readonly canChangeReportStatus = computed(
+    () =>
+      this.adminAuth.isStaff() ||
+      this.adminAuth.hasPermission(PORTAL_PERMISSIONS.PORTAL_UPDATE_RECITATION)
   );
 
   /**
@@ -507,6 +539,7 @@ export class TimestampEditorComponent implements OnInit {
     const threshold = SENSITIVITY[this.sensitivity()];
     const suspicions = this.suspicions();
     const lowConfidence = this.lowConfidenceAyahs();
+    const issues = this.reportsByAyah();
     return this.liveAyahs().map((ayah) => {
       const suspicion = suspicions.get(ayah.ayahKey);
       const low = lowConfidence.has(ayah.ayahKey) && ayah.startMs != null;
@@ -520,8 +553,30 @@ export class TimestampEditorComponent implements OnInit {
         severity: Math.max(suspicion?.severity ?? 0, low ? LOW_CONFIDENCE_SEVERITY : 0),
         reasons,
         suspect: suspect && ayah.reviewStatus !== 'approved',
+        openIssues: issues.get(ayah.ayahKey)?.length ?? 0,
       };
     });
+  });
+
+  /** Ayahs with open issue reports, in recitation order: what the reports navigator walks. */
+  readonly reportRows = computed(() =>
+    this.reviewRows().filter((row) => (row.openIssues ?? 0) > 0)
+  );
+
+  readonly reportCount = computed(() =>
+    this.reportRows().reduce((sum, row) => sum + (row.openIssues ?? 0), 0)
+  );
+
+  /** The panel ayah in words, by surah name, for the reports box. */
+  readonly panelPlace = computed(() => {
+    const number = this.panelRow()?.ayah.number;
+    return number == null ? null : this.ayahPlace(number, this.isRtl());
+  });
+
+  /** The open reports on the ayah in the panel. */
+  readonly panelReports = computed<readonly TrackIssue[]>(() => {
+    const key = this.panelRow()?.ayah.ayahKey;
+    return key ? (this.reportsByAyah().get(key) ?? []) : [];
   });
 
   /** Sentences that cover the panel ayah, as edited. */
@@ -599,6 +654,8 @@ export class TimestampEditorComponent implements OnInit {
   readonly nonSuspectUnreviewed = computed(() =>
     this.reviewRows().filter((r) => r.ayah.reviewStatus === 'unreviewed' && !r.suspect)
   );
+  /** Timed ayahs "approve all" would change: every one not approved yet, suspects and flags included. */
+  readonly approveAllCount = computed(() => this.timedCount() - this.reviewedCount());
 
   /** The ayah under the playhead; a pause belongs to the ayah before it. */
   readonly playingAyahKey = computed(() => {
@@ -636,6 +693,7 @@ export class TimestampEditorComponent implements OnInit {
         endMs: row.ayah.endMs!,
         tint: regionTint(row),
         selected: row.ayah.ayahKey === selected,
+        issues: row.openIssues ?? 0,
       }));
   });
 
@@ -788,8 +846,18 @@ export class TimestampEditorComponent implements OnInit {
     this.view.set(clampView({ startMs: 0, endMs: this.durationMs() }, this.durationMs()));
     this.destroyRef.onDestroy(() => this.peaksAbort?.abort());
 
+    void this.loadReports(trackId);
     await this.loadTimestamps();
     void this.loadPeaks();
+  }
+
+  /** Open reports are a side panel: failing to load them costs the markers, not the editor. */
+  private async loadReports(trackId: number): Promise<void> {
+    try {
+      this.reportsByAyah.set(await firstValueFrom(this.timestamps.listIssues(trackId)));
+    } catch (error) {
+      this.message.error(this.errorMessage(error, 'REPORTS.LOAD_ERROR'));
+    }
   }
 
   /**
@@ -1795,6 +1863,118 @@ export class TimestampEditorComponent implements OnInit {
         }
       },
     });
+  }
+
+  /**
+   * Approves every timed ayah of the track not approved yet, suspects and flagged ones included
+   * (B38). Unlike approving the non-suspects, it needs no sound check: the reviewer decides.
+   */
+  approveAll(): void {
+    const rows = this.reviewRows().filter(
+      (r) => r.ayah.startMs != null && r.ayah.reviewStatus !== 'approved'
+    );
+    if (rows.length === 0 || !this.canEdit()) return;
+    const keys = rows.map((r) => r.ayah.ayahKey);
+    const flagged = rows.filter((r) => r.ayah.reviewStatus === 'flagged').length;
+    const suspects = rows.filter((r) => r.suspect).length;
+    this.modal.confirm({
+      nzTitle: this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE_ALL_TITLE', {
+        ayahs: this.ayahCount(keys.length),
+        surah: this.surahName(),
+      }),
+      nzContent: this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE_ALL_CONTENT', {
+        flagged,
+        suspects,
+      }),
+      nzOkText: this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE_ALL'),
+      nzDirection: this.isRtl() ? 'rtl' : 'ltr',
+      nzOnOk: async () => {
+        for (let i = 0; i < keys.length; i += REVIEW_BATCH) {
+          if (!(await this.review(keys.slice(i, i + REVIEW_BATCH), 'approved'))) break;
+        }
+      },
+    });
+  }
+
+  /** The track's surah by name in the interface language; its number if unknown. */
+  surahName(arabic = this.isRtl()): string {
+    const number = this.track()?.surah_number ?? 0;
+    const surah = SURAHS_METADATA[number - 1];
+    if (surah?.id !== number) return String(number);
+    return arabic ? surah.name_ar : surah.name_en;
+  }
+
+  /** "1 ayah" / "25 ayahs"; "آية واحدة" / "آيتين" / "٣ آيات" / "١١ آية" in Arabic. */
+  ayahCount(count: number): string {
+    const key = pluralKey('ADMIN.AUDIO.TIMESTAMPS.PLURAL.AYAHS', count, this.isRtl() ? 'ar' : 'en');
+    return this.translate.instant(key, { count });
+  }
+
+  /** The reports capsule: how many open reports, on how many ayahs. */
+  readonly reportCapsule = computed(() =>
+    this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.REPORTS.CAPSULE', {
+      count: this.reportCount(),
+      ayahs: this.ayahCount(this.reportRows().length),
+    })
+  );
+
+  /** "Al-Mulk, ayah 3" / "الملك، الآية ٣": how users read an ayah, not "67:3". */
+  ayahPlace(ayah: number, arabic = this.isRtl()): string {
+    return this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.REPORTS.PLACE', {
+      surah: this.surahName(arabic),
+      ayah: new Intl.NumberFormat(arabic ? 'ar-u-nu-arab' : 'en').format(ayah),
+    });
+  }
+
+  /** Next (or previous) ayah with open reports from the selected one, wrapping around. */
+  goToReport(direction: 1 | -1): void {
+    const rows = this.reportRows();
+    if (rows.length === 0) return;
+    const from = this.panelRow()?.ayah.number ?? 0;
+    const next =
+      direction === 1
+        ? (this.firstAfter(rows, from) ?? rows[0])
+        : ([...rows].reverse().find((r) => r.ayah.number < from) ?? rows[rows.length - 1]);
+    this.selectAyah(next);
+  }
+
+  /** Changes a report's status from the panel; a closed report leaves its ayah's list. */
+  async setReportStatus({ issue, status }: TrackIssueStatusChange): Promise<void> {
+    if (this.reportBusy().has(issue.id)) return;
+    this.reportBusy.update((busy) => new Set(busy).add(issue.id));
+    try {
+      const saved = await firstValueFrom(this.reportsApi.patch(issue.id, { status }));
+      const now = saved.status as TrackIssue['status'];
+      const ayahKey = [...this.reportsByAyah()].find(([, list]) =>
+        list.some((i) => i.id === issue.id)
+      )?.[0];
+      this.reportsByAyah.update((byAyah) => {
+        const next = new Map(byAyah);
+        for (const [key, list] of byAyah) {
+          if (!list.some((i) => i.id === issue.id)) continue;
+          const kept = OPEN_REPORT_STATUSES.has(now)
+            ? list.map((i) => (i.id === issue.id ? { ...i, status: now } : i))
+            : list.filter((i) => i.id !== issue.id);
+          if (kept.length) next.set(key, kept);
+          else next.delete(key);
+        }
+        return next;
+      });
+      this.message.success(
+        this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.REPORTS.STATUS_SAVED', {
+          status: this.translate.instant(`ADMIN.ISSUES.STATUS.${now.toUpperCase()}`),
+          place: ayahKey ? this.ayahPlace(Number(ayahKey.split(':')[1])) : this.surahName(),
+        })
+      );
+    } catch (error) {
+      this.message.error(this.errorMessage(error, 'REPORTS.STATUS_ERROR'));
+    } finally {
+      this.reportBusy.update((busy) => {
+        const next = new Set(busy);
+        next.delete(issue.id);
+        return next;
+      });
+    }
   }
 
   /** Next (or previous) suspect from the selected / playing ayah, wrapping around. */
