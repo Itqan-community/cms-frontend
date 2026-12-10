@@ -146,16 +146,17 @@ export function isQualityVisible(quality: Pick<RecitationQualityOut, 'is_visible
  *
  * The default quality is excluded: the public endpoints fall back to it when no `?quality=`
  * is given, so hiding it would blank out every consumer that does not name a quality.
+ * A generated quality is excluded too: it follows its source quality's visibility.
  */
 export function canToggleQualityVisibility(quality: RecitationQualityOut): boolean {
-  return !quality.is_default;
+  return !quality.is_default && !quality.generated_from_id;
 }
 
-/** Whether this visible non-default quality may be promoted to the public default. */
+/** Whether this visible, uploaded (not generated) non-default quality may become the public default. */
 export function canSetQualityAsDefault(
-  quality: Pick<RecitationQualityOut, 'is_default' | 'is_visible'>
+  quality: Pick<RecitationQualityOut, 'is_default' | 'is_visible' | 'generated_from_id'>
 ): boolean {
-  return !quality.is_default && isQualityVisible(quality);
+  return !quality.is_default && !quality.generated_from_id && isQualityVisible(quality);
 }
 
 function allQualityVariants(): RecitationQualityVariant[] {

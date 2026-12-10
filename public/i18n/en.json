@@ -1841,7 +1841,7 @@
         "QUALITY_TAB_TAG": "Generated",
         "QUALITY_TAB_HINT": "Made by the server from another quality's uploads",
         "QUALITY_ALERT_TITLE": "Generated quality",
-        "QUALITY_ALERT_BODY": "The server made these {{kbps}} kbps copies from the \"{{source}}\" quality. Upload audio and edit timings there: these copies follow it, and are deleted with their source files.",
+        "QUALITY_ALERT_BODY": "The server made these {{kbps}} kbps copies from the \"{{source}}\" quality. Upload audio and edit timings there: these copies follow it, are public only while it is, and are deleted with their source files.",
         "TIMINGS_FOLLOW_SOURCE": "Timings of a generated quality are copied from its source quality.",
         "GENERATED_TAG": "Generated · {{kbps}} kbps",
         "OFFSET_HINT": "Timings copied from the source, shifted by {{ms}} ms",

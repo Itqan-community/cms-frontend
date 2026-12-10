@@ -180,6 +180,12 @@ describe('isQualityVisible / canToggleQualityVisibility', () => {
     expect(canToggleQualityVisibility(makeQuality({ is_default: true }))).toBeFalse();
     expect(canToggleQualityVisibility(makeQuality({ is_default: false }))).toBeTrue();
   });
+
+  it('never offers it on a generated quality, which follows its source', () => {
+    expect(
+      canToggleQualityVisibility(makeQuality({ is_default: false, generated_from_id: 9 }))
+    ).toBeFalse();
+  });
 });
 
 describe('canSetQualityAsDefault', () => {
@@ -188,6 +194,14 @@ describe('canSetQualityAsDefault', () => {
     expect(canSetQualityAsDefault(makeQuality({ is_default: true }))).toBeFalse();
     expect(
       canSetQualityAsDefault(makeQuality({ is_default: false, is_visible: false }))
+    ).toBeFalse();
+  });
+
+  it('never offers it on a generated quality', () => {
+    expect(
+      canSetQualityAsDefault(
+        makeQuality({ is_default: false, is_visible: true, generated_from_id: 9 })
+      )
     ).toBeFalse();
   });
 });
