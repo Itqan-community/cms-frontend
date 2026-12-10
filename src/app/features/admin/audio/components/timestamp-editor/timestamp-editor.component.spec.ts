@@ -2151,7 +2151,7 @@ describe('TimestampEditorComponent', () => {
 
       const options = modal.confirm.calls.mostRecent().args[0] as { nzTitle: string };
       expect(options.nzTitle).toContain('APPROVE_ALL_TITLE');
-      expect(options.nzTitle).toContain('"count":2');
+      expect(options.nzTitle).toContain('PLURAL.AYAHS.other {\\"count\\":2}');
       expect(options.nzTitle).toContain('"surah":"Al-Fatihah"');
       expect(timestamps.setReview).toHaveBeenCalledOnceWith(
         12,
@@ -2161,6 +2161,20 @@ describe('TimestampEditorComponent', () => {
       );
       expect(component.reviewedCount()).toBe(3);
       expect(component.reviewedPercent()).toBe(100);
+    });
+
+    it('says the count in the right Arabic plural form', async () => {
+      await setup({ recitation: 'sample-recitation' }, { timings: MIXED });
+      const translate = TestBed.inject(TranslateService);
+      translate.use('ar');
+      spyOn(translate, 'instant').and.callFake(((key: string, params?: object) =>
+        params ? `${key} ${JSON.stringify(params)}` : key) as never);
+
+      component.approveAll();
+
+      const options = modal.confirm.calls.mostRecent().args[0] as { nzTitle: string };
+      expect(options.nzTitle).toContain('PLURAL.AYAHS.two');
+      expect(options.nzTitle).toContain('"surah":"الفاتحة"');
     });
 
     it('needs no waveform: suspects are approved too', async () => {
