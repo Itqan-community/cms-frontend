@@ -10,6 +10,23 @@ import {
 } from './recitation-tracks-upload.orchestrator';
 import { RecitationsService } from './recitations.service';
 
+/** Stands in for the <audio> duration probe: errors right after its src is set. */
+class FakeAudio {
+  preload = '';
+  duration = Number.NaN;
+  onloadedmetadata: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  set src(_url: string) {
+    setTimeout(() => this.onerror?.(), 0);
+  }
+  removeAttribute(): void {
+    // The probe clears src on abort; nothing to release here.
+  }
+  load(): void {
+    // See removeAttribute.
+  }
+}
+
 async function waitFor(cond: () => boolean, timeoutMs = 2000): Promise<void> {
   const startedAt = Date.now();
   while (!cond()) {
@@ -106,6 +123,10 @@ describe('RecitationTracksUploadOrchestratorService', () => {
   }
 
   beforeEach(() => {
+    // The duration probe must not depend on Chrome's per-page media player pool: specs that
+    // run earlier (e.g. the timestamp editor's) can exhaust it, and a real <audio> then never
+    // fires, so no upload would ever start. The fake errors like the real one does on 16 bytes.
+    spyOn(window, 'Audio').and.callFake(FakeAudio as unknown as () => HTMLAudioElement);
     spyOn(window, 'fetch').and.callFake(() =>
       Promise.resolve(new Response(null, { status: 200, headers: { ETag: '"etag"' } }))
     );
