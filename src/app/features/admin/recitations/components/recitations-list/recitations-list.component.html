@@ -120,7 +120,12 @@
               }
               @if (showCol('access')) {
                 <td>
-                  @if (item.is_open_access || hasOffChannel(item) || item.status === 'draft') {
+                  @if (
+                    item.is_open_access ||
+                    hasOffChannel(item) ||
+                    item.status === 'draft' ||
+                    item.is_published === false
+                  ) {
                     <div class="admin-list-access-tags">
                       @if (item.is_open_access) {
                         <nz-tag nzColor="green">{{
@@ -130,6 +135,11 @@
                       <app-asset-channel-tags [asset]="item" />
                       @if (item.status === 'draft') {
                         <nz-tag>{{ 'ADMIN.COMMON.TAG_DRAFT' | translate }}</nz-tag>
+                      }
+                      @if (item.is_published === false) {
+                        <nz-tag nzColor="gold" data-testid="recitation-not-published">{{
+                          'ADMIN.RECITATIONS.VERSIONS.NOT_PUBLISHED_TAG' | translate
+                        }}</nz-tag>
                       }
                     </div>
                   } @else {

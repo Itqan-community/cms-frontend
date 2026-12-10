@@ -17,6 +17,8 @@ export interface RecitationQualityOut extends Partial<TimingCoverage> {
    * where every quality is public. Gated by `environment.recitationQualityVisibility`.
    */
   is_visible?: boolean;
+  /** The version apps get (B40); null until a first version is approved and published. */
+  published_version?: string | null;
 }
 
 /** Nested on GET /portal/recitations/{slug}/ — lighter QualityOut on RecitationDetailOut. */
@@ -25,6 +27,8 @@ export interface RecitationDetailQualityRef {
   name: string;
   slug: string;
   is_default: boolean;
+  /** The version apps get (B40); null until a first version is approved and published. */
+  published_version?: string | null;
 }
 
 /** POST/PATCH quality name fields — at least one non-empty name is required by the API. */

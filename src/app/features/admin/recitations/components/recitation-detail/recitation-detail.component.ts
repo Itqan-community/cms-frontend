@@ -143,6 +143,19 @@ export class RecitationDetailComponent implements OnInit {
     this.adminAuth.hasPermission(PORTAL_PERMISSIONS.PORTAL_DELETE_RECITATION)
   );
 
+  readonly canReviewContent = computed(() =>
+    this.adminAuth.hasPermission(PORTAL_PERMISSIONS.PORTAL_REVIEW_CONTENT)
+  );
+
+  readonly canPublishContent = computed(() =>
+    this.adminAuth.hasPermission(PORTAL_PERMISSIONS.PORTAL_PUBLISH_CONTENT)
+  );
+
+  /** The selected quality has no published version: apps get nothing from it (B40). */
+  readonly selectedQualityUnpublished = computed(
+    () => this.selectedQuality()?.published_version === null
+  );
+
   readonly canCreateQuality = computed(() =>
     this.adminAuth.hasPermission(PORTAL_PERMISSIONS.PORTAL_CREATE_RECITATION)
   );
@@ -599,7 +612,12 @@ export class RecitationDetailComponent implements OnInit {
     });
   }
 
-  /** A version restore replaced the live tracks and timings: reload them and the coverage. */
+  /** A version was published: the qualities' published version changed. */
+  onVersionPublished(): void {
+    this.reloadQualitiesSilent();
+  }
+
+  /** A version restore replaced the draft tracks and timings: reload them and the coverage. */
   onVersionRestored(): void {
     this.tracksPage.set(1);
     this.loadQualitiesThenTracks();
