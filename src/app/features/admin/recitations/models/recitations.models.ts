@@ -59,6 +59,8 @@ export interface RecitationListItem extends AssetChannelFlags, TimingCoverage {
   is_open_access: boolean;
   /** Draft assets stay in the portal but are hidden from consumers. */
   status?: AssetStatus;
+  /** Whether any quality has a published version (B40): false means apps get nothing yet. */
+  is_published?: boolean;
   /** Finest timing across every quality; null without timings. */
   timing_level?: TimingLevel | null;
 }
