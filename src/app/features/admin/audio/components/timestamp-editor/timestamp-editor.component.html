@@ -75,10 +75,7 @@
                 (click)="setListFilter('issues')"
               >
                 <ng-icon name="lucideMessageSquareText" />
-                {{
-                  'ADMIN.AUDIO.TIMESTAMPS.REPORTS.CAPSULE'
-                    | translate: { count: reportCount(), ayahs: reportRows().length }
-                }}
+                {{ reportCapsule() }}
               </button>
               <button
                 nz-button

@@ -52,6 +52,7 @@ import type {
 } from '../../models/audio-timestamps.models';
 import { IssuesService } from '../../../issues/services/issues.service';
 import { SURAHS_METADATA } from '../../../models/quran-metadata';
+import { pluralKey } from '../../../../../shared/utils/plural.util';
 import {
   clampView,
   followPlayhead,
@@ -1874,7 +1875,7 @@ export class TimestampEditorComponent implements OnInit {
     const suspects = rows.filter((r) => r.suspect).length;
     this.modal.confirm({
       nzTitle: this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE_ALL_TITLE', {
-        count: keys.length,
+        ayahs: this.ayahCount(keys.length),
         surah: this.surahName(),
       }),
       nzContent: this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.REVIEW.APPROVE_ALL_CONTENT', {
@@ -1898,6 +1899,20 @@ export class TimestampEditorComponent implements OnInit {
     if (surah?.id !== number) return String(number);
     return arabic ? surah.name_ar : surah.name_en;
   }
+
+  /** "1 ayah" / "25 ayahs"; "آية واحدة" / "آيتين" / "٣ آيات" / "١١ آية" in Arabic. */
+  ayahCount(count: number): string {
+    const key = pluralKey('ADMIN.AUDIO.TIMESTAMPS.PLURAL.AYAHS', count, this.isRtl() ? 'ar' : 'en');
+    return this.translate.instant(key, { count });
+  }
+
+  /** The reports capsule: how many open reports, on how many ayahs. */
+  readonly reportCapsule = computed(() =>
+    this.translate.instant('ADMIN.AUDIO.TIMESTAMPS.REPORTS.CAPSULE', {
+      count: this.reportCount(),
+      ayahs: this.ayahCount(this.reportRows().length),
+    })
+  );
 
   /** "Al-Mulk, ayah 3" / "الملك، الآية ٣": how users read an ayah, not "67:3". */
   ayahPlace(ayah: number, arabic = this.isRtl()): string {

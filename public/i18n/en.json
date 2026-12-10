@@ -2872,8 +2872,8 @@
           "APPROVE_ALL": "Approve all",
           "APPROVE_ALL_BUTTON": "Approve all ({{count}})",
           "APPROVE_ALL_HINT": "Mark every timed ayah of this surah approved, including ayahs that may need a look and flagged ones",
-          "APPROVE_ALL_TITLE": "Approve {{count}} ayahs of {{surah}}?",
-          "APPROVE_ALL_CONTENT": "Every timed ayah not approved yet will be marked approved, including {{suspects}} that may need a look and {{flagged}} flagged. You can still flag any of them afterwards."
+          "APPROVE_ALL_TITLE": "Approve {{ayahs}} of {{surah}}?",
+          "APPROVE_ALL_CONTENT": "Every timed ayah not approved yet will be marked approved. Of these, may need a look: {{suspects}}; flagged: {{flagged}}. You can still flag any of them afterwards."
         },
         "SHORTCUTS": {
           "TITLE": "Keyboard shortcuts",
@@ -2973,8 +2973,8 @@
         },
         "REPORTS": {
           "TITLE": "Reports on {{place}}",
-          "COUNT": "{{count}} open report(s)",
-          "CAPSULE": "Reports: {{count}} on {{ayahs}} ayah(s)",
+          "COUNT": "Open reports: {{count}}",
+          "CAPSULE": "Reports: {{count}} on {{ayahs}}",
           "CAPSULE_HINT": "Show only ayahs with open reports",
           "PREVIOUS": "Previous ayah with reports",
           "NEXT": "Next ayah with reports",
@@ -2988,6 +2988,16 @@
           "STATUS_ERROR": "Could not change the report's status.",
           "LOAD_ERROR": "Could not load this surah's issue reports.",
           "PLACE": "{{surah}}, ayah {{ayah}}"
+        },
+        "PLURAL": {
+          "AYAHS": {
+            "zero": "{{count}} ayahs",
+            "one": "{{count}} ayah",
+            "two": "{{count}} ayahs",
+            "few": "{{count}} ayahs",
+            "many": "{{count}} ayahs",
+            "other": "{{count}} ayahs"
+          }
         }
       }
     },
