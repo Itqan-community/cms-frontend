@@ -86,8 +86,18 @@ export interface RecitationDetails extends AssetChannelFlags {
   status?: AssetStatus;
   /** Finest timing across every quality; null without timings. */
   timing_level?: TimingLevel | null;
+  /** Upload default: make lower-bitrate copies of each uploaded track on the server. */
+  generate_lower_qualities?: boolean;
+  /** Upload default: bitrates (kbps) for those copies. */
+  generated_bitrates_kbps?: number[];
   created_at: string;
   updated_at: string;
+}
+
+/** PATCH /portal/recitations/{slug}/ — the upload defaults for generated qualities. */
+export interface RecitationGenerationDefaultsIn {
+  generate_lower_qualities: boolean;
+  generated_bitrates_kbps: number[];
 }
 
 export interface RecitationFormValue extends AssetChannelFormFlags {

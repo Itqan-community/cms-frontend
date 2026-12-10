@@ -385,6 +385,22 @@ with `page_size=114`, one track per surah), "Clear selection" and "Delete N". De
 stronger text when the whole quality is selected), show the backend's message on failure, and step
 back a page when the current one is left empty. Single-row delete uses the same path.
 
+**Generated lower qualities:** the upload panel has a "Make lower-quality copies on the server"
+checkbox and bitrate checkboxes (192–32 kbps), prefilled from the recitation's
+`generate_lower_qualities` / `generated_bitrates_kbps`; the choice travels with every file's finish
+call (`RecitationTrackGenerationOptions`, passed per job through the orchestrator), and "Save as
+this recitation's default" PATCHes the recitation. Source rows show "Making copies" / "Copies
+failed" (error in the tooltip, retry via `POST /portal/recitation-tracks/generate-qualities/`) / "No
+copies"; while any row on screen is pending or running, the list and tab counts refresh every 8 s.
+Generated qualities (`generated_from_id`) get a "Generated" tab tag and no variant editing; on them
+the upload panel, timing upload/delete and the timestamp editor button are hidden and an alert names
+the source quality. Source tabs show "Making copies" / "Copies failed" tags from
+`generating_tracks_count` / `failed_generation_tracks_count`. For tracks already uploaded, the
+"Generate lower qualities" button (uploaded quality with tracks) opens a modal: bitrates prefilled
+from the recitation default, a dry-run count (`POST .../qualities/{slug}/generate-lower-qualities/`
+with `dry_run: true`) on every change, and a confirm button that queues them; the rows then show the
+same statuses. A failed upload row shows the backend's message (`formatUploadError`).
+
 **Recitation qualities (variants):** A quality is the same recitation re-rendered at one audio
 quality, optionally with added effects. The vocabulary (`RecitationQualityBitrate` × `hasFx`) is
 **frontend-owned** and carried in the quality's `name_ar` / `name_en`, because the portal API

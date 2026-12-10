@@ -4,6 +4,8 @@ import { Observable, filter, map, tap } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import { callerShowsErrors } from '../../../../core/interceptors/caller-shows-errors.context';
 import type {
+  RecitationQualityGenerateLowerIn,
+  RecitationQualityGenerateLowerOut,
   RecitationQualityOut,
   RecitationQualityWriteIn,
 } from '../models/recitation-qualities.models';
@@ -14,6 +16,8 @@ import type {
 import type {
   RecitationSurahTrackListItem,
   RecitationTrackDeleteTracksIn,
+  RecitationTrackGenerateQualitiesIn,
+  RecitationTrackGenerateQualitiesOut,
   RecitationTrackOut,
   RecitationTrackUploadAbortIn,
   RecitationTrackUploadAbortOut,
@@ -30,6 +34,7 @@ import {
   NamedId,
   RecitationDetails,
   RecitationFormValue,
+  RecitationGenerationDefaultsIn,
   RecitationListFilters,
   RecitationsListResponse,
 } from '../models/recitations.models';
@@ -116,6 +121,16 @@ export class RecitationsService {
     });
   }
 
+  /** Save the recitation's upload defaults for generated (lower-bitrate) qualities. */
+  patchGenerationDefaults(
+    slug: string,
+    body: RecitationGenerationDefaultsIn
+  ): Observable<RecitationDetails> {
+    return this.http.patch<RecitationDetails>(`${this.apiUrl}${slug}/`, body, {
+      context: callerShowsErrors(),
+    });
+  }
+
   delete(slug: string): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}${slug}/`);
   }
@@ -193,6 +208,19 @@ export class RecitationsService {
     );
   }
 
+  /** Queue (or, with dry_run, count) the missing lower-bitrate copies of a quality's uploaded tracks. */
+  recitationQualityGenerateLower(
+    recitationSlug: string,
+    qualitySlug: string,
+    body: RecitationQualityGenerateLowerIn
+  ): Observable<RecitationQualityGenerateLowerOut> {
+    return this.http.post<RecitationQualityGenerateLowerOut>(
+      `${this.recitationQualityItemUrl(recitationSlug, qualitySlug)}generate-lower-qualities/`,
+      body,
+      { context: callerShowsErrors() }
+    );
+  }
+
   recitationQualityDelete(recitationSlug: string, qualitySlug: string): Observable<void> {
     return this.http.delete<void>(this.recitationQualityItemUrl(recitationSlug, qualitySlug));
   }
@@ -240,6 +268,17 @@ export class RecitationsService {
     return this.http.post<RecitationTrackUploadFinishOut>(
       `${this.recitationTracksBaseUrl}/uploads/finish/`,
       body
+    );
+  }
+
+  /** Queue (again) the server-side lower-bitrate copies of uploaded tracks. */
+  recitationTracksGenerateQualities(
+    body: RecitationTrackGenerateQualitiesIn
+  ): Observable<RecitationTrackGenerateQualitiesOut> {
+    return this.http.post<RecitationTrackGenerateQualitiesOut>(
+      `${this.recitationTracksBaseUrl}/generate-qualities/`,
+      body,
+      { context: callerShowsErrors() }
     );
   }
 
@@ -308,6 +347,12 @@ export class RecitationsService {
       timed_ayahs_count: row.timed_ayahs_count,
       ayahs_count: row.ayahs_count,
       reviewed_ayahs_count: row.reviewed_ayahs_count ?? 0,
+      bitrate_kbps: row.bitrate_kbps ?? null,
+      generated_from_id: row.generated_from_id ?? null,
+      timing_offset_ms: row.timing_offset_ms ?? 0,
+      generation_status: row.generation_status ?? '',
+      generation_bitrates_kbps: row.generation_bitrates_kbps ?? [],
+      generation_error: row.generation_error ?? '',
     };
   }
 }
