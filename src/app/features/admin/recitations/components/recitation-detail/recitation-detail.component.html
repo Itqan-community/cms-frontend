@@ -331,6 +331,18 @@
                 <ng-icon name="lucideUpload" />
                 {{ 'ADMIN.RECITATIONS.TRACKS.UPLOAD' | translate }}
               </button>
+              @if (canGenerateExisting()) {
+                <button
+                  nz-button
+                  nzType="default"
+                  type="button"
+                  data-testid="generate-existing"
+                  (click)="openGenerateExisting()"
+                >
+                  <ng-icon name="lucideLayers" />
+                  {{ 'ADMIN.RECITATIONS.GENERATED.EXISTING_ACTION' | translate }}
+                </button>
+              }
               <div class="recitation-detail__concurrency">
                 <label for="recitation-upload-concurrency">{{
                   'ADMIN.RECITATIONS.TRACKS.CONCURRENCY_LABEL' | translate
@@ -725,7 +737,8 @@
                       </nz-tag>
                     } @else if (isGenerationInProgress(track)) {
                       <nz-tag nzColor="processing" class="recitation-detail__generation-tag">
-                        <ng-icon name="lucideLoader" class="recitation-detail__spin" />
+                        <!-- NG-ZORRO global spinner animation; keeps this component under its style budget. -->
+                        <ng-icon name="lucideLoader" class="anticon-spin" />
                         {{ 'ADMIN.RECITATIONS.GENERATED.STATUS_GENERATING' | translate }}
                       </nz-tag>
                     } @else if (track.generation_status === 'failed') {
@@ -955,6 +968,80 @@
           </p>
         }
       </form>
+    </ng-container>
+  </nz-modal>
+
+  <nz-modal
+    [nzVisible]="generateExistingVisible()"
+    (nzOnCancel)="closeGenerateExisting()"
+    [nzTitle]="
+      'ADMIN.RECITATIONS.GENERATED.EXISTING_TITLE'
+        | translate: { quality: selectedQuality() ? qualityLabel(selectedQuality()!) : '' }
+    "
+    [nzWidth]="'min(520px, 92vw)'"
+    nzCentered
+    [nzOkLoading]="generateExistingSubmitting()"
+    [nzOkDisabled]="!canConfirmGenerateExisting()"
+    [nzOkText]="
+      'ADMIN.RECITATIONS.GENERATED.EXISTING_CONFIRM'
+        | translate: { count: generateExistingPreview()?.queued ?? 0 }
+    "
+    [nzCancelText]="'ADMIN.COMMON.CANCEL' | translate"
+    (nzOnOk)="confirmGenerateExisting()"
+  >
+    <ng-container *nzModalContent>
+      <p class="recitation-detail__quality-form-hint">
+        {{ 'ADMIN.RECITATIONS.GENERATED.EXISTING_HINT' | translate }}
+      </p>
+      <div
+        class="recitation-detail__generate-bitrates"
+        role="group"
+        [attr.aria-label]="'ADMIN.RECITATIONS.GENERATED.EXISTING_BITRATES' | translate"
+      >
+        @for (kbps of generatedBitrateChoices; track kbps) {
+          <span
+            nz-checkbox
+            [nzChecked]="isGenerateExistingBitrateChecked(kbps)"
+            (nzCheckedChange)="toggleGenerateExistingBitrate(kbps, $event)"
+            [nzDisabled]="generateExistingSubmitting()"
+          >
+            {{ 'ADMIN.RECITATIONS.GENERATED.KBPS' | translate: { kbps: kbps } }}
+          </span>
+        }
+      </div>
+      <div class="recitation-detail__generate-existing-summary" aria-live="polite">
+        @if (generateExistingBitrates().length === 0) {
+          <p>{{ 'ADMIN.RECITATIONS.GENERATED.EXISTING_PICK_BITRATE' | translate }}</p>
+        } @else if (generateExistingPreviewLoading()) {
+          <p>{{ 'ADMIN.RECITATIONS.GENERATED.EXISTING_COUNTING' | translate }}</p>
+        } @else if (generateExistingPreview(); as preview) {
+          <p>
+            <strong>
+              {{
+                (preview.queued > 0
+                  ? 'ADMIN.RECITATIONS.GENERATED.EXISTING_WILL_QUEUE'
+                  : 'ADMIN.RECITATIONS.GENERATED.EXISTING_NOTHING'
+                ) | translate: { count: preview.queued }
+              }}
+            </strong>
+          </p>
+          @if (
+            preview.skipped_existing + preview.skipped_upscale + preview.skipped_in_progress > 0
+          ) {
+            <p class="recitation-detail__quality-form-hint">
+              {{
+                'ADMIN.RECITATIONS.GENERATED.EXISTING_SKIPPED'
+                  | translate
+                    : {
+                        existing: preview.skipped_existing,
+                        upscale: preview.skipped_upscale,
+                        inProgress: preview.skipped_in_progress,
+                      }
+              }}
+            </p>
+          }
+        }
+      </div>
     </ng-container>
   </nz-modal>
 </div>

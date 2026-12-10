@@ -26,6 +26,22 @@ export interface RecitationQualityOut extends Partial<TimingCoverage> {
   failed_generation_tracks_count?: number;
 }
 
+/** POST /portal/recitations/{slug}/qualities/{quality_slug}/generate-lower-qualities/ body. */
+export interface RecitationQualityGenerateLowerIn {
+  bitrates_kbps: number[];
+  /** Only count what would be queued (for the confirmation). */
+  dry_run?: boolean;
+}
+
+/** Answer of generate-lower-qualities: how many tracks were (or would be) queued, and why others were not. */
+export interface RecitationQualityGenerateLowerOut {
+  queued: number;
+  skipped_in_progress: number;
+  skipped_existing: number;
+  skipped_upscale: number;
+  dry_run: boolean;
+}
+
 /** Nested on GET /portal/recitations/{slug}/ — lighter QualityOut on RecitationDetailOut. */
 export interface RecitationDetailQualityRef {
   id: number;

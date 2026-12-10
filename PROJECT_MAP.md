@@ -395,7 +395,11 @@ copies"; while any row on screen is pending or running, the list and tab counts 
 Generated qualities (`generated_from_id`) get a "Generated" tab tag and no variant editing; on them
 the upload panel, timing upload/delete and the timestamp editor button are hidden and an alert names
 the source quality. Source tabs show "Making copies" / "Copies failed" tags from
-`generating_tracks_count` / `failed_generation_tracks_count`.
+`generating_tracks_count` / `failed_generation_tracks_count`. For tracks already uploaded, the
+"Generate lower qualities" button (uploaded quality with tracks) opens a modal: bitrates prefilled
+from the recitation default, a dry-run count (`POST .../qualities/{slug}/generate-lower-qualities/`
+with `dry_run: true`) on every change, and a confirm button that queues them; the rows then show the
+same statuses. A failed upload row shows the backend's message (`formatUploadError`).
 
 **Recitation qualities (variants):** A quality is the same recitation re-rendered at one audio
 quality, optionally with added effects. The vocabulary (`RecitationQualityBitrate` × `hasFx`) is

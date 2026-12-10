@@ -1853,7 +1853,19 @@
         "FAILED_COUNT": "Copies failed for {{count}} file(s)",
         "RETRY": "Make the copies again",
         "RETRY_QUEUED": "The copies were queued again.",
-        "RETRY_ERROR": "Could not queue the copies."
+        "RETRY_ERROR": "Could not queue the copies.",
+        "EXISTING_ACTION": "Generate lower qualities",
+        "EXISTING_TITLE": "Generate lower qualities for \"{{quality}}\"",
+        "EXISTING_HINT": "The server makes smaller MP3 copies of the files already uploaded to this quality. Only files without a copy at a chosen bitrate are queued, and bitrates at or above a file's own are skipped.",
+        "EXISTING_BITRATES": "Bitrates",
+        "EXISTING_COUNTING": "Counting the files…",
+        "EXISTING_WILL_QUEUE": "{{count}} file(s) will be queued.",
+        "EXISTING_NOTHING": "Nothing to queue: every file already has these copies or is being processed.",
+        "EXISTING_SKIPPED": "Skipped: {{existing}} already have these copies, {{upscale}} are already at a lower bitrate, {{inProgress}} are being processed.",
+        "EXISTING_PICK_BITRATE": "Pick at least one bitrate.",
+        "EXISTING_CONFIRM": "Queue {{count}} file(s)",
+        "EXISTING_QUEUED": "Queued {{count}} file(s). The copies appear as they are made.",
+        "EXISTING_ERROR": "Could not queue the copies."
       }
     },
     "RECITERS": {

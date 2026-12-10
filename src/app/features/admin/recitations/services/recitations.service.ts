@@ -4,6 +4,8 @@ import { Observable, filter, map, tap } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import { callerShowsErrors } from '../../../../core/interceptors/caller-shows-errors.context';
 import type {
+  RecitationQualityGenerateLowerIn,
+  RecitationQualityGenerateLowerOut,
   RecitationQualityOut,
   RecitationQualityWriteIn,
 } from '../models/recitation-qualities.models';
@@ -203,6 +205,19 @@ export class RecitationsService {
     return this.http.patch<RecitationQualityOut>(
       this.recitationQualityItemUrl(recitationSlug, qualitySlug),
       body
+    );
+  }
+
+  /** Queue (or, with dry_run, count) the missing lower-bitrate copies of a quality's uploaded tracks. */
+  recitationQualityGenerateLower(
+    recitationSlug: string,
+    qualitySlug: string,
+    body: RecitationQualityGenerateLowerIn
+  ): Observable<RecitationQualityGenerateLowerOut> {
+    return this.http.post<RecitationQualityGenerateLowerOut>(
+      `${this.recitationQualityItemUrl(recitationSlug, qualitySlug)}generate-lower-qualities/`,
+      body,
+      { context: callerShowsErrors() }
     );
   }
 

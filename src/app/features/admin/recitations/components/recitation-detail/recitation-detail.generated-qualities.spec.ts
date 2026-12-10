@@ -83,6 +83,7 @@ describe('RecitationDetailComponent generated qualities', () => {
       'recitationTracksList',
       'recitationTracksGenerateQualities',
       'patchGenerationDefaults',
+      'recitationQualityGenerateLower',
     ]);
     service.getDetail.and.callFake(() => of(detail as RecitationDetails));
     service.recitationTracksList.and.returnValue(of({ results: [], count: 0 }));
@@ -174,6 +175,124 @@ describe('RecitationDetailComponent generated qualities', () => {
     expect(component.selectedQualityIsGenerated()).toBeTrue();
     expect(component.selectedQualitySource()?.id).toBe(9);
     expect(component.canDeleteTimings()).toBeFalse();
+  });
+
+  describe('generate lower qualities for uploaded tracks', () => {
+    const preview = (queued: number, dryRun = true) => ({
+      queued,
+      skipped_in_progress: 1,
+      skipped_existing: 2,
+      skipped_upscale: 0,
+      dry_run: dryRun,
+    });
+
+    it('opens with the recitation default and counts the tracks to queue', () => {
+      setup([makeQuality()]);
+      service.recitationQualityGenerateLower.and.returnValue(of(preview(4)));
+
+      component.openGenerateExisting();
+
+      expect(component.generateExistingVisible()).toBeTrue();
+      expect(component.generateExistingBitrates()).toEqual([64, 32]);
+      expect(service.recitationQualityGenerateLower).toHaveBeenCalledWith('rec', 'default', {
+        bitrates_kbps: [64, 32],
+        dry_run: true,
+      });
+      expect(component.generateExistingPreview()?.queued).toBe(4);
+      expect(component.canConfirmGenerateExisting()).toBeTrue();
+    });
+
+    it('counts again when a bitrate is picked', () => {
+      setup([makeQuality()]);
+      service.recitationQualityGenerateLower.and.returnValue(of(preview(4)));
+      component.openGenerateExisting();
+
+      component.toggleGenerateExistingBitrate(128, true);
+
+      expect(service.recitationQualityGenerateLower).toHaveBeenCalledWith('rec', 'default', {
+        bitrates_kbps: [128, 64, 32],
+        dry_run: true,
+      });
+    });
+
+    it('cannot be confirmed when nothing would be queued or no bitrate is picked', () => {
+      setup([makeQuality()]);
+      service.recitationQualityGenerateLower.and.returnValue(of(preview(0)));
+      component.openGenerateExisting();
+
+      expect(component.canConfirmGenerateExisting()).toBeFalse();
+
+      component.toggleGenerateExistingBitrate(64, false);
+      service.recitationQualityGenerateLower.calls.reset();
+      component.toggleGenerateExistingBitrate(32, false);
+
+      expect(component.generateExistingPreview()).toBeNull();
+      expect(component.canConfirmGenerateExisting()).toBeFalse();
+      expect(service.recitationQualityGenerateLower).not.toHaveBeenCalled();
+    });
+
+    it('queues the tracks, reports how many and refreshes the list', () => {
+      setup([makeQuality()]);
+      service.recitationQualityGenerateLower.and.returnValue(of(preview(4)));
+      component.openGenerateExisting();
+      service.recitationTracksList.calls.reset();
+      service.recitationQualityGenerateLower.and.returnValue(of(preview(4, false)));
+
+      component.confirmGenerateExisting();
+
+      expect(service.recitationQualityGenerateLower).toHaveBeenCalledWith('rec', 'default', {
+        bitrates_kbps: [64, 32],
+      });
+      expect(message.success).toHaveBeenCalledOnceWith(
+        'ADMIN.RECITATIONS.GENERATED.EXISTING_QUEUED:{"count":4}'
+      );
+      expect(component.generateExistingVisible()).toBeFalse();
+      expect(service.recitationTracksList).toHaveBeenCalled();
+    });
+
+    it('shows the backend message once and stays open when queuing fails', () => {
+      setup([makeQuality()]);
+      service.recitationQualityGenerateLower.and.returnValue(of(preview(4)));
+      component.openGenerateExisting();
+      service.recitationQualityGenerateLower.and.returnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 400,
+              error: { error_name: 'invalid_bitrate', message: 'Unsupported bitrate(s): 100.' },
+            })
+        )
+      );
+
+      component.confirmGenerateExisting();
+
+      expect(message.error).toHaveBeenCalledOnceWith('Unsupported bitrate(s): 100.');
+      expect(component.generateExistingVisible()).toBeTrue();
+    });
+
+    const qualities = () => [
+      makeQuality(),
+      makeQuality({ id: 10, slug: '64-kbps', is_default: false, generated_from_id: 9 }),
+      makeQuality({ id: 11, slug: 'empty', is_default: false, tracks_count: 0 }),
+    ];
+
+    it('is offered on an uploaded quality that has tracks', () => {
+      setup(qualities());
+
+      expect(component.canGenerateExisting()).toBeTrue();
+    });
+
+    it('is not offered on a generated quality', () => {
+      setup(qualities(), { quality: '64-kbps' });
+
+      expect(component.canGenerateExisting()).toBeFalse();
+    });
+
+    it('is not offered on a quality without tracks', () => {
+      setup(qualities(), { quality: 'empty' });
+
+      expect(component.canGenerateExisting()).toBeFalse();
+    });
   });
 
   it('queues the copies again for a failed track with its bitrates', () => {

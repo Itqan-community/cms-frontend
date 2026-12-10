@@ -12,7 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize, firstValueFrom } from 'rxjs';
+import { type Subscription, finalize, firstValueFrom } from 'rxjs';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgIcon } from '@ng-icons/core';
@@ -38,6 +38,7 @@ import { GoogleAnalyticsService } from '../../../../../core/services/google-anal
 import { resolveApiErrorMessage } from '../../../../../shared/utils/api-error-resolver.util';
 import {
   RecitationQualityBitrate,
+  type RecitationQualityGenerateLowerOut,
   type RecitationQualityOut,
   type RecitationQualityVariant,
 } from '../../models/recitation-qualities.models';
@@ -310,6 +311,31 @@ export class RecitationDetailComponent implements OnInit {
     );
   });
   readonly retryingGenerationTrackIds = signal<ReadonlySet<number>>(new Set());
+
+  /** "Generate lower qualities" for tracks already uploaded to the selected quality. */
+  readonly generateExistingVisible = signal(false);
+  readonly generateExistingBitrates = signal<number[]>([]);
+  /** Dry-run counts for the confirmation; null while counting or when no bitrate is picked. */
+  readonly generateExistingPreview = signal<RecitationQualityGenerateLowerOut | null>(null);
+  readonly generateExistingPreviewLoading = signal(false);
+  readonly generateExistingSubmitting = signal(false);
+  readonly canGenerateExisting = computed(() => {
+    const quality = this.selectedQuality();
+    return (
+      this.canUpdateRecitation() &&
+      !!quality &&
+      !quality.generated_from_id &&
+      quality.tracks_count > 0
+    );
+  });
+  readonly canConfirmGenerateExisting = computed(
+    () =>
+      !this.generateExistingPreviewLoading() &&
+      !this.generateExistingSubmitting() &&
+      this.generateExistingBitrates().length > 0 &&
+      (this.generateExistingPreview()?.queued ?? 0) > 0
+  );
+  private generateExistingPreviewSub: Subscription | null = null;
   private generationPollTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly tracksList = signal<RecitationSurahTrackListItem[]>([]);
@@ -1207,6 +1233,101 @@ export class RecitationDetailComponent implements OnInit {
             resolveApiErrorMessage(
               err,
               { fallbackKey: 'ADMIN.RECITATIONS.GENERATED.RETRY_ERROR' },
+              this.translate
+            )
+          );
+        },
+      });
+  }
+
+  openGenerateExisting(): void {
+    const rec = this.recitation();
+    this.generateExistingBitrates.set(
+      sortedBitrates(
+        rec?.generated_bitrates_kbps?.length
+          ? rec.generated_bitrates_kbps
+          : [...DEFAULT_GENERATED_BITRATES_KBPS]
+      )
+    );
+    this.generateExistingVisible.set(true);
+    this.loadGenerateExistingPreview();
+  }
+
+  closeGenerateExisting(): void {
+    if (this.generateExistingSubmitting()) return;
+    this.generateExistingPreviewSub?.unsubscribe();
+    this.generateExistingVisible.set(false);
+    this.generateExistingPreview.set(null);
+    this.generateExistingPreviewLoading.set(false);
+  }
+
+  isGenerateExistingBitrateChecked(kbps: number): boolean {
+    return this.generateExistingBitrates().includes(kbps);
+  }
+
+  toggleGenerateExistingBitrate(kbps: number, checked: boolean): void {
+    const current = this.generateExistingBitrates().filter((b) => b !== kbps);
+    this.generateExistingBitrates.set(sortedBitrates(checked ? [...current, kbps] : current));
+    this.loadGenerateExistingPreview();
+  }
+
+  /** Ask the server how many tracks the chosen bitrates would queue (a dry run). */
+  private loadGenerateExistingPreview(): void {
+    this.generateExistingPreviewSub?.unsubscribe();
+    this.generateExistingPreview.set(null);
+    const quality = this.selectedQuality();
+    const bitrates = this.generateExistingBitrates();
+    if (!quality || bitrates.length === 0) {
+      this.generateExistingPreviewLoading.set(false);
+      return;
+    }
+    this.generateExistingPreviewLoading.set(true);
+    this.generateExistingPreviewSub = this.recitationsService
+      .recitationQualityGenerateLower(this.recitationSlug(), quality.slug, {
+        bitrates_kbps: bitrates,
+        dry_run: true,
+      })
+      .pipe(finalize(() => this.generateExistingPreviewLoading.set(false)))
+      .subscribe({
+        next: (res) => this.generateExistingPreview.set(res),
+        error: (err: unknown) => {
+          this.message.error(
+            resolveApiErrorMessage(
+              err,
+              { fallbackKey: 'ADMIN.RECITATIONS.GENERATED.EXISTING_ERROR' },
+              this.translate
+            )
+          );
+        },
+      });
+  }
+
+  confirmGenerateExisting(): void {
+    const quality = this.selectedQuality();
+    if (!quality || !this.canConfirmGenerateExisting()) return;
+    this.generateExistingSubmitting.set(true);
+    this.recitationsService
+      .recitationQualityGenerateLower(this.recitationSlug(), quality.slug, {
+        bitrates_kbps: this.generateExistingBitrates(),
+      })
+      .pipe(finalize(() => this.generateExistingSubmitting.set(false)))
+      .subscribe({
+        next: (res) => {
+          this.message.success(
+            this.translate.instant('ADMIN.RECITATIONS.GENERATED.EXISTING_QUEUED', {
+              count: res.queued,
+            })
+          );
+          this.generateExistingVisible.set(false);
+          this.generateExistingPreview.set(null);
+          this.loadTracksPage(true);
+          this.reloadQualitiesSilent();
+        },
+        error: (err: unknown) => {
+          this.message.error(
+            resolveApiErrorMessage(
+              err,
+              { fallbackKey: 'ADMIN.RECITATIONS.GENERATED.EXISTING_ERROR' },
               this.translate
             )
           );
