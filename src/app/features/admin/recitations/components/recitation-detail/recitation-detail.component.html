@@ -273,7 +273,7 @@
                       class="recitation-detail__timings-sync-link"
                     >
                       <ng-icon name="lucideDownload" />
-                      {{ tr.synced_filename }}
+                      <span dir="ltr">{{ tr.synced_filename }}</span>
                     </a>
                   </p>
                 }
@@ -501,7 +501,7 @@
                   @for (row of uploadRows(); track row.filename) {
                     <tr>
                       <td>
-                        <span class="admin-mono">{{ row.filename }}</span>
+                        <span class="admin-mono" dir="ltr">{{ row.filename }}</span>
                         @if (row.surahNumber !== undefined && row.surahNumber !== null) {
                           <span class="recitation-detail__surah-badge"
                             >{{ 'ADMIN.RECITATIONS.TRACKS.SURAH' | translate }}
