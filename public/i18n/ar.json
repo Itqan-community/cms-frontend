@@ -1712,7 +1712,7 @@
         "CHOOSE_FILES": "اختر ملفات MP3",
         "UPLOAD": "رفع",
         "CLEAR": "مسح",
-        "HINT_FILENAMES": "ملف لكل سورة بالتسمية ⁦001⁩ حتى ⁦114⁩، الامتداد ⁦.mp3⁩",
+        "HINT_FILENAMES": "ملف لكل سورة بالتسمية ⁦001⁩ حتى ⁦114⁩، بامتداد ⁦mp3⁩",
         "HINT_FILENAMES_EXAMPLE": "مثال سورة الفاتحة: \"⁦001.mp3⁩\"",
         "OVERALL_PROGRESS": "تقدم الرفع الإجمالي",
         "CONCURRENCY_LABEL": "عدد الملفات في وقت واحد",
