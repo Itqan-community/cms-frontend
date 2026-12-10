@@ -2,6 +2,7 @@ import { HttpEventType } from '@angular/common/http';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { RecitationsService } from './recitations.service';
+import { CALLER_SHOWS_ERRORS } from '../../../../core/interceptors/caller-shows-errors.context';
 
 describe('RecitationsService', () => {
   let service: RecitationsService;
@@ -225,6 +226,34 @@ describe('RecitationsService', () => {
       tracks_count: 0,
       created_at: '2026-01-01T00:00:00Z',
       updated_at: '2026-01-01T00:00:00Z',
+    });
+  });
+
+  it('should ask the quality to generate lower qualities, showing its own errors', (done) => {
+    service
+      .recitationQualityGenerateLower('my-recitation', 'default', {
+        bitrates_kbps: [64],
+        dry_run: true,
+      })
+      .subscribe((res) => {
+        expect(res.queued).toBe(3);
+        done();
+      });
+
+    const req = httpMock.expectOne(
+      (r) =>
+        r.url.endsWith(
+          '/portal/recitations/my-recitation/qualities/default/generate-lower-qualities/'
+        ) && r.method === 'POST'
+    );
+    expect(req.request.body).toEqual({ bitrates_kbps: [64], dry_run: true });
+    expect(req.request.context.get(CALLER_SHOWS_ERRORS)).toBeTrue();
+    req.flush({
+      queued: 3,
+      skipped_in_progress: 0,
+      skipped_existing: 0,
+      skipped_upscale: 0,
+      dry_run: true,
     });
   });
 
