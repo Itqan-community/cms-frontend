@@ -1,0 +1,151 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, inject, Injectable, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Title } from '@angular/platform-browser';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { NzAlertModule } from 'ng-zorro-antd/alert';
+import { NzButtonModule } from 'ng-zorro-antd/button';
+import { NzSelectModule } from 'ng-zorro-antd/select';
+import { NzSkeletonModule } from 'ng-zorro-antd/skeleton';
+import { NzSwitchModule } from 'ng-zorro-antd/switch';
+import {
+  McpAuthorizationSummary,
+  McpConsentService,
+  MCP_SCOPE_READ,
+  MCP_SCOPE_WRITE,
+} from '../../../core/services/mcp-consent.service';
+import { LangSwitchComponent } from '../../../shared/components/lang-switch/lang-switch.component';
+import { resolveApiErrorMessage } from '../../../shared/utils/api-error-resolver.util';
+
+/** The browser's address bar, behind a seam the specs can stub. */
+@Injectable({ providedIn: 'root' })
+export class OAuthBrowserLocation {
+  /** The page's query string without the leading `?`, as the browser has it. */
+  query(): string {
+    return window.location.search.replace(/^\?/, '');
+  }
+
+  /** Leaves the app for the client's callback, in this tab. */
+  assign(url: string): void {
+    window.location.assign(url);
+  }
+}
+
+/** `extra.redirect_to` on an OAuth request error: sends the user back to the client with it. */
+function errorRedirect(err: unknown): string | null {
+  if (!(err instanceof HttpErrorResponse) || !err.error || typeof err.error !== 'object') {
+    return null;
+  }
+  const extra = (err.error as { extra?: unknown }).extra;
+  const target =
+    extra && typeof extra === 'object' ? (extra as { redirect_to?: unknown }).redirect_to : null;
+  return typeof target === 'string' && target ? target : null;
+}
+
+/**
+ * Consent for an app (Claude, …) connecting to Fanar. The backend's `/o/authorize/` sends the
+ * browser here with the client's OAuth query; the user picks a publisher and whether to allow
+ * write access, and the backend's answer says where the browser goes next.
+ */
+@Component({
+  standalone: true,
+  selector: 'app-oauth-authorize',
+  imports: [
+    FormsModule,
+    TranslatePipe,
+    NzAlertModule,
+    NzButtonModule,
+    NzSelectModule,
+    NzSkeletonModule,
+    NzSwitchModule,
+    LangSwitchComponent,
+  ],
+  templateUrl: './oauth-authorize.component.html',
+  styleUrls: ['./oauth-authorize.component.less'],
+})
+export class OAuthAuthorizeComponent implements OnInit {
+  private readonly consent = inject(McpConsentService);
+  private readonly browser = inject(OAuthBrowserLocation);
+  private readonly translate = inject(TranslateService);
+  private readonly title = inject(Title);
+
+  /** Read once: the same query goes to the summary and to the decision. */
+  private query = '';
+
+  readonly loading = signal(true);
+  readonly summary = signal<McpAuthorizationSummary | null>(null);
+  readonly error = signal('');
+  /** Where "Return to the app" goes after a request error; `null` when the client is unverified. */
+  readonly returnTo = signal<string | null>(null);
+  readonly publisherId = signal<number | null>(null);
+  readonly allowWrite = signal(false);
+  readonly submitting = signal(false);
+
+  readonly writeRequested = computed(
+    () => this.summary()?.scopes.includes(MCP_SCOPE_WRITE) ?? false
+  );
+  readonly hasPublishers = computed(() => (this.summary()?.publishers.length ?? 0) > 0);
+  readonly canAllow = computed(() => this.publisherId() !== null && !this.submitting());
+
+  ngOnInit(): void {
+    this.title.setTitle(
+      `${this.translate.instant('OAUTH.TITLE')} · ${this.translate.instant('APP_TITLE')}`
+    );
+    this.query = this.browser.query();
+    this.consent.describeAuthorization(this.query).subscribe({
+      next: (summary) => {
+        this.summary.set(summary);
+        if (summary.publishers.length === 1) {
+          this.publisherId.set(summary.publishers[0].id);
+        }
+        this.loading.set(false);
+      },
+      error: (err: unknown) => {
+        this.showError(err, 'OAUTH.ERRORS.LOAD_FAILED');
+        this.loading.set(false);
+      },
+    });
+  }
+
+  /** Sends the decision once, then leaves for the client's callback. */
+  decide(allow: boolean): void {
+    if (this.submitting() || (allow && this.publisherId() === null)) {
+      return;
+    }
+    this.submitting.set(true);
+    this.error.set('');
+    this.returnTo.set(null);
+    const scopes =
+      allow && this.allowWrite() && this.writeRequested()
+        ? [MCP_SCOPE_READ, MCP_SCOPE_WRITE]
+        : [MCP_SCOPE_READ];
+    this.consent
+      .decideAuthorization({
+        query: this.query,
+        // Ignored on a denial, which is all a user without a publisher can send.
+        publisher_id: this.publisherId() ?? 0,
+        scopes,
+        allow,
+      })
+      .subscribe({
+        // Buttons stay disabled while the browser leaves.
+        next: ({ redirect_to }) => this.browser.assign(redirect_to),
+        error: (err: unknown) => {
+          this.showError(err, 'OAUTH.ERRORS.DECIDE_FAILED');
+          this.submitting.set(false);
+        },
+      });
+  }
+
+  returnToClient(): void {
+    const target = this.returnTo();
+    if (target) {
+      this.browser.assign(target);
+    }
+  }
+
+  private showError(err: unknown, fallbackKey: string): void {
+    this.error.set(resolveApiErrorMessage(err, { fallbackKey }, this.translate));
+    this.returnTo.set(errorRedirect(err));
+  }
+}
