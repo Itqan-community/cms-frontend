@@ -147,6 +147,20 @@ describe('RecitationVersionsPanelComponent', () => {
     expect(fixture.componentInstance.loading()).toBeFalse();
   });
 
+  it('keeps a row closed when it was collapsed while its changes were loading', () => {
+    const slowChanges = new Subject<RecitationPendingChanges['changes']>();
+    service.recitationVersionChanges.and.returnValue(slowChanges);
+    const component = create().componentInstance;
+    const version = component.versions()[0];
+
+    component.toggleChanges(version);
+    component.toggleChanges(version);
+    slowChanges.next(PENDING.changes);
+    slowChanges.complete();
+
+    expect(component.changesOf(version)).toBeUndefined();
+  });
+
   it('reloads when the parent bumps the refresh key', () => {
     const fixture = create();
     fixture.componentRef.setInput('refreshKey', 1);

@@ -231,21 +231,37 @@ export class RecitationVersionsPanelComponent {
     return change.change === 'added' ? 'green' : change.change === 'removed' ? 'red' : 'blue';
   }
 
+  /** Per version, the token of its current expansion request; a collapse bumps it. */
+  private readonly expandTokens = new Map<number, number>();
+
+  private nextExpandToken(versionId: number): number {
+    const token = (this.expandTokens.get(versionId) ?? 0) + 1;
+    this.expandTokens.set(versionId, token);
+    return token;
+  }
+
   toggleChanges(version: RecitationVersion): void {
     const current = this.expanded();
     if (current[version.id]) {
+      // Invalidate an in-flight request, so its answer can't reopen the row.
+      this.nextExpandToken(version.id);
       const rest = { ...current };
       delete rest[version.id];
       this.expanded.set(rest);
       return;
     }
+    const token = this.nextExpandToken(version.id);
+    const isCurrent = () => this.expandTokens.get(version.id) === token;
     this.expanded.set({ ...current, [version.id]: 'loading' });
     this.api
       .recitationVersionChanges(this.recitationSlug(), this.qualitySlug(), version.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (changes) => this.expanded.set({ ...this.expanded(), [version.id]: changes }),
+        next: (changes) => {
+          if (isCurrent()) this.expanded.set({ ...this.expanded(), [version.id]: changes });
+        },
         error: (err: unknown) => {
+          if (!isCurrent()) return;
           const rest = { ...this.expanded() };
           delete rest[version.id];
           this.expanded.set(rest);
