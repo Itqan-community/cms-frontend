@@ -13,6 +13,15 @@
       class="recitation-versions__alert"
     />
   } @else if (pending(); as p) {
+    @if (generatedFrom(); as source) {
+      <nz-alert
+        nzType="info"
+        nzShowIcon
+        [nzMessage]="i18n + '.GENERATED_READ_ONLY' | translate: { source: source }"
+        class="recitation-versions__alert"
+        data-testid="versions-generated"
+      />
+    }
     @if (!p.published_version) {
       <nz-alert
         nzType="warning"
@@ -33,11 +42,13 @@
               i18n + '.PENDING_SINCE'
                 | translate: { count: p.changes.length, name: p.latest_version }
             }}
+          } @else if (onlyCopiesChanged()) {
+            {{ i18n + '.PENDING_COPIES' | translate: { name: p.latest_version } }}
           } @else {
             {{ i18n + '.NO_PENDING' | translate: { name: p.latest_version } }}
           }
         </span>
-        @if (canUpdate() && hasChanges()) {
+        @if (canUpdate() && canCreate()) {
           <button nz-button nzType="primary" (click)="openCreate()" data-testid="versions-create">
             <ng-icon name="lucideSave" />
             {{ i18n + '.CREATE' | translate }}

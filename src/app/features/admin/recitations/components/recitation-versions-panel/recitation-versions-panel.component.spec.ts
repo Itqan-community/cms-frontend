@@ -119,6 +119,41 @@ describe('RecitationVersionsPanelComponent', () => {
     expect(el.querySelector('[data-testid="versions-not-published"]')).not.toBeNull();
   });
 
+  it('offers a version when only the lower-quality copies changed', () => {
+    service.recitationVersionsPending.and.returnValue(
+      of({ ...PENDING, changes: [], copies_changed: true })
+    );
+    const fixture = create();
+    const el: HTMLElement = fixture.nativeElement;
+
+    expect(fixture.componentInstance.onlyCopiesChanged()).toBeTrue();
+    expect(el.querySelector('[data-testid="versions-create"]')).not.toBeNull();
+    expect(el.textContent).toContain('ADMIN.RECITATIONS.VERSIONS.PENDING_COPIES');
+  });
+
+  it('offers no version when neither the draft nor the copies changed', () => {
+    service.recitationVersionsPending.and.returnValue(
+      of({ ...PENDING, changes: [], copies_changed: false })
+    );
+    const el: HTMLElement = create().nativeElement;
+
+    expect(el.querySelector('[data-testid="versions-create"]')).toBeNull();
+  });
+
+  it('explains that a generated quality follows its source when the parent marks it read-only', () => {
+    const fixture = TestBed.createComponent(RecitationVersionsPanelComponent);
+    fixture.componentRef.setInput('recitationSlug', 'rec');
+    fixture.componentRef.setInput('qualitySlug', 'default-64-kbps');
+    fixture.componentRef.setInput('generatedFrom', 'Default');
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+
+    expect(el.querySelector('[data-testid="versions-generated"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="versions-create"]')).toBeNull();
+    expect(el.querySelector('[data-testid="versions-publish"]')).toBeNull();
+    expect(el.querySelector('[data-testid="versions-unpublish"]')).toBeNull();
+  });
+
   it('clears the previous quality rows when switching quality, even if the new load fails', () => {
     const fixture = create();
     service.recitationVersionsList.and.returnValue(
