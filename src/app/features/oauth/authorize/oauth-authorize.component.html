@@ -5,7 +5,17 @@
   </div>
 
   <section class="oauth-consent__card" aria-labelledby="oauth-consent-title">
-    @if (loading()) {
+    @if (framed()) {
+      <h1 id="oauth-consent-title" class="oauth-consent__framed-title">
+        {{ 'OAUTH.TITLE' | translate }}
+      </h1>
+      <nz-alert
+        nzType="warning"
+        nzShowIcon
+        [nzMessage]="'OAUTH.FRAMED' | translate"
+        data-testid="oauth-framed"
+      />
+    } @else if (loading()) {
       <nz-skeleton [nzActive]="true" [nzParagraph]="{ rows: 6 }" />
     } @else {
       @if (summary(); as s) {
@@ -109,7 +119,14 @@
 
       @if (returnTo()) {
         <div class="oauth-consent__actions">
-          <button nz-button nzType="primary" (click)="returnToClient()" data-testid="oauth-return">
+          <button
+            nz-button
+            type="button"
+            nzType="primary"
+            [disabled]="submitting()"
+            (click)="returnToClient()"
+            data-testid="oauth-return"
+          >
             {{ 'OAUTH.RETURN' | translate }}
           </button>
         </div>
