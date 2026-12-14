@@ -8,6 +8,7 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSkeletonModule } from 'ng-zorro-antd/skeleton';
 import { catchError, EMPTY, firstValueFrom, tap } from 'rxjs';
+import { BrowserLocation } from '../../../../services/browser-location.service';
 import {
   McpConnection,
   McpConsentService,
@@ -45,6 +46,8 @@ export class ConnectedAppsComponent implements OnInit {
   private readonly translate = inject(TranslateService);
 
   readonly maxConnections = MCP_MAX_CONNECTIONS;
+  /** Inside another site's frame, revoking could be clickjacked: the action is hidden. */
+  readonly framed = inject(BrowserLocation).isFramed();
   readonly connections = signal<McpConnection[]>([]);
   readonly loading = signal(true);
   readonly loadError = signal('');
@@ -73,6 +76,9 @@ export class ConnectedAppsComponent implements OnInit {
   }
 
   confirmRevoke(connection: McpConnection): void {
+    if (this.framed) {
+      return;
+    }
     this.modal.confirm({
       nzTitle: this.translate.instant('PROFILE.CONNECTED_APPS.REVOKE_TITLE', {
         app: connection.client_host ?? connection.client_name,
