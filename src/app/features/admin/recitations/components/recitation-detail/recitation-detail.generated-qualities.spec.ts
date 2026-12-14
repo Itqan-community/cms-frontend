@@ -388,4 +388,22 @@ describe('RecitationDetailComponent generated qualities', () => {
 
     expect(service.recitationTracksList.calls.count()).toBe(callsBefore);
   });
+
+  it('keeps polling after a refresh fails, up to a limit', fakeAsync(() => {
+    service.recitationTracksList.and.returnValue(
+      of({ results: [makeTrack({ generation_status: 'running' })], count: 1 })
+    );
+    setup([makeQuality()]);
+    const callsBefore = service.recitationTracksList.calls.count();
+    service.recitationTracksList.and.returnValue(
+      throwError(() => new HttpErrorResponse({ status: 0 }))
+    );
+
+    tick(8000);
+    expect(service.recitationTracksList.calls.count()).toBe(callsBefore + 1);
+    tick(8000);
+    expect(service.recitationTracksList.calls.count()).toBe(callsBefore + 2);
+    tick(8000 * 10);
+    expect(service.recitationTracksList.calls.count()).toBe(callsBefore + 6);
+  }));
 });
