@@ -4,7 +4,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalService } from 'ng-zorro-antd/modal';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import type {
   RecitationPendingChanges,
   RecitationVersion,
@@ -130,6 +130,21 @@ describe('RecitationVersionsPanelComponent', () => {
     expect(fixture.componentInstance.versions()).toEqual([]);
     expect(fixture.componentInstance.pending()).toBeNull();
     expect(fixture.componentInstance.loadError()).not.toBeNull();
+  });
+
+  it('ignores a superseded load that finishes after the newer one', () => {
+    const slowList = new Subject<RecitationVersion[]>();
+    service.recitationVersionsList.and.returnValue(slowList);
+    const fixture = create();
+    service.recitationVersionsList.and.returnValue(of([makeVersion({ id: 9, name: '3.0' })]));
+
+    fixture.componentRef.setInput('qualitySlug', 'echo');
+    fixture.detectChanges();
+    slowList.next([makeVersion({ id: 1, name: '1.0' })]);
+    slowList.complete();
+
+    expect(fixture.componentInstance.versions().map((v) => v.name)).toEqual(['3.0']);
+    expect(fixture.componentInstance.loading()).toBeFalse();
   });
 
   it('reloads when the parent bumps the refresh key', () => {
