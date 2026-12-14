@@ -470,11 +470,17 @@ export class RecitationVersionsPanelComponent {
 
   private reloadChanges(version: RecitationVersion): void {
     if (!this.expanded()[version.id]) return;
+    // Same ownership as toggleChanges: a collapse meanwhile invalidates this answer.
+    const token = this.nextExpandToken(version.id);
     this.api
       .recitationVersionChanges(this.recitationSlug(), this.qualitySlug(), version.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (changes) => this.expanded.set({ ...this.expanded(), [version.id]: changes }),
+        next: (changes) => {
+          if (this.expandTokens.get(version.id) === token && this.expanded()[version.id]) {
+            this.expanded.set({ ...this.expanded(), [version.id]: changes });
+          }
+        },
       });
   }
 
