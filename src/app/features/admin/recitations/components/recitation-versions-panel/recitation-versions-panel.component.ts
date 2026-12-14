@@ -122,11 +122,22 @@ export class RecitationVersionsPanelComponent {
   readonly hasChanges = computed(() => (this.pending()?.changes.length ?? 0) > 0);
   readonly hasVersions = computed(() => this.versions().length > 0);
 
+  /** The recitation/quality the rows on screen belong to. */
+  private scope = '';
+
   constructor() {
     effect(() => {
       const recitation = this.recitationSlug();
       const quality = this.qualitySlug();
       this.refreshKey();
+      const scope = `${recitation}/${quality}`;
+      if (scope !== this.scope) {
+        // Another quality's rows must never stay on screen (or reach an action) while the new
+        // scope loads, nor after its load fails.
+        this.scope = scope;
+        this.versions.set([]);
+        this.pending.set(null);
+      }
       if (recitation && quality) this.load();
     });
   }
