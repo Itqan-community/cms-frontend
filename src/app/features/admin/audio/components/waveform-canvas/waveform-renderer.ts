@@ -171,6 +171,7 @@ export class WaveformRenderer {
     this.drawRegions(scene);
     this.drawPauseBands(scene);
     this.drawTrace(scene);
+    this.drawIssueMarks(scene);
     this.drawMarkers(scene);
     this.drawRuler(scene);
     this.drawPlayhead(scene);
@@ -212,7 +213,6 @@ export class WaveformRenderer {
         this.ctx.fillRect(from, 0, to - from, this.height);
         this.ctx.restore();
       }
-      if (region.issues) this.drawIssueMark((from + to) / 2);
       if (region.selected) {
         this.ctx.fillStyle = this.theme.markerSelected;
         this.ctx.fillRect(from, 0, to - from, REGION_SELECTED_BORDER_PX);
@@ -226,7 +226,17 @@ export class WaveformRenderer {
     }
   }
 
-  /** A small speech-bubble-like tab hanging from the top edge, centred on the ayah. */
+  /** Marks on ayahs with open reports, over the trace so a loud stretch cannot hide them. */
+  private drawIssueMarks({ regions, view }: WaveformScene): void {
+    for (const region of regions ?? []) {
+      if (!region.issues || region.endMs < view.startMs || region.startMs > view.endMs) continue;
+      const from = Math.max(0, msToX(region.startMs, view, this.width));
+      const to = Math.min(this.width, msToX(region.endMs, view, this.width));
+      if (to > from) this.drawIssueMark((from + to) / 2);
+    }
+  }
+
+  /** A small tab below the handle row, centred on the ayah. */
   private drawIssueMark(centreX: number): void {
     const left = clamp(
       centreX - ISSUE_MARK_WIDTH / 2,
