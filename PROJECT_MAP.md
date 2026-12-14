@@ -670,10 +670,12 @@ behind `authGuard` + `publisherHostGuard`; no backend calls.
 | `core/auth/pages/profile/connected-apps/` | Component | Profile section: connections (host/name, publisher, scopes, dates), revoke via confirm modal, cap note (10)                                                                                 |
 
 The page reads the query from `window.location.search` once and sends that same string to the GET
-and the POST. Both decisions POST, then `window.location.assign(redirect_to)`
-(`OAuthBrowserLocation` seam). Request errors show the backend message; all but `invalid_client`
-carry `extra.redirect_to` and offer "Return to the app". `/oauth/*` is never framed (`_headers`, see
-[DEPLOYMENT]).
+and the POST. Both decisions POST, then `window.location.assign(redirect_to)` (`BrowserLocation`
+seam). Request errors show the backend message; all but `invalid_client` carry `extra.redirect_to`
+and offer "Return to the app". `/oauth/*` is never framed (`_headers`, see [DEPLOYMENT]). The page
+can also be reached by in-app navigation inside a document from another path, so when
+`BrowserLocation.isFramed()` is true it loads nothing and shows only a warning; the profile's
+Connected apps hides Revoke the same way.
 
 ### Usage reports (`src/app/features/usage/`)
 
@@ -859,18 +861,18 @@ since the record belongs to the previous publisher and would 404. `create`, list
 
 ## [DEPLOYMENT]
 
-| Platform          | Cloudflare Pages                                                                                                                                                                                                    |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Production        | `https://fanar.itqan.dev` (also `https://cms.itqan.dev` during migration) / `cms-frontend-bdh.pages.dev` (master branch)                                                                                            |
-| Staging           | `https://staging.fanar.itqan.dev` (also `https://staging.cms.itqan.dev`) / `cms-frontend-staging.pages.dev` (staging branch)                                                                                        |
-| Build cmd         | `npm run build:{env}`                                                                                                                                                                                               |
-| Publish dir       | `dist/browser`                                                                                                                                                                                                      |
-| SPA fallback      | `deploy/cloudflare/staging/_redirects` (staging); `deploy/netlify/production/_redirects` (production)                                                                                                               |
-| Staging API proxy | Pages Functions in `functions/` → `https://staging.api.cms.itqan.dev` (same-origin cookies on staging hosts)                                                                                                        |
-| OAuth callbacks   | Allow `https://staging.cms.itqan.dev/accounts/.../callback`, `https://staging.fanar.itqan.dev/accounts/.../callback` and preview URL on `cms-frontend-staging.pages.dev`                                            |
-| Security headers  | X-Frame-Options: DENY, X-Content-Type-Options: nosniff, X-XSS-Protection, Referrer-Policy, Permissions-Policy                                                                                                       |
-| Headers file      | `_headers` next to each `_redirects` (copied by `angular.json`): `/oauth/*` → `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`. `netlify.toml` headers are not served by Cloudflare Pages |
-| Cache             | Static assets under `/assets/` — 1 year immutable                                                                                                                                                                   |
+| Platform          | Cloudflare Pages                                                                                                                                                                                                                                                                                                                 |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Production        | `https://fanar.itqan.dev` (also `https://cms.itqan.dev` during migration) / `cms-frontend-bdh.pages.dev` (master branch)                                                                                                                                                                                                         |
+| Staging           | `https://staging.fanar.itqan.dev` (also `https://staging.cms.itqan.dev`) / `cms-frontend-staging.pages.dev` (staging branch)                                                                                                                                                                                                     |
+| Build cmd         | `npm run build:{env}`                                                                                                                                                                                                                                                                                                            |
+| Publish dir       | `dist/browser`                                                                                                                                                                                                                                                                                                                   |
+| SPA fallback      | `deploy/cloudflare/staging/_redirects` (staging); `deploy/netlify/production/_redirects` (production)                                                                                                                                                                                                                            |
+| Staging API proxy | Pages Functions in `functions/` → `https://staging.api.cms.itqan.dev` (same-origin cookies on staging hosts)                                                                                                                                                                                                                     |
+| OAuth callbacks   | Allow `https://staging.cms.itqan.dev/accounts/.../callback`, `https://staging.fanar.itqan.dev/accounts/.../callback` and preview URL on `cms-frontend-staging.pages.dev`                                                                                                                                                         |
+| Security headers  | Served from `_headers` only: `/oauth/*` gets `X-Frame-Options: DENY` + `Content-Security-Policy: frame-ancestors 'none'`. The site-wide `netlify.toml` headers (X-Frame-Options, X-XSS-Protection, Permissions-Policy, …) are not served by Pages; Pages adds `X-Content-Type-Options: nosniff` and `Referrer-Policy` by default |
+| Headers file      | `_headers` next to each `_redirects` (copied by `angular.json`): `/oauth/*` → `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`. `netlify.toml` headers are not served by Cloudflare Pages                                                                                                              |
+| Cache             | Static assets under `/assets/` — 1 year immutable                                                                                                                                                                                                                                                                                |
 
 Legacy Netlify config remains in `netlify.toml` and `deploy/netlify/*` for reference; staging deploy
 uses Cloudflare Pages Functions instead of Netlify external redirects.

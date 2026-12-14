@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, Injectable, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Title } from '@angular/platform-browser';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -8,6 +8,7 @@ import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzSkeletonModule } from 'ng-zorro-antd/skeleton';
 import { NzSwitchModule } from 'ng-zorro-antd/switch';
+import { BrowserLocation } from '../../../core/services/browser-location.service';
 import {
   McpAuthorizationSummary,
   McpConsentService,
@@ -16,20 +17,6 @@ import {
 } from '../../../core/services/mcp-consent.service';
 import { LangSwitchComponent } from '../../../shared/components/lang-switch/lang-switch.component';
 import { resolveApiErrorMessage } from '../../../shared/utils/api-error-resolver.util';
-
-/** The browser's address bar, behind a seam the specs can stub. */
-@Injectable({ providedIn: 'root' })
-export class OAuthBrowserLocation {
-  /** The page's query string without the leading `?`, as the browser has it. */
-  query(): string {
-    return window.location.search.replace(/^\?/, '');
-  }
-
-  /** Leaves the app for the client's callback, in this tab. */
-  assign(url: string): void {
-    window.location.assign(url);
-  }
-}
 
 /** `extra.redirect_to` on an OAuth request error: sends the user back to the client with it. */
 function errorRedirect(err: unknown): string | null {
@@ -65,13 +52,18 @@ function errorRedirect(err: unknown): string | null {
 })
 export class OAuthAuthorizeComponent implements OnInit {
   private readonly consent = inject(McpConsentService);
-  private readonly browser = inject(OAuthBrowserLocation);
+  private readonly browser = inject(BrowserLocation);
   private readonly translate = inject(TranslateService);
   private readonly title = inject(Title);
 
   /** Read once: the same query goes to the summary and to the decision. */
   private query = '';
 
+  /**
+   * Inside another site's frame the page could be clickjacked, also when it was reached by
+   * in-app navigation from a document the `/oauth/*` headers don't cover: show nothing to act on.
+   */
+  readonly framed = signal(false);
   readonly loading = signal(true);
   readonly summary = signal<McpAuthorizationSummary | null>(null);
   readonly error = signal('');
@@ -91,6 +83,11 @@ export class OAuthAuthorizeComponent implements OnInit {
     this.title.setTitle(
       `${this.translate.instant('OAUTH.TITLE')} · ${this.translate.instant('APP_TITLE')}`
     );
+    if (this.browser.isFramed()) {
+      this.framed.set(true);
+      this.loading.set(false);
+      return;
+    }
     this.query = this.browser.query();
     this.consent.describeAuthorization(this.query).subscribe({
       next: (summary) => {
@@ -109,7 +106,7 @@ export class OAuthAuthorizeComponent implements OnInit {
 
   /** Sends the decision once, then leaves for the client's callback. */
   decide(allow: boolean): void {
-    if (this.submitting() || (allow && this.publisherId() === null)) {
+    if (this.framed() || this.submitting() || (allow && this.publisherId() === null)) {
       return;
     }
     this.submitting.set(true);
@@ -139,7 +136,9 @@ export class OAuthAuthorizeComponent implements OnInit {
 
   returnToClient(): void {
     const target = this.returnTo();
-    if (target) {
+    if (target && !this.submitting()) {
+      // Stays disabled while the browser leaves.
+      this.submitting.set(true);
       this.browser.assign(target);
     }
   }

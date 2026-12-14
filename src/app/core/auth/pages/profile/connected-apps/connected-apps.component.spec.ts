@@ -11,6 +11,7 @@ import {
   MCP_SCOPE_READ,
   MCP_SCOPE_WRITE,
 } from '../../../../services/mcp-consent.service';
+import { BrowserLocation } from '../../../../services/browser-location.service';
 import { ConnectedAppsComponent } from './connected-apps.component';
 
 const CONNECTIONS: McpConnection[] = [
@@ -38,6 +39,7 @@ describe('ConnectedAppsComponent', () => {
   let service: jasmine.SpyObj<McpConsentService>;
   let modal: jasmine.SpyObj<NzModalService>;
   let message: jasmine.SpyObj<NzMessageService>;
+  let browser: jasmine.SpyObj<BrowserLocation>;
 
   beforeEach(() => {
     service = jasmine.createSpyObj<McpConsentService>('McpConsentService', [
@@ -48,12 +50,15 @@ describe('ConnectedAppsComponent', () => {
     service.revokeConnection.and.returnValue(of(undefined));
     modal = jasmine.createSpyObj<NzModalService>('NzModalService', ['confirm']);
     message = jasmine.createSpyObj<NzMessageService>('NzMessageService', ['success', 'error']);
+    browser = jasmine.createSpyObj<BrowserLocation>('BrowserLocation', ['isFramed']);
+    browser.isFramed.and.returnValue(false);
 
     TestBed.configureTestingModule({
       imports: [ConnectedAppsComponent, TranslateModule.forRoot()],
       providers: [
         { provide: McpConsentService, useValue: service },
         { provide: NzMessageService, useValue: message },
+        { provide: BrowserLocation, useValue: browser },
         provideNoopAnimations(),
       ],
     }).overrideProvider(NzModalService, { useValue: modal });
@@ -122,6 +127,17 @@ describe('ConnectedAppsComponent', () => {
 
     expect(message.error).toHaveBeenCalledOnceWith('Connection not found.');
     expect(rows(el).length).toBe(1);
+  });
+
+  it('hides revoke inside a frame', () => {
+    browser.isFramed.and.returnValue(true);
+    const fixture = create();
+    const el: HTMLElement = fixture.nativeElement;
+
+    expect(rows(el).length).toBe(2);
+    expect(el.querySelector('[data-testid="connected-app-revoke"]')).toBeNull();
+    fixture.componentInstance.confirmRevoke(CONNECTIONS[0]);
+    expect(modal.confirm).not.toHaveBeenCalled();
   });
 
   it('shows the empty state when no app is connected', () => {
