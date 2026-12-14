@@ -872,10 +872,17 @@
           <app-recitation-versions-panel
             [recitationSlug]="recitation()!.slug ?? ''"
             [qualitySlug]="qualitySlug"
-            [canUpdate]="canUpdateRecitation()"
-            [canDelete]="canDeleteRecitation()"
-            [canReview]="canReviewContent()"
-            [canPublish]="canPublishContent()"
+            [canUpdate]="canUpdateRecitation() && !selectedQualityIsGenerated()"
+            [canDelete]="canDeleteRecitation() && !selectedQualityIsGenerated()"
+            [canReview]="canReviewContent() && !selectedQualityIsGenerated()"
+            [canPublish]="canPublishContent() && !selectedQualityIsGenerated()"
+            [generatedFrom]="
+              selectedQualityIsGenerated()
+                ? selectedQualitySource()
+                  ? qualityLabel(selectedQualitySource()!)
+                  : ''
+                : null
+            "
             [refreshKey]="versionsRefreshKey()"
             (restored)="onVersionRestored()"
             (published)="onVersionPublished()"

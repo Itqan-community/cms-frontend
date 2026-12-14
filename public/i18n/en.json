@@ -1837,6 +1837,8 @@
         "PENDING_FIRST": "No version yet. Creating one freezes all {{count}} surahs of the draft.",
         "PENDING_SINCE": "{{count}} surah(s) changed in the draft since version {{name}}.",
         "NO_PENDING": "The draft has no changes since version {{name}}.",
+        "PENDING_COPIES": "The lower-quality copies changed since version {{name}}. A new version publishes them; it has no surah to review.",
+        "GENERATED_READ_ONLY": "This quality is made by the server from {{source}}. Its versions are created, published and unpublished with those of {{source}}.",
         "PUBLISH": "Publish",
         "SUMMARY_AR": "What changed (Arabic)",
         "SUMMARY_EN": "What changed (English)",
