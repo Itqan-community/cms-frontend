@@ -1222,16 +1222,22 @@ export class RecitationDetailComponent implements OnInit {
     const rec = this.recitation();
     if (!rec || this.generationDefaultsSaving()) return;
     this.generationDefaultsSaving.set(true);
+    const submitted = {
+      generate_lower_qualities: this.generateCopies(),
+      generated_bitrates_kbps: sortedBitrates(this.generateBitrates()),
+    };
     this.recitationsService
-      .patchGenerationDefaults(this.recitationSlug(), {
-        generate_lower_qualities: this.generateCopies(),
-        generated_bitrates_kbps: sortedBitrates(this.generateBitrates()),
-      })
+      .patchGenerationDefaults(this.recitationSlug(), submitted)
       .pipe(finalize(() => this.generationDefaultsSaving.set(false)))
       .subscribe({
         next: (data) => {
           this.recitation.set(data);
-          this.applyGenerationDefaults(data);
+          // A choice changed while saving is the user's newer pick for the next uploads: keep it.
+          const unchanged =
+            this.generateCopies() === submitted.generate_lower_qualities &&
+            sortedBitrates(this.generateBitrates()).join() ===
+              submitted.generated_bitrates_kbps.join();
+          if (unchanged) this.applyGenerationDefaults(data);
           this.message.success(
             this.translate.instant('ADMIN.RECITATIONS.GENERATED.DEFAULTS_SAVED')
           );
