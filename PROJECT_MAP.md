@@ -403,9 +403,8 @@ into the draft (the parent reloads tracks and qualities); only the newest never-
 can be deleted (`portal_delete_recitation`). A quality with `published_version: null` shows a "Not
 published yet" alert on the detail page and in the panel; list rows with `is_published: false` get a
 tag. The parent bumps `refreshKey` on every non-paging tracks reload so the pending list stays
-current.
-**Generated lower qualities:** the upload panel has a "Make lower-quality copies on the server"
-checkbox and bitrate checkboxes (192–32 kbps), prefilled from the recitation's
+current. **Generated lower qualities:** the upload panel has a "Make lower-quality copies on the
+server" checkbox and bitrate checkboxes (192–32 kbps), prefilled from the recitation's
 `generate_lower_qualities` / `generated_bitrates_kbps`; the choice travels with every file's finish
 call (`RecitationTrackGenerationOptions`, passed per job through the orchestrator), and "Save as
 this recitation's default" PATCHes the recitation. Source rows show "Making copies" / "Copies
@@ -418,7 +417,12 @@ the source quality. Source tabs show "Making copies" / "Copies failed" tags from
 "Generate lower qualities" button (uploaded quality with tracks) opens a modal: bitrates prefilled
 from the recitation default, a dry-run count (`POST .../qualities/{slug}/generate-lower-qualities/`
 with `dry_run: true`) on every change, and a confirm button that queues them; the rows then show the
-same statuses. A failed upload row shows the backend's message (`formatUploadError`).
+same statuses. A failed upload row shows the backend's message (`formatUploadError`). Copies are
+drafts made from the draft upload and follow their source's versions (backend B43 on B40): on a
+generated quality the versions panel gets `generatedFrom` (the source's label) and no action
+permissions, so it only lists versions under an alert naming the source; on a source,
+`copies_changed` in the pending changes offers "Create version" even with no surah changed
+(`PENDING_COPIES`), which is how copies made later get published.
 
 **Recitation qualities (variants):** A quality is the same recitation re-rendered at one audio
 quality, optionally with added effects. The vocabulary (`RecitationQualityBitrate` × `hasFx`) is
