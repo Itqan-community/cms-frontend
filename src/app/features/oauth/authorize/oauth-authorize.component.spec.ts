@@ -1,0 +1,297 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { TranslateModule } from '@ngx-translate/core';
+import { of, Subject, throwError } from 'rxjs';
+import {
+  McpAuthorizationSummary,
+  McpConsentService,
+  MCP_SCOPE_READ,
+  MCP_SCOPE_WRITE,
+} from '../../../core/services/mcp-consent.service';
+import { OAuthAuthorizeComponent, OAuthBrowserLocation } from './oauth-authorize.component';
+
+const QUERY =
+  'response_type=code&client_id=https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-oauth-client-metadata' +
+  '&scope=mcp%3Aread+mcp%3Awrite&state=xyz';
+
+function summary(overrides: Partial<McpAuthorizationSummary> = {}): McpAuthorizationSummary {
+  return {
+    client_host: 'claude.ai',
+    client_name: 'Claude',
+    preregistered: false,
+    scopes: [MCP_SCOPE_READ, MCP_SCOPE_WRITE],
+    publishers: [{ id: 7, name: 'Tafsir Center' }],
+    redirect_host: 'claude.ai',
+    ...overrides,
+  };
+}
+
+function apiError(status: number, body: Record<string, unknown>): HttpErrorResponse {
+  return new HttpErrorResponse({ status, error: body });
+}
+
+describe('OAuthAuthorizeComponent', () => {
+  let service: jasmine.SpyObj<McpConsentService>;
+  let browser: jasmine.SpyObj<OAuthBrowserLocation>;
+
+  beforeEach(() => {
+    service = jasmine.createSpyObj<McpConsentService>('McpConsentService', [
+      'describeAuthorization',
+      'decideAuthorization',
+    ]);
+    service.describeAuthorization.and.returnValue(of(summary()));
+    service.decideAuthorization.and.returnValue(of({ redirect_to: 'https://claude.ai/cb?code=1' }));
+    browser = jasmine.createSpyObj<OAuthBrowserLocation>('OAuthBrowserLocation', [
+      'query',
+      'assign',
+    ]);
+    browser.query.and.returnValue(QUERY);
+
+    TestBed.configureTestingModule({
+      imports: [OAuthAuthorizeComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: McpConsentService, useValue: service },
+        { provide: OAuthBrowserLocation, useValue: browser },
+        provideNoopAnimations(),
+      ],
+    });
+  });
+
+  async function create() {
+    const fixture = TestBed.createComponent(OAuthAuthorizeComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  function q(el: HTMLElement, testId: string): HTMLElement | null {
+    return el.querySelector(`[data-testid="${testId}"]`);
+  }
+
+  function button(el: HTMLElement, testId: string): HTMLButtonElement {
+    return q(el, testId) as HTMLButtonElement;
+  }
+
+  /** The `<button role="switch">` nz-switch renders inside the element with this test id. */
+  function switchOf(el: HTMLElement, testId: string): HTMLButtonElement {
+    return q(el, testId)!.querySelector('button') as HTMLButtonElement;
+  }
+
+  it('shows client host and requested scopes', async () => {
+    const el: HTMLElement = (await create()).nativeElement;
+
+    expect(service.describeAuthorization).toHaveBeenCalledWith(QUERY);
+    expect(q(el, 'oauth-client-host')!.textContent).toContain('claude.ai');
+    expect(q(el, 'oauth-client-name')!.textContent).toContain('Claude');
+    expect(q(el, 'oauth-redirect-host')!.textContent).toContain('claude.ai');
+    expect(q(el, 'oauth-scope-read')!.textContent).toContain('OAUTH.SCOPES.READ');
+    expect(q(el, 'oauth-scope-write')!.textContent).toContain('OAUTH.SCOPES.WRITE');
+    expect(q(el, 'oauth-scope-write')!.textContent).toContain('OAUTH.SCOPES.WRITE_FINAL');
+  });
+
+  it('names a pre-registered client and says Itqan registered it', async () => {
+    service.describeAuthorization.and.returnValue(
+      of(summary({ client_host: null, client_name: 'Itqan Desktop', preregistered: true }))
+    );
+    const el: HTMLElement = (await create()).nativeElement;
+
+    expect(q(el, 'oauth-client-host')!.textContent).toContain('Itqan Desktop');
+    expect(q(el, 'oauth-client-name')).toBeNull();
+    expect(q(el, 'oauth-preregistered')!.textContent).toContain('OAUTH.PREREGISTERED');
+  });
+
+  it('preselects the only publisher', async () => {
+    const fixture = await create();
+
+    expect(fixture.componentInstance.publisherId()).toBe(7);
+    expect(button(fixture.nativeElement, 'oauth-allow').disabled).toBeFalse();
+  });
+
+  it('requires a publisher choice when the user has several', async () => {
+    service.describeAuthorization.and.returnValue(
+      of(
+        summary({
+          publishers: [
+            { id: 7, name: 'Tafsir Center' },
+            { id: 9, name: 'Recitations House' },
+          ],
+        })
+      )
+    );
+    const fixture = await create();
+    const el: HTMLElement = fixture.nativeElement;
+
+    expect(fixture.componentInstance.publisherId()).toBeNull();
+    expect(button(el, 'oauth-allow').disabled).toBeTrue();
+
+    fixture.componentInstance.publisherId.set(9);
+    fixture.detectChanges();
+    expect(button(el, 'oauth-allow').disabled).toBeFalse();
+  });
+
+  it('explains and offers only Cancel when the user has no publisher', async () => {
+    service.describeAuthorization.and.returnValue(of(summary({ publishers: [] })));
+    const el: HTMLElement = (await create()).nativeElement;
+
+    expect(q(el, 'oauth-no-publishers')!.textContent).toContain('OAUTH.NO_PUBLISHERS');
+    expect(q(el, 'oauth-allow')).toBeNull();
+    expect(q(el, 'oauth-scope-write')).toBeNull();
+
+    button(el, 'oauth-cancel').click();
+    expect(service.decideAuthorization).toHaveBeenCalledWith(
+      jasmine.objectContaining({ query: QUERY, allow: false })
+    );
+    expect(browser.assign).toHaveBeenCalledWith('https://claude.ai/cb?code=1');
+  });
+
+  it('keeps write off by default and read always on', async () => {
+    const el: HTMLElement = (await create()).nativeElement;
+
+    const read = switchOf(el, 'oauth-scope-read');
+    expect(read.classList).toContain('ant-switch-checked');
+    expect(read.disabled).toBeTrue();
+    const write = switchOf(el, 'oauth-scope-write');
+    expect(write.classList).not.toContain('ant-switch-checked');
+    expect(write.disabled).toBeFalse();
+
+    button(el, 'oauth-allow').click();
+    expect(service.decideAuthorization).toHaveBeenCalledWith({
+      query: QUERY,
+      publisher_id: 7,
+      scopes: [MCP_SCOPE_READ],
+      allow: true,
+    });
+  });
+
+  it('grants write only after the user turns it on', async () => {
+    const fixture = await create();
+    const el: HTMLElement = fixture.nativeElement;
+
+    switchOf(el, 'oauth-scope-write').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(switchOf(el, 'oauth-scope-write').classList).toContain('ant-switch-checked');
+
+    button(el, 'oauth-allow').click();
+    expect(service.decideAuthorization).toHaveBeenCalledWith(
+      jasmine.objectContaining({ scopes: [MCP_SCOPE_READ, MCP_SCOPE_WRITE] })
+    );
+  });
+
+  it('does not offer write when the app did not ask for it', async () => {
+    service.describeAuthorization.and.returnValue(of(summary({ scopes: [MCP_SCOPE_READ] })));
+    const el: HTMLElement = (await create()).nativeElement;
+
+    expect(q(el, 'oauth-scope-read')).not.toBeNull();
+    expect(q(el, 'oauth-scope-write')).toBeNull();
+  });
+
+  it('allow posts decision and navigates to redirect_to', async () => {
+    const el: HTMLElement = (await create()).nativeElement;
+
+    button(el, 'oauth-allow').click();
+
+    expect(service.decideAuthorization).toHaveBeenCalledOnceWith({
+      query: QUERY,
+      publisher_id: 7,
+      scopes: [MCP_SCOPE_READ],
+      allow: true,
+    });
+    expect(browser.assign).toHaveBeenCalledOnceWith('https://claude.ai/cb?code=1');
+  });
+
+  it('cancel posts allow=false', async () => {
+    service.decideAuthorization.and.returnValue(
+      of({ redirect_to: 'https://claude.ai/cb?error=access_denied' })
+    );
+    const el: HTMLElement = (await create()).nativeElement;
+
+    button(el, 'oauth-cancel').click();
+
+    expect(service.decideAuthorization).toHaveBeenCalledOnceWith(
+      jasmine.objectContaining({ query: QUERY, allow: false })
+    );
+    expect(browser.assign).toHaveBeenCalledOnceWith('https://claude.ai/cb?error=access_denied');
+  });
+
+  it('disables both buttons while the decision is being sent', async () => {
+    const pending = new Subject<{ redirect_to: string }>();
+    service.decideAuthorization.and.returnValue(pending);
+    const fixture = await create();
+    const el: HTMLElement = fixture.nativeElement;
+
+    button(el, 'oauth-allow').click();
+    fixture.detectChanges();
+    expect(button(el, 'oauth-allow').disabled).toBeTrue();
+    expect(button(el, 'oauth-cancel').disabled).toBeTrue();
+
+    fixture.componentInstance.decide(true);
+    fixture.componentInstance.decide(false);
+    expect(service.decideAuthorization).toHaveBeenCalledTimes(1);
+
+    pending.next({ redirect_to: 'https://claude.ai/cb?code=1' });
+    expect(browser.assign).toHaveBeenCalledOnceWith('https://claude.ai/cb?code=1');
+  });
+
+  it('shows backend error message', async () => {
+    service.decideAuthorization.and.returnValue(
+      throwError(() =>
+        apiError(409, {
+          error_name: 'connection_limit_reached',
+          message: 'You have 10 connected apps. Revoke one in your profile to connect another.',
+        })
+      )
+    );
+    const fixture = await create();
+    const el: HTMLElement = fixture.nativeElement;
+
+    button(el, 'oauth-allow').click();
+    fixture.detectChanges();
+
+    expect(q(el, 'oauth-error')!.textContent).toContain(
+      'You have 10 connected apps. Revoke one in your profile to connect another.'
+    );
+    expect(browser.assign).not.toHaveBeenCalled();
+    expect(button(el, 'oauth-allow').disabled).toBeFalse();
+  });
+
+  it('shows only the message when the client cannot be verified', async () => {
+    service.describeAuthorization.and.returnValue(
+      throwError(() =>
+        apiError(400, {
+          error_name: 'invalid_client',
+          message: 'This app could not be verified.',
+          extra: null,
+        })
+      )
+    );
+    const el: HTMLElement = (await create()).nativeElement;
+
+    expect(q(el, 'oauth-error')!.textContent).toContain('This app could not be verified.');
+    expect(q(el, 'oauth-return')).toBeNull();
+    expect(q(el, 'oauth-allow')).toBeNull();
+    expect(q(el, 'oauth-cancel')).toBeNull();
+  });
+
+  it('offers a way back to the app for other request errors', async () => {
+    service.describeAuthorization.and.returnValue(
+      throwError(() =>
+        apiError(400, {
+          error_name: 'invalid_scope',
+          message: 'The app asked for a permission Fanar does not offer.',
+          extra: { redirect_to: 'https://claude.ai/cb?error=invalid_scope' },
+        })
+      )
+    );
+    const el: HTMLElement = (await create()).nativeElement;
+
+    expect(q(el, 'oauth-error')!.textContent).toContain(
+      'The app asked for a permission Fanar does not offer.'
+    );
+    button(el, 'oauth-return').click();
+    expect(browser.assign).toHaveBeenCalledOnceWith('https://claude.ai/cb?error=invalid_scope');
+  });
+});

@@ -4,3 +4,10 @@
 /*
   X-Frame-Options: SAMEORIGIN
   Content-Security-Policy: frame-ancestors 'self'
+
+# The OAuth consent page (apps connecting to Fanar) must never load in any frame.
+# Pages joins this rule's values with the one above ("SAMEORIGIN, DENY" and two CSP policies);
+# browsers apply the strictest, so /oauth/* is DENY / 'none'.
+/oauth/*
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'
