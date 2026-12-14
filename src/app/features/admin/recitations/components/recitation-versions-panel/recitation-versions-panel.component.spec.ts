@@ -162,6 +162,24 @@ describe('RecitationVersionsPanelComponent', () => {
     expect(component.changesOf(version)).toBeUndefined();
   });
 
+  it('keeps a row closed when it was collapsed while its post-approve reload was in flight', () => {
+    const component = create().componentInstance;
+    const version = component.versions()[0];
+    service.recitationVersionChanges.and.returnValue(of(PENDING.changes));
+    component.toggleChanges(version);
+    expect(Array.isArray(component.changesOf(version))).toBeTrue();
+    const slowReload = new Subject<RecitationPendingChanges['changes']>();
+    service.recitationVersionChanges.and.returnValue(slowReload);
+    service.recitationVersionApproveChanges.and.returnValue(of({ approved: 1 }));
+
+    component.approveAll(version);
+    component.toggleChanges(version);
+    slowReload.next(PENDING.changes);
+    slowReload.complete();
+
+    expect(component.changesOf(version)).toBeUndefined();
+  });
+
   it('unpublishes the published version with a reason and tells the parent', () => {
     service.recitationQualityUnpublish.and.returnValue(of(undefined));
     const fixture = create();
