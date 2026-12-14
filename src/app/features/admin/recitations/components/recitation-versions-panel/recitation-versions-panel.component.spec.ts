@@ -118,6 +118,20 @@ describe('RecitationVersionsPanelComponent', () => {
     expect(el.querySelector('[data-testid="versions-not-published"]')).not.toBeNull();
   });
 
+  it('clears the previous quality rows when switching quality, even if the new load fails', () => {
+    const fixture = create();
+    service.recitationVersionsList.and.returnValue(
+      throwError(() => new HttpErrorResponse({ status: 500 }))
+    );
+
+    fixture.componentRef.setInput('qualitySlug', 'echo');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.versions()).toEqual([]);
+    expect(fixture.componentInstance.pending()).toBeNull();
+    expect(fixture.componentInstance.loadError()).not.toBeNull();
+  });
+
   it('reloads when the parent bumps the refresh key', () => {
     const fixture = create();
     fixture.componentRef.setInput('refreshKey', 1);
