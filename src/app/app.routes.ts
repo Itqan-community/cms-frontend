@@ -153,6 +153,12 @@ export const routes: Routes = [
   ...accountAuthRoutes,
 
   {
+    path: 'oauth',
+    canActivate: [authGuard],
+    loadChildren: () => import('./features/oauth/oauth.routes').then((m) => m.oauthRoutes),
+  },
+
+  {
     path: 'portal/invitations/accept',
     loadComponent: () =>
       import('./features/admin/members/pages/accept-invitation/accept-invitation.page').then(

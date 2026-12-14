@@ -253,39 +253,40 @@ Trust, Profile, CompleteProfile
 
 ### Route Map
 
-| Path                                    | Component              | Guards                                   | Notes                                                                                                                                                                   |
-| --------------------------------------- | ---------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                                     | `EntryPage`            | `publisherHostGuard`                     | Landing (B9): "who are you?" toggle (publisher/developer), build-time counts; publisher hosts go to `/gallery`                                                          |
-| `/for-publishers`                       | `ForPublishersPage`    | `publisherHostGuard`                     | Publisher journey + feature showcase + contact form (`POST /cms-api/publisher-inquiries/`) + connect@itqan.dev                                                          |
-| `/for-developers`                       | `ForDevelopersPage`    | `publisherHostGuard`                     | Developer journey (discover/try/integrate/ship/update), stack tabs with `quran-pm` commands, feature showcase                                                           |
-| `/gallery`                              | `GalleryPage`          | —                                        | Main listing                                                                                                                                                            |
-| `/gallery/asset/:id`                    | `AssetDetailsPage`     | —                                        | Detail + access request + "Use this asset" (API / quran-pm CLI) + report issue modal                                                                                    |
-| `/publishers`                           | `PublishersPage`       | `publisherHostGuard`                     | Stub                                                                                                                                                                    |
-| `/publisher/:id`                        | `PublisherDetailsPage` | `publisherHostGuard`                     | Detail + filtered assets                                                                                                                                                |
-| `/license/:id`                          | `LicenseDetailsPage`   | —                                        | License detail                                                                                                                                                          |
-| `/reciters`                             | `RecitersPage`         | —                                        | Public reciter directory                                                                                                                                                |
-| `/reciters/:slug`                       | `ReciterDetailsPage`   | —                                        | Reciter profile + recitations                                                                                                                                           |
-| `/mushaf`                               | `SurahIndexPage`       | `authGuard`, `publisherHostGuard`        | **Temporarily hidden** — route + `NAV.MUSHAF` commented out; code kept in `features/mushaf/`                                                                            |
-| `/mushaf/:surahId`                      | `SurahViewPage`        | `authGuard`, `publisherHostGuard`        | **Temporarily hidden** (same as `/mushaf`)                                                                                                                              |
-| `/mushaf/:surahId/:ayahNumber`          | `AyahFocusPage`        | `authGuard`, `publisherHostGuard`        | **Temporarily hidden** (same as `/mushaf`)                                                                                                                              |
-| `/content-standards`                    | `UsageStandardsPage`   | `publisherHostGuard`                     | Content guidelines                                                                                                                                                      |
-| `/unauthorized`                         | `UnauthorizedPage`     | —                                        | Card UX; CTA + 5s countdown auto-redirect to `/gallery`; `hideHeader`; dir name typo `unautorized/`                                                                     |
-| `/complete-profile`                     | `CompleteProfilePage`  | `authGuard`                              | Profile completion                                                                                                                                                      |
-| `/account/*`                            | (22 auth pages)        | guestGuard/authGuard                     | Auth & account management                                                                                                                                               |
-| `/admin`                                | `AdminLayoutComponent` | `authGuard`, `portalAccessGuard`         | Permission-based admin shell (`layout/` header + sidebar)                                                                                                               |
-| `/admin` (default)                      | `AdminHomeComponent`   | —                                        | Asset counts per type (`GET /portal/asset-counts/`) above the permission-filtered module grid                                                                           |
-| `/admin/publishers`                     | (lazy routes)          | `permissionGuard`                        | Publisher CRUD (staff)                                                                                                                                                  |
-| `/admin/text-assets`                    | (lazy routes)          | per-route `permissionGuard`              | Text asset CRUD (tafsirs, translations, … by tag)                                                                                                                       |
-| `/admin/tafsirs`, `/admin/translations` | redirect               | —                                        | Old links → `/admin/text-assets?tag=…` (`:slug` kept)                                                                                                                   |
-| `/admin/recitations`                    | (lazy routes)          | per-route `permissionGuard`              | Recitation CRUD                                                                                                                                                         |
-| `/admin/reciters`                       | (lazy routes)          | per-route `permissionGuard`              | Reciter CRUD                                                                                                                                                            |
-| `/admin/issues`                         | (lazy routes)          | _(permission guards commented)_          | Issue reports (list/detail/create/edit/delete); TODO enable `portal_*_issue_report` guards                                                                              |
-| `/admin/members`                        | (lazy routes)          | `membersAccessGuard`                     | Publisher member list/invite/edit/remove/resend via `/portal/members/` (modal UX on single list)                                                                        |
-| `/admin/roles`                          | (lazy routes)          | `rolesAccessGuard` (`portal_read_group`) | Roles of the selected publisher: create (English + Arabic name), rename, edit permissions, delete via `/portal/groups/`; names and permission labels in the UI language |
-| `/admin/access-requests`                | (lazy routes)          | `accessRequestsAccessGuard`              | Asset access requests list/accept/reject + settings via `/portal/access-requests/` and `/portal/publishers/{id}/access-requests-settings/`                              |
-| `/admin/shelves`                        | (lazy routes)          | `portal_manage_shelves`                  | Shelves (community quran-pm package sources) of the selected publisher via `/portal/shelves/`: create, rename, delete, put assets on / take them off                    |
-| `/admin/usage`                          | (lazy routes)          | `portal_read_usage`                      | Usage dashboards (+ admin tabs)                                                                                                                                         |
-| `**`                                    | redirect -> /gallery   | —                                        | Wildcard                                                                                                                                                                |
+| Path                                    | Component                 | Guards                                   | Notes                                                                                                                                                                   |
+| --------------------------------------- | ------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                                     | `EntryPage`               | `publisherHostGuard`                     | Landing (B9): "who are you?" toggle (publisher/developer), build-time counts; publisher hosts go to `/gallery`                                                          |
+| `/for-publishers`                       | `ForPublishersPage`       | `publisherHostGuard`                     | Publisher journey + feature showcase + contact form (`POST /cms-api/publisher-inquiries/`) + connect@itqan.dev                                                          |
+| `/for-developers`                       | `ForDevelopersPage`       | `publisherHostGuard`                     | Developer journey (discover/try/integrate/ship/update), stack tabs with `quran-pm` commands, feature showcase                                                           |
+| `/gallery`                              | `GalleryPage`             | —                                        | Main listing                                                                                                                                                            |
+| `/gallery/asset/:id`                    | `AssetDetailsPage`        | —                                        | Detail + access request + "Use this asset" (API / quran-pm CLI) + report issue modal                                                                                    |
+| `/publishers`                           | `PublishersPage`          | `publisherHostGuard`                     | Stub                                                                                                                                                                    |
+| `/publisher/:id`                        | `PublisherDetailsPage`    | `publisherHostGuard`                     | Detail + filtered assets                                                                                                                                                |
+| `/license/:id`                          | `LicenseDetailsPage`      | —                                        | License detail                                                                                                                                                          |
+| `/reciters`                             | `RecitersPage`            | —                                        | Public reciter directory                                                                                                                                                |
+| `/reciters/:slug`                       | `ReciterDetailsPage`      | —                                        | Reciter profile + recitations                                                                                                                                           |
+| `/mushaf`                               | `SurahIndexPage`          | `authGuard`, `publisherHostGuard`        | **Temporarily hidden** — route + `NAV.MUSHAF` commented out; code kept in `features/mushaf/`                                                                            |
+| `/mushaf/:surahId`                      | `SurahViewPage`           | `authGuard`, `publisherHostGuard`        | **Temporarily hidden** (same as `/mushaf`)                                                                                                                              |
+| `/mushaf/:surahId/:ayahNumber`          | `AyahFocusPage`           | `authGuard`, `publisherHostGuard`        | **Temporarily hidden** (same as `/mushaf`)                                                                                                                              |
+| `/content-standards`                    | `UsageStandardsPage`      | `publisherHostGuard`                     | Content guidelines                                                                                                                                                      |
+| `/unauthorized`                         | `UnauthorizedPage`        | —                                        | Card UX; CTA + 5s countdown auto-redirect to `/gallery`; `hideHeader`; dir name typo `unautorized/`                                                                     |
+| `/complete-profile`                     | `CompleteProfilePage`     | `authGuard`                              | Profile completion                                                                                                                                                      |
+| `/oauth/authorize`                      | `OAuthAuthorizeComponent` | `authGuard`                              | Consent for apps (Claude, …) connecting to Fanar over MCP; `hideHeader`; signed-out users return here with the full query after login                                   |
+| `/account/*`                            | (22 auth pages)           | guestGuard/authGuard                     | Auth & account management                                                                                                                                               |
+| `/admin`                                | `AdminLayoutComponent`    | `authGuard`, `portalAccessGuard`         | Permission-based admin shell (`layout/` header + sidebar)                                                                                                               |
+| `/admin` (default)                      | `AdminHomeComponent`      | —                                        | Asset counts per type (`GET /portal/asset-counts/`) above the permission-filtered module grid                                                                           |
+| `/admin/publishers`                     | (lazy routes)             | `permissionGuard`                        | Publisher CRUD (staff)                                                                                                                                                  |
+| `/admin/text-assets`                    | (lazy routes)             | per-route `permissionGuard`              | Text asset CRUD (tafsirs, translations, … by tag)                                                                                                                       |
+| `/admin/tafsirs`, `/admin/translations` | redirect                  | —                                        | Old links → `/admin/text-assets?tag=…` (`:slug` kept)                                                                                                                   |
+| `/admin/recitations`                    | (lazy routes)             | per-route `permissionGuard`              | Recitation CRUD                                                                                                                                                         |
+| `/admin/reciters`                       | (lazy routes)             | per-route `permissionGuard`              | Reciter CRUD                                                                                                                                                            |
+| `/admin/issues`                         | (lazy routes)             | _(permission guards commented)_          | Issue reports (list/detail/create/edit/delete); TODO enable `portal_*_issue_report` guards                                                                              |
+| `/admin/members`                        | (lazy routes)             | `membersAccessGuard`                     | Publisher member list/invite/edit/remove/resend via `/portal/members/` (modal UX on single list)                                                                        |
+| `/admin/roles`                          | (lazy routes)             | `rolesAccessGuard` (`portal_read_group`) | Roles of the selected publisher: create (English + Arabic name), rename, edit permissions, delete via `/portal/groups/`; names and permission labels in the UI language |
+| `/admin/access-requests`                | (lazy routes)             | `accessRequestsAccessGuard`              | Asset access requests list/accept/reject + settings via `/portal/access-requests/` and `/portal/publishers/{id}/access-requests-settings/`                              |
+| `/admin/shelves`                        | (lazy routes)             | `portal_manage_shelves`                  | Shelves (community quran-pm package sources) of the selected publisher via `/portal/shelves/`: create, rename, delete, put assets on / take them off                    |
+| `/admin/usage`                          | (lazy routes)             | `portal_read_usage`                      | Usage dashboards (+ admin tabs)                                                                                                                                         |
+| `**`                                    | redirect -> /gallery      | —                                        | Wildcard                                                                                                                                                                |
 
 ---
 
@@ -656,6 +657,23 @@ behind `authGuard` + `publisherHostGuard`; no backend calls.
 (KFQC)/douri/shubah. **States:** loading (skeleton), error (retry), not-found (404). **i18n:**
 `MUSHAF.*` + `NAV.MUSHAF` (en/ar). **Attribution:** quranpedia quran-svg under each page.
 
+### 5c. OAuth consent (`src/app/features/oauth/`)
+
+**Purpose:** Consent page for apps (Claude, …) connecting to Fanar's admin MCP server. The backend's
+`/o/authorize/` redirects to `/oauth/authorize?<client OAuth query>` (`MCP_CONSENT_URL`).
+
+| File                                    | Type    | Purpose                                                                                                                                                                                     |
+| --------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `oauth.routes.ts`                       | Routes  | `authorize` (mounted at `/oauth` behind `authGuard`)                                                                                                                                        |
+| `authorize/oauth-authorize.component.*` | Page    | Client host (large) + name (small, or "Registered by Itqan"), publisher picker (preselected when one; none → Cancel only), read always on, write opt-in (off), Allow/Cancel → `redirect_to` |
+| `core/services/mcp-consent.service.ts`  | Service | `GET/POST /portal/mcp/authorize/`; no X-Tenant, `callerShowsErrors`                                                                                                                         |
+
+The page reads the query from `window.location.search` once and sends that same string to the GET
+and the POST. Both decisions POST, then `window.location.assign(redirect_to)`
+(`OAuthBrowserLocation` seam). Request errors show the backend message; all but `invalid_client`
+carry `extra.redirect_to` and offer "Return to the app". `/oauth/*` is never framed (`_headers`, see
+[DEPLOYMENT]).
+
 ### Usage reports (`src/app/features/usage/`)
 
 **Purpose:** Usage dashboards on four surfaces, on the backend reports API (cms-backend spec
@@ -824,8 +842,8 @@ reports (`/portal/issue-reports/`), publisher members (`/portal/members/`), grou
 — CRUD + versions), fonts (`/portal/fonts/` — CRUD + versions), usage analytics, AI translate for
 create forms (`POST /portal/ai/translate/`), usage reports (`/portal/usage/*`,
 `/portal/admin/usage/*`), shelves (`/portal/shelves/` — CRUD + `assets/{id}/` put/take off +
-`available-assets/`). Programs portal module is dormant (route/nav hidden) until BE ships
-`/portal/programs/`.
+`available-assets/`), MCP consent (`/portal/mcp/authorize/`, user-scoped, no X-Tenant). Programs
+portal module is dormant (route/nav hidden) until BE ships `/portal/programs/`.
 
 Asset create/edit forms (text asset, mushaf, font, program, recitation): publisher field is
 view-only — create binds `AdminTenantService.selectedPublisherId()`; edit shows the asset publisher.
@@ -839,17 +857,18 @@ since the record belongs to the previous publisher and would 404. `create`, list
 
 ## [DEPLOYMENT]
 
-| Platform          | Cloudflare Pages                                                                                                                                                         |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Production        | `https://fanar.itqan.dev` (also `https://cms.itqan.dev` during migration) / `cms-frontend-bdh.pages.dev` (master branch)                                                 |
-| Staging           | `https://staging.fanar.itqan.dev` (also `https://staging.cms.itqan.dev`) / `cms-frontend-staging.pages.dev` (staging branch)                                             |
-| Build cmd         | `npm run build:{env}`                                                                                                                                                    |
-| Publish dir       | `dist/browser`                                                                                                                                                           |
-| SPA fallback      | `deploy/cloudflare/staging/_redirects` (staging); `deploy/netlify/production/_redirects` (production)                                                                    |
-| Staging API proxy | Pages Functions in `functions/` → `https://staging.api.cms.itqan.dev` (same-origin cookies on staging hosts)                                                             |
-| OAuth callbacks   | Allow `https://staging.cms.itqan.dev/accounts/.../callback`, `https://staging.fanar.itqan.dev/accounts/.../callback` and preview URL on `cms-frontend-staging.pages.dev` |
-| Security headers  | X-Frame-Options: DENY, X-Content-Type-Options: nosniff, X-XSS-Protection, Referrer-Policy, Permissions-Policy                                                            |
-| Cache             | Static assets under `/assets/` — 1 year immutable                                                                                                                        |
+| Platform          | Cloudflare Pages                                                                                                                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Production        | `https://fanar.itqan.dev` (also `https://cms.itqan.dev` during migration) / `cms-frontend-bdh.pages.dev` (master branch)                                                                                            |
+| Staging           | `https://staging.fanar.itqan.dev` (also `https://staging.cms.itqan.dev`) / `cms-frontend-staging.pages.dev` (staging branch)                                                                                        |
+| Build cmd         | `npm run build:{env}`                                                                                                                                                                                               |
+| Publish dir       | `dist/browser`                                                                                                                                                                                                      |
+| SPA fallback      | `deploy/cloudflare/staging/_redirects` (staging); `deploy/netlify/production/_redirects` (production)                                                                                                               |
+| Staging API proxy | Pages Functions in `functions/` → `https://staging.api.cms.itqan.dev` (same-origin cookies on staging hosts)                                                                                                        |
+| OAuth callbacks   | Allow `https://staging.cms.itqan.dev/accounts/.../callback`, `https://staging.fanar.itqan.dev/accounts/.../callback` and preview URL on `cms-frontend-staging.pages.dev`                                            |
+| Security headers  | X-Frame-Options: DENY, X-Content-Type-Options: nosniff, X-XSS-Protection, Referrer-Policy, Permissions-Policy                                                                                                       |
+| Headers file      | `_headers` next to each `_redirects` (copied by `angular.json`): `/oauth/*` → `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`. `netlify.toml` headers are not served by Cloudflare Pages |
+| Cache             | Static assets under `/assets/` — 1 year immutable                                                                                                                                                                   |
 
 Legacy Netlify config remains in `netlify.toml` and `deploy/netlify/*` for reference; staging deploy
 uses Cloudflare Pages Functions instead of Netlify external redirects.
