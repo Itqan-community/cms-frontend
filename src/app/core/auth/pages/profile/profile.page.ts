@@ -9,11 +9,19 @@ import { LangSwitchComponent } from '../../../../shared/components/lang-switch/l
 import { resolveAuthErrorMessage } from '../../../../shared/utils/auth-error-resolver.util';
 import { UpdateProfileRequest } from '../../models/auth.model';
 import { AuthService } from '../../services/auth.service';
+import { ConnectedAppsComponent } from './connected-apps/connected-apps.component';
 
 @Component({
   standalone: true,
   selector: 'app-account-profile-page',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, TranslateModule, LangSwitchComponent],
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    RouterLink,
+    TranslateModule,
+    LangSwitchComponent,
+    ConnectedAppsComponent,
+  ],
   templateUrl: './profile.page.html',
   styleUrls: ['./profile.page.less'],
 })

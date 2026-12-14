@@ -9,6 +9,8 @@ import { SKIP_TENANT_HEADER } from '../interceptors/tenant-header.interceptor';
 export const MCP_SCOPE_READ = 'mcp:read';
 /** Replying to issue reports and deciding access requests. Granted only when the user turns it on. */
 export const MCP_SCOPE_WRITE = 'mcp:write';
+/** Active connections a user may have; the backend refuses the next approval past this. */
+export const MCP_MAX_CONNECTIONS = 10;
 
 export interface McpPublisherChoice {
   id: number;
@@ -35,8 +37,18 @@ export interface McpAuthorizationDecision {
   allow: boolean;
 }
 
+export interface McpConnection {
+  id: number;
+  client_host: string | null;
+  client_name: string;
+  publisher_name: string;
+  scopes: string[];
+  created_at: string;
+  last_used_at: string | null;
+}
+
 /**
- * Consent for MCP clients (Claude and others) connecting to Fanar.
+ * Consent and connected apps for MCP clients (Claude and others) connecting to Fanar.
  * These calls are about the signed-in user, not the selected publisher, so they go without
  * X-Tenant. Callers show their own error messages.
  */
@@ -60,6 +72,19 @@ export class McpConsentService {
   /** Records the user's decision; the response says where to send the browser. */
   decideAuthorization(decision: McpAuthorizationDecision): Observable<{ redirect_to: string }> {
     return this.http.post<{ redirect_to: string }>(`${this.baseUrl}/authorize/`, decision, {
+      context: this.context(),
+    });
+  }
+
+  /** The user's active connections, newest first. */
+  listConnections(): Observable<McpConnection[]> {
+    return this.http.get<McpConnection[]>(`${this.baseUrl}/connections/`, {
+      context: this.context(),
+    });
+  }
+
+  revokeConnection(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/connections/${id}/`, {
       context: this.context(),
     });
   }

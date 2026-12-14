@@ -1,0 +1,174 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { TranslateModule } from '@ngx-translate/core';
+import { NzMessageService } from 'ng-zorro-antd/message';
+import { ModalOptions, NzModalService } from 'ng-zorro-antd/modal';
+import { of, throwError } from 'rxjs';
+import {
+  McpConnection,
+  McpConsentService,
+  MCP_SCOPE_READ,
+  MCP_SCOPE_WRITE,
+} from '../../../../services/mcp-consent.service';
+import { ConnectedAppsComponent } from './connected-apps.component';
+
+const CONNECTIONS: McpConnection[] = [
+  {
+    id: 2,
+    client_host: 'claude.ai',
+    client_name: 'Claude',
+    publisher_name: 'Tafsir Center',
+    scopes: [MCP_SCOPE_READ, MCP_SCOPE_WRITE],
+    created_at: '2026-12-10T09:00:00Z',
+    last_used_at: '2026-12-12T09:00:00Z',
+  },
+  {
+    id: 1,
+    client_host: null,
+    client_name: 'Itqan Desktop',
+    publisher_name: 'Recitations House',
+    scopes: [MCP_SCOPE_READ],
+    created_at: '2026-12-01T09:00:00Z',
+    last_used_at: null,
+  },
+];
+
+describe('ConnectedAppsComponent', () => {
+  let service: jasmine.SpyObj<McpConsentService>;
+  let modal: jasmine.SpyObj<NzModalService>;
+  let message: jasmine.SpyObj<NzMessageService>;
+
+  beforeEach(() => {
+    service = jasmine.createSpyObj<McpConsentService>('McpConsentService', [
+      'listConnections',
+      'revokeConnection',
+    ]);
+    service.listConnections.and.returnValue(of(CONNECTIONS));
+    service.revokeConnection.and.returnValue(of(undefined));
+    modal = jasmine.createSpyObj<NzModalService>('NzModalService', ['confirm']);
+    message = jasmine.createSpyObj<NzMessageService>('NzMessageService', ['success', 'error']);
+
+    TestBed.configureTestingModule({
+      imports: [ConnectedAppsComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: McpConsentService, useValue: service },
+        { provide: NzMessageService, useValue: message },
+        provideNoopAnimations(),
+      ],
+    }).overrideProvider(NzModalService, { useValue: modal });
+  });
+
+  function create() {
+    const fixture = TestBed.createComponent(ConnectedAppsComponent);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  function rows(el: HTMLElement): HTMLElement[] {
+    return Array.from(el.querySelectorAll('[data-testid="connected-app"]'));
+  }
+
+  /** Runs the confirm dialog's OK handler, as clicking OK would. */
+  function confirmRevoke(): Promise<void> {
+    const options = modal.confirm.calls.mostRecent().args[0] as ModalOptions;
+    return (options.nzOnOk as () => Promise<void>)();
+  }
+
+  it('lists connections and revokes one', async () => {
+    const fixture = create();
+    const el: HTMLElement = fixture.nativeElement;
+
+    expect(rows(el).length).toBe(2);
+    expect(rows(el)[0].textContent).toContain('claude.ai');
+    expect(rows(el)[0].textContent).toContain('Claude');
+    expect(rows(el)[0].textContent).toContain('Tafsir Center');
+    expect(rows(el)[0].textContent).toContain('OAUTH.SCOPES.READ');
+    expect(rows(el)[0].textContent).toContain('OAUTH.SCOPES.WRITE');
+    expect(rows(el)[1].textContent).toContain('Itqan Desktop');
+    expect(rows(el)[1].textContent).not.toContain('OAUTH.SCOPES.WRITE');
+    expect(rows(el)[1].textContent).toContain('PROFILE.CONNECTED_APPS.NEVER_USED');
+    expect(el.textContent).toContain('PROFILE.CONNECTED_APPS.LIMIT_NOTE');
+
+    (rows(el)[0].querySelector('[data-testid="connected-app-revoke"]') as HTMLElement).click();
+    expect(modal.confirm).toHaveBeenCalledTimes(1);
+    expect(service.revokeConnection).not.toHaveBeenCalled();
+
+    await confirmRevoke();
+    fixture.detectChanges();
+
+    expect(service.revokeConnection).toHaveBeenCalledOnceWith(2);
+    expect(rows(el).length).toBe(1);
+    expect(rows(el)[0].textContent).toContain('Itqan Desktop');
+    expect(message.success).toHaveBeenCalled();
+  });
+
+  it('drops a row the backend no longer has', async () => {
+    service.revokeConnection.and.returnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 404,
+            error: { error_name: 'connection_not_found', message: 'Connection not found.' },
+          })
+      )
+    );
+    const fixture = create();
+    const el: HTMLElement = fixture.nativeElement;
+
+    (rows(el)[0].querySelector('[data-testid="connected-app-revoke"]') as HTMLElement).click();
+    await confirmRevoke();
+    fixture.detectChanges();
+
+    expect(message.error).toHaveBeenCalledOnceWith('Connection not found.');
+    expect(rows(el).length).toBe(1);
+  });
+
+  it('shows the empty state when no app is connected', () => {
+    service.listConnections.and.returnValue(of([]));
+    const el: HTMLElement = create().nativeElement;
+
+    expect(rows(el).length).toBe(0);
+    expect(el.querySelector('[data-testid="connected-apps-empty"]')!.textContent).toContain(
+      'PROFILE.CONNECTED_APPS.EMPTY'
+    );
+  });
+
+  it('shows the backend message when revoking fails and keeps the row', async () => {
+    service.revokeConnection.and.returnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 500,
+            error: { error_name: 'server_error', message: 'Database is unavailable right now.' },
+          })
+      )
+    );
+    const fixture = create();
+    const el: HTMLElement = fixture.nativeElement;
+
+    (rows(el)[0].querySelector('[data-testid="connected-app-revoke"]') as HTMLElement).click();
+    await confirmRevoke();
+    fixture.detectChanges();
+
+    expect(message.error).toHaveBeenCalledOnceWith('Database is unavailable right now.');
+    expect(rows(el).length).toBe(2);
+  });
+
+  it('shows the backend message when the list cannot load', () => {
+    service.listConnections.and.returnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 500,
+            error: { error_name: 'server_error', message: 'Database is unavailable right now.' },
+          })
+      )
+    );
+    const el: HTMLElement = create().nativeElement;
+
+    expect(el.querySelector('[data-testid="connected-apps-error"]')!.textContent).toContain(
+      'Database is unavailable right now.'
+    );
+  });
+});
