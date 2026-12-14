@@ -1880,7 +1880,9 @@
           "DELETED": "Version {{name}} deleted.",
           "DELETE_ERROR": "Could not delete the version.",
           "APPROVED_ALL": "{{count}} change(s) approved.",
-          "REVIEW_ERROR": "Could not save the review."
+          "REVIEW_ERROR": "Could not save the review.",
+          "UNPUBLISHED": "Version {{name}} unpublished. Apps get nothing from this quality now.",
+          "UNPUBLISH_ERROR": "Could not unpublish the version."
         },
         "NOT_PUBLISHED_TITLE": "Not published yet",
         "NOT_PUBLISHED_HINT": "Apps get nothing from this quality until a version is approved and published.",
@@ -1908,7 +1910,11 @@
           "COMMENT_TITLE": "Comment on this change",
           "COMMENT_LABEL": "Comment"
         },
-        "APPROVE_ALL": "Approve all"
+        "APPROVE_ALL": "Approve all",
+        "UNPUBLISH": "Unpublish",
+        "UNPUBLISH_CONFIRM_TITLE": "Unpublish version {{name}}?",
+        "UNPUBLISH_HINT": "Apps will get nothing from this quality until a version is published again. Give a reason; it is kept with the version.",
+        "UNPUBLISH_REASON": "Reason for unpublishing"
       }
     },
     "RECITERS": {

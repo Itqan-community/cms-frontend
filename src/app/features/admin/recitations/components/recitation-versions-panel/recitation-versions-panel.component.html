@@ -127,6 +127,20 @@
                 {{ i18n + '.PUBLISH' | translate }}
               </button>
             }
+            @if (canUnpublishVersion(version)) {
+              <button
+                nz-button
+                nzType="link"
+                nzDanger
+                nzSize="small"
+                [nzLoading]="busyVersionId() === version.id"
+                (click)="openUnpublish(version)"
+                data-testid="versions-unpublish"
+              >
+                <ng-icon name="lucideEyeOff" />
+                {{ i18n + '.UNPUBLISH' | translate }}
+              </button>
+            }
             @if (canUpdate()) {
               <button nz-button nzType="link" nzSize="small" (click)="openEdit(version)">
                 <ng-icon name="lucideSquarePen" />
@@ -361,6 +375,39 @@
           [ngModel]="rollbackReason()"
           (ngModelChange)="rollbackReason.set($event)"
           data-testid="versions-rollback-reason"
+        ></textarea>
+      </nz-form-control>
+    </nz-form-item>
+  </ng-container>
+</nz-modal>
+
+<nz-modal
+  [nzVisible]="!!unpublishTarget()"
+  [nzTitle]="i18n + '.UNPUBLISH_CONFIRM_TITLE' | translate: { name: unpublishTarget()?.name ?? '' }"
+  [nzOkText]="i18n + '.UNPUBLISH' | translate"
+  [nzOkDanger]="true"
+  [nzCancelText]="'ADMIN.COMMON.CANCEL' | translate"
+  [nzOkLoading]="saving()"
+  [nzOkDisabled]="!unpublishReason().trim()"
+  (nzOnOk)="submitUnpublish()"
+  (nzOnCancel)="closeUnpublish()"
+>
+  <ng-container *nzModalContent>
+    <p class="recitation-versions__muted">{{ i18n + '.UNPUBLISH_HINT' | translate }}</p>
+    <nz-form-item>
+      <nz-form-label nzFor="recitation-version-unpublish-reason">{{
+        i18n + '.UNPUBLISH_REASON' | translate
+      }}</nz-form-label>
+      <nz-form-control>
+        <textarea
+          id="recitation-version-unpublish-reason"
+          nz-input
+          rows="3"
+          dir="auto"
+          maxlength="500"
+          [ngModel]="unpublishReason()"
+          (ngModelChange)="unpublishReason.set($event)"
+          data-testid="versions-unpublish-reason"
         ></textarea>
       </nz-form-control>
     </nz-form-item>
