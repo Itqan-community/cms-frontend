@@ -504,7 +504,25 @@
     "ORGANIZATION_PLACEHOLDER": "e.g., University of Cairo, Google, Freelance",
     "LOCATION_PLACEHOLDER": "e.g., Cairo, Egypt",
     "SAVE_AND_CONTINUE": "Save and Continue",
-    "DO_IT_LATER": "Do it Later"
+    "DO_IT_LATER": "Do it Later",
+    "CONNECTED_APPS": {
+      "TITLE": "Connected apps",
+      "HINT": "Apps such as Claude that you allowed to work with a publisher's content.",
+      "LIMIT_NOTE": "You can connect up to {{count}} apps.",
+      "EMPTY": "No apps are connected to your account.",
+      "PUBLISHER": "Publisher",
+      "CONNECTED_ON": "Connected {{date}}",
+      "LAST_USED": "Last used {{date}}",
+      "NEVER_USED": "Never used",
+      "REVOKE": "Revoke",
+      "REVOKE_TITLE": "Revoke {{app}}?",
+      "REVOKE_BODY": "It stops working with {{publisher}} at once. Your other connected apps keep working.",
+      "REVOKE_OK": "Revoke",
+      "REVOKE_CANCEL": "Keep",
+      "REVOKED": "App disconnected.",
+      "LOAD_ERROR": "We couldn't load your connected apps.",
+      "REVOKE_ERROR": "We couldn't revoke this app. Please try again."
+    }
   },
   "NAV": {
     "HOME": "Home",

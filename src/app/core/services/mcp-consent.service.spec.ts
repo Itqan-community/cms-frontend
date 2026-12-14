@@ -33,14 +33,22 @@ describe('McpConsentService', () => {
     req.flush({});
   });
 
-  it('posts the decision', () => {
+  it('posts the decision and calls the connection endpoints', () => {
     const decision = { query: 'a=1', publisher_id: 7, scopes: ['mcp:read'], allow: true };
     service.decideAuthorization(decision).subscribe();
+    service.listConnections().subscribe();
+    service.revokeConnection(3).subscribe();
 
     const post = http.expectOne(`${base}/authorize/`);
     expect(post.request.method).toBe('POST');
     expect(post.request.body).toEqual(decision);
-    expect(post.request.context.get(SKIP_TENANT_HEADER)).toBeTrue();
     post.flush({ redirect_to: 'https://claude.ai/cb' });
+    const list = http.expectOne(`${base}/connections/`);
+    expect(list.request.method).toBe('GET');
+    list.flush([]);
+    const del = http.expectOne(`${base}/connections/3/`);
+    expect(del.request.method).toBe('DELETE');
+    expect(del.request.context.get(SKIP_TENANT_HEADER)).toBeTrue();
+    del.flush(null, { status: 204, statusText: 'No Content' });
   });
 });

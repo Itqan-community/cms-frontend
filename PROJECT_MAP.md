@@ -246,7 +246,7 @@ ChangePassword, ChangeEmail, Logout, LoginByCode (2-step), MFA (TOTP/WebAuthn/Re
 Reauthenticate (3 modes), VerifyEmail, ProviderSignup, Passkey (3 modes), OAuthCallback,
 ManageProviders, SecuritySettings (TOTP / recovery codes: GET may omit plaintext; one-time POST
 merge + redacted UX), Sessions, ApiKeys (`/account/api-keys`: list/create/rename/revoke/delete),
-Trust, Profile, CompleteProfile
+Trust, Profile (incl. Connected apps: MCP connections list + revoke), CompleteProfile
 
 **Auth guards:** `authGuard` (requires auth), `guestGuard` (blocks authenticated users),
 `profileCompletedGuard` (requires completed profile)
@@ -662,11 +662,12 @@ behind `authGuard` + `publisherHostGuard`; no backend calls.
 **Purpose:** Consent page for apps (Claude, …) connecting to Fanar's admin MCP server. The backend's
 `/o/authorize/` redirects to `/oauth/authorize?<client OAuth query>` (`MCP_CONSENT_URL`).
 
-| File                                    | Type    | Purpose                                                                                                                                                                                     |
-| --------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `oauth.routes.ts`                       | Routes  | `authorize` (mounted at `/oauth` behind `authGuard`)                                                                                                                                        |
-| `authorize/oauth-authorize.component.*` | Page    | Client host (large) + name (small, or "Registered by Itqan"), publisher picker (preselected when one; none → Cancel only), read always on, write opt-in (off), Allow/Cancel → `redirect_to` |
-| `core/services/mcp-consent.service.ts`  | Service | `GET/POST /portal/mcp/authorize/`; no X-Tenant, `callerShowsErrors`                                                                                                                         |
+| File                                      | Type      | Purpose                                                                                                                                                                                     |
+| ----------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `oauth.routes.ts`                         | Routes    | `authorize` (mounted at `/oauth` behind `authGuard`)                                                                                                                                        |
+| `authorize/oauth-authorize.component.*`   | Page      | Client host (large) + name (small, or "Registered by Itqan"), publisher picker (preselected when one; none → Cancel only), read always on, write opt-in (off), Allow/Cancel → `redirect_to` |
+| `core/services/mcp-consent.service.ts`    | Service   | `GET/POST /portal/mcp/authorize/`, `GET /portal/mcp/connections/`, `DELETE /portal/mcp/connections/{id}/`; no X-Tenant, `callerShowsErrors`                                                 |
+| `core/auth/pages/profile/connected-apps/` | Component | Profile section: connections (host/name, publisher, scopes, dates), revoke via confirm modal, cap note (10)                                                                                 |
 
 The page reads the query from `window.location.search` once and sends that same string to the GET
 and the POST. Both decisions POST, then `window.location.assign(redirect_to)`
@@ -842,8 +843,9 @@ reports (`/portal/issue-reports/`), publisher members (`/portal/members/`), grou
 — CRUD + versions), fonts (`/portal/fonts/` — CRUD + versions), usage analytics, AI translate for
 create forms (`POST /portal/ai/translate/`), usage reports (`/portal/usage/*`,
 `/portal/admin/usage/*`), shelves (`/portal/shelves/` — CRUD + `assets/{id}/` put/take off +
-`available-assets/`), MCP consent (`/portal/mcp/authorize/`, user-scoped, no X-Tenant). Programs
-portal module is dormant (route/nav hidden) until BE ships `/portal/programs/`.
+`available-assets/`), MCP consent and connected apps (`/portal/mcp/authorize/`,
+`/portal/mcp/connections/`, user-scoped, no X-Tenant). Programs portal module is dormant (route/nav
+hidden) until BE ships `/portal/programs/`.
 
 Asset create/edit forms (text asset, mushaf, font, program, recitation): publisher field is
 view-only — create binds `AdminTenantService.selectedPublisherId()`; edit shows the asset publisher.
