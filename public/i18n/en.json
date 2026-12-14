@@ -4163,5 +4163,30 @@
         }
       }
     }
+  },
+  "OAUTH": {
+    "TITLE": "Connect an app to Fanar",
+    "WANTS_ACCESS": "wants to work with your publisher's content in Fanar.",
+    "PREREGISTERED": "Registered by Itqan",
+    "PUBLISHER_LABEL": "Publisher",
+    "PUBLISHER_PLACEHOLDER": "Choose a publisher",
+    "PUBLISHER_HINT": "The app works only with this publisher's content.",
+    "NO_PUBLISHERS": "You need to be a member of a publisher to connect an app. Ask a publisher admin to invite you.",
+    "PERMISSIONS_TITLE": "The app will be able to",
+    "SCOPES": {
+      "READ": "Read your publisher's content, issue reports, access requests and usage",
+      "READ_HINT": "Always on.",
+      "WRITE": "Reply to issue reports and accept or reject access requests",
+      "WRITE_FINAL": "Accepting or rejecting a request is final.",
+      "WRITE_HINT": "Off unless you turn it on."
+    },
+    "RETURN_TO": "After you choose, you'll return to",
+    "ALLOW": "Allow",
+    "CANCEL": "Cancel",
+    "RETURN": "Return to the app",
+    "ERRORS": {
+      "LOAD_FAILED": "We couldn't check this request. Start connecting again from the app.",
+      "DECIDE_FAILED": "We couldn't save your choice. Please try again."
+    }
   }
 }

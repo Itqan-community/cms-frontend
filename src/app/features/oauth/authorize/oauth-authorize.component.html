@@ -1,0 +1,143 @@
+<main class="oauth-consent">
+  <div class="oauth-consent__bar">
+    <span class="oauth-consent__brand">{{ 'APP_TITLE' | translate }}</span>
+    <app-lang-switch />
+  </div>
+
+  <section class="oauth-consent__card" aria-labelledby="oauth-consent-title">
+    @if (loading()) {
+      <nz-skeleton [nzActive]="true" [nzParagraph]="{ rows: 6 }" />
+    } @else {
+      @if (summary(); as s) {
+        <header class="oauth-consent__identity">
+          <p class="oauth-consent__eyebrow">{{ 'OAUTH.TITLE' | translate }}</p>
+          <h1 id="oauth-consent-title" class="oauth-consent__host" data-testid="oauth-client-host">
+            <bdi>{{ s.client_host ?? s.client_name }}</bdi>
+          </h1>
+          @if (s.client_host) {
+            <p class="oauth-consent__name" data-testid="oauth-client-name">
+              <bdi>{{ s.client_name }}</bdi>
+            </p>
+          } @else {
+            <p class="oauth-consent__name" data-testid="oauth-preregistered">
+              {{ 'OAUTH.PREREGISTERED' | translate }}
+            </p>
+          }
+          <p class="oauth-consent__lead">{{ 'OAUTH.WANTS_ACCESS' | translate }}</p>
+        </header>
+
+        @if (hasPublishers()) {
+          <div class="oauth-consent__field">
+            <label class="oauth-consent__label" for="oauth-publisher">{{
+              'OAUTH.PUBLISHER_LABEL' | translate
+            }}</label>
+            <nz-select
+              class="oauth-consent__select"
+              nzId="oauth-publisher"
+              nzShowSearch
+              [nzPlaceHolder]="'OAUTH.PUBLISHER_PLACEHOLDER' | translate"
+              [nzDisabled]="submitting()"
+              [ngModel]="publisherId()"
+              (ngModelChange)="publisherId.set($event)"
+              data-testid="oauth-publisher"
+            >
+              @for (p of s.publishers; track p.id) {
+                <nz-option [nzValue]="p.id" [nzLabel]="p.name" />
+              }
+            </nz-select>
+            <p class="oauth-consent__hint">{{ 'OAUTH.PUBLISHER_HINT' | translate }}</p>
+          </div>
+
+          <div class="oauth-consent__field">
+            <h2 class="oauth-consent__label">{{ 'OAUTH.PERMISSIONS_TITLE' | translate }}</h2>
+            <ul class="oauth-consent__scopes">
+              <li class="oauth-consent__scope" data-testid="oauth-scope-read">
+                <nz-switch nzId="oauth-scope-read" nzDisabled [ngModel]="true" />
+                <div>
+                  <label class="oauth-consent__scope-text" for="oauth-scope-read">{{
+                    'OAUTH.SCOPES.READ' | translate
+                  }}</label>
+                  <p class="oauth-consent__hint">{{ 'OAUTH.SCOPES.READ_HINT' | translate }}</p>
+                </div>
+              </li>
+              @if (writeRequested()) {
+                <li class="oauth-consent__scope" data-testid="oauth-scope-write">
+                  <nz-switch
+                    nzId="oauth-scope-write"
+                    [nzDisabled]="submitting()"
+                    [ngModel]="allowWrite()"
+                    (ngModelChange)="allowWrite.set($event)"
+                  />
+                  <div>
+                    <label class="oauth-consent__scope-text" for="oauth-scope-write">{{
+                      'OAUTH.SCOPES.WRITE' | translate
+                    }}</label>
+                    <p class="oauth-consent__hint">
+                      {{ 'OAUTH.SCOPES.WRITE_FINAL' | translate }}
+                      {{ 'OAUTH.SCOPES.WRITE_HINT' | translate }}
+                    </p>
+                  </div>
+                </li>
+              }
+            </ul>
+          </div>
+        } @else {
+          <nz-alert
+            class="oauth-consent__notice"
+            nzType="warning"
+            nzShowIcon
+            [nzMessage]="'OAUTH.NO_PUBLISHERS' | translate"
+            data-testid="oauth-no-publishers"
+          />
+        }
+
+        <p class="oauth-consent__return" data-testid="oauth-redirect-host">
+          {{ 'OAUTH.RETURN_TO' | translate }}
+          <bdi class="oauth-consent__return-host">{{ s.redirect_host }}</bdi>
+        </p>
+      }
+
+      @if (error()) {
+        <nz-alert
+          class="oauth-consent__notice"
+          nzType="error"
+          nzShowIcon
+          [nzMessage]="error()"
+          data-testid="oauth-error"
+        />
+      }
+
+      @if (returnTo()) {
+        <div class="oauth-consent__actions">
+          <button nz-button nzType="primary" (click)="returnToClient()" data-testid="oauth-return">
+            {{ 'OAUTH.RETURN' | translate }}
+          </button>
+        </div>
+      } @else if (summary()) {
+        <div class="oauth-consent__actions">
+          <button
+            nz-button
+            type="button"
+            [disabled]="submitting()"
+            (click)="decide(false)"
+            data-testid="oauth-cancel"
+          >
+            {{ 'OAUTH.CANCEL' | translate }}
+          </button>
+          @if (hasPublishers()) {
+            <button
+              nz-button
+              type="button"
+              nzType="primary"
+              [disabled]="!canAllow()"
+              (click)="decide(true)"
+              data-testid="oauth-allow"
+            >
+              {{ 'OAUTH.ALLOW' | translate }}
+            </button>
+          }
+        </div>
+      }
+    }
+  </section>
+</main>
