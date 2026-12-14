@@ -83,6 +83,9 @@ export class RecitationVersionsPanelComponent {
   canPublish = input<boolean>(false);
   /** Bumped by the parent after uploads, deletes or timing changes, to refresh the pending list. */
   refreshKey = input<number>(0);
+  /** Set for a generated quality: the label of its source quality, whose versions it follows.
+   * The panel is then read-only (the backend refuses version actions on it). */
+  generatedFrom = input<string | null>(null);
 
   /** A restore changed the draft tracks: the parent reloads them. */
   restored = output<void>();
@@ -125,6 +128,11 @@ export class RecitationVersionsPanelComponent {
   readonly unpublishReason = signal('');
 
   readonly hasChanges = computed(() => (this.pending()?.changes.length ?? 0) > 0);
+  /** Only the lower-quality copies changed: a version publishes them, with no surah to review. */
+  readonly onlyCopiesChanged = computed(
+    () => !this.hasChanges() && !!this.pending()?.copies_changed
+  );
+  readonly canCreate = computed(() => this.hasChanges() || this.onlyCopiesChanged());
   readonly hasVersions = computed(() => this.versions().length > 0);
 
   /** The recitation/quality the rows on screen belong to. */
