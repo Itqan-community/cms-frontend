@@ -340,6 +340,25 @@ describe('RecitationVersionsPanelComponent', () => {
     expect(published).toHaveBeenCalled();
   });
 
+  it('offers publishing a version that was published before, but not the published one', () => {
+    const component = create().componentInstance;
+
+    expect(
+      component.canPublishVersion(
+        makeVersion({ status: 'previously_published', is_published: false })
+      )
+    ).toBeTrue();
+    expect(
+      component.canPublishVersion(makeVersion({ status: 'approved', is_published: false }))
+    ).toBeTrue();
+    expect(
+      component.canPublishVersion(makeVersion({ status: 'published', is_published: true }))
+    ).toBeFalse();
+    expect(
+      component.canPublishVersion(makeVersion({ status: 'awaiting_review', is_published: false }))
+    ).toBeFalse();
+  });
+
   it('asks a reason before a rollback publish and sends it', () => {
     service.recitationVersionPublish.and.returnValue(of(makeVersion({ status: 'published' })));
     const component = create().componentInstance;

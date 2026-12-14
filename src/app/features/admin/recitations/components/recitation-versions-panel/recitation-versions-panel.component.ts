@@ -480,9 +480,14 @@ export class RecitationVersionsPanelComponent {
 
   // --- publish ---
 
-  /** Fully approved and not the version apps already get. */
+  /** Fully approved, or published before (a rollback, or a republish after an unpublish), and
+   * not the version apps already get. */
   canPublishVersion(version: RecitationVersion): boolean {
-    return this.canPublish() && version.status === 'approved';
+    return (
+      this.canPublish() &&
+      !version.is_published &&
+      (version.status === 'approved' || version.status === 'previously_published')
+    );
   }
 
   confirmPublish(version: RecitationVersion): void {
