@@ -162,6 +162,20 @@ describe('RecitationDetailComponent generated qualities', () => {
     expect(message.success).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps a bitrate picked while the default was saving', () => {
+    setup([makeQuality()]);
+    const saved = new Subject<RecitationDetails>();
+    service.patchGenerationDefaults.and.returnValue(saved);
+
+    component.saveGenerationDefaults();
+    component.toggleGenerateBitrate(128, true);
+    saved.next({ ...detail, generated_bitrates_kbps: [64, 32] } as RecitationDetails);
+    saved.complete();
+
+    expect(component.generateBitrates()).toEqual([128, 64, 32]);
+    expect(component.generationDefaultsChanged()).toBeTrue();
+  });
+
   it('treats a generated quality as read-only for uploads and timings', () => {
     const source = makeQuality();
     const generated = makeQuality({
