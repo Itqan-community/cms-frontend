@@ -71,6 +71,11 @@ export interface RecitationVersionCreateIn extends RecitationVersionTextIn {
   bump: RecitationVersionBump;
 }
 
+/** Stop serving the quality (B40-249): apps get nothing until a version is published again. */
+export interface RecitationQualityUnpublishIn {
+  reason: string;
+}
+
 export interface RecitationVersionPublishIn {
   /** Required when publishing rolls back past a newer published version. */
   reason?: string;
