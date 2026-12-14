@@ -55,15 +55,17 @@
             }
           </div>
         </div>
-        <button
-          nz-button
-          nzDanger
-          type="button"
-          (click)="confirmRevoke(c)"
-          data-testid="connected-app-revoke"
-        >
-          {{ 'PROFILE.CONNECTED_APPS.REVOKE' | translate }}
-        </button>
+        @if (!framed) {
+          <button
+            nz-button
+            nzDanger
+            type="button"
+            (click)="confirmRevoke(c)"
+            data-testid="connected-app-revoke"
+          >
+            {{ 'PROFILE.CONNECTED_APPS.REVOKE' | translate }}
+          </button>
+        }
       </li>
     }
   </ul>

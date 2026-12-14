@@ -9,7 +9,8 @@ import {
   MCP_SCOPE_READ,
   MCP_SCOPE_WRITE,
 } from '../../../core/services/mcp-consent.service';
-import { OAuthAuthorizeComponent, OAuthBrowserLocation } from './oauth-authorize.component';
+import { BrowserLocation } from '../../../core/services/browser-location.service';
+import { OAuthAuthorizeComponent } from './oauth-authorize.component';
 
 const QUERY =
   'response_type=code&client_id=https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-oauth-client-metadata' +
@@ -33,7 +34,7 @@ function apiError(status: number, body: Record<string, unknown>): HttpErrorRespo
 
 describe('OAuthAuthorizeComponent', () => {
   let service: jasmine.SpyObj<McpConsentService>;
-  let browser: jasmine.SpyObj<OAuthBrowserLocation>;
+  let browser: jasmine.SpyObj<BrowserLocation>;
 
   beforeEach(() => {
     service = jasmine.createSpyObj<McpConsentService>('McpConsentService', [
@@ -42,17 +43,19 @@ describe('OAuthAuthorizeComponent', () => {
     ]);
     service.describeAuthorization.and.returnValue(of(summary()));
     service.decideAuthorization.and.returnValue(of({ redirect_to: 'https://claude.ai/cb?code=1' }));
-    browser = jasmine.createSpyObj<OAuthBrowserLocation>('OAuthBrowserLocation', [
+    browser = jasmine.createSpyObj<BrowserLocation>('BrowserLocation', [
       'query',
       'assign',
+      'isFramed',
     ]);
     browser.query.and.returnValue(QUERY);
+    browser.isFramed.and.returnValue(false);
 
     TestBed.configureTestingModule({
       imports: [OAuthAuthorizeComponent, TranslateModule.forRoot()],
       providers: [
         { provide: McpConsentService, useValue: service },
-        { provide: OAuthBrowserLocation, useValue: browser },
+        { provide: BrowserLocation, useValue: browser },
         provideNoopAnimations(),
       ],
     });
@@ -82,6 +85,7 @@ describe('OAuthAuthorizeComponent', () => {
   it('shows client host and requested scopes', async () => {
     const el: HTMLElement = (await create()).nativeElement;
 
+    expect(q(el, 'oauth-framed')).toBeNull();
     expect(service.describeAuthorization).toHaveBeenCalledWith(QUERY);
     expect(q(el, 'oauth-client-host')!.textContent).toContain('claude.ai');
     expect(q(el, 'oauth-client-name')!.textContent).toContain('Claude');
@@ -293,5 +297,42 @@ describe('OAuthAuthorizeComponent', () => {
     );
     button(el, 'oauth-return').click();
     expect(browser.assign).toHaveBeenCalledOnceWith('https://claude.ai/cb?error=invalid_scope');
+  });
+
+  it('disables the way back after the first click', async () => {
+    service.describeAuthorization.and.returnValue(
+      throwError(() =>
+        apiError(400, {
+          error_name: 'invalid_request',
+          message: 'The request has expired.',
+          extra: { redirect_to: 'https://claude.ai/cb?error=invalid_request' },
+        })
+      )
+    );
+    const fixture = await create();
+    const el: HTMLElement = fixture.nativeElement;
+
+    expect(button(el, 'oauth-return').type).toBe('button');
+    button(el, 'oauth-return').click();
+    fixture.detectChanges();
+
+    expect(button(el, 'oauth-return').disabled).toBeTrue();
+    fixture.componentInstance.returnToClient();
+    expect(browser.assign).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses to show the consent inside a frame', async () => {
+    browser.isFramed.and.returnValue(true);
+    const fixture = await create();
+    const el: HTMLElement = fixture.nativeElement;
+
+    expect(q(el, 'oauth-framed')!.textContent).toContain('OAUTH.FRAMED');
+    expect(service.describeAuthorization).not.toHaveBeenCalled();
+    expect(el.querySelector('button[data-testid^="oauth-"]')).toBeNull();
+    expect(q(el, 'oauth-publisher')).toBeNull();
+    expect(q(el, 'oauth-scope-read')).toBeNull();
+
+    fixture.componentInstance.decide(false);
+    expect(service.decideAuthorization).not.toHaveBeenCalled();
   });
 });
