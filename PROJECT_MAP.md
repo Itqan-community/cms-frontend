@@ -395,11 +395,15 @@ next `major.minor` (shared `VersionNumberFieldComponent`) with ar/en summaries a
 Each version's changes (one per surah) can be approved or commented, or all approved
 (`portal_review_content`, `…/{id}/changes/approve/` and `PATCH …/{id}/changes/{change_id}/`); an
 approved version can be published (`portal_publish_content`, `…/{id}/publish/`, a reason when it
-rolls back; the parent then reloads the qualities). Restore loads a version into the draft (the
-parent reloads tracks and qualities); only the newest never-published version can be deleted
-(`portal_delete_recitation`). A quality with `published_version: null` shows a "Not published yet"
-alert on the detail page and in the panel; list rows with `is_published: false` get a tag. The
-parent bumps `refreshKey` on every non-paging tracks reload so the pending list stays current.
+rolls back; the parent then reloads the qualities). The published version can be unpublished
+(`portal_publish_content`, `…/versions/unpublish/` with a required reason): the quality serves
+nothing until a version is published again. The panel is keyed by recitation and quality, and
+ignores loads and change lists superseded by a newer request or a collapse. Restore loads a version
+into the draft (the parent reloads tracks and qualities); only the newest never-published version
+can be deleted (`portal_delete_recitation`). A quality with `published_version: null` shows a "Not
+published yet" alert on the detail page and in the panel; list rows with `is_published: false` get a
+tag. The parent bumps `refreshKey` on every non-paging tracks reload so the pending list stays
+current.
 
 **Recitation qualities (variants):** A quality is the same recitation re-rendered at one audio
 quality, optionally with added effects. The vocabulary (`RecitationQualityBitrate` × `hasFx`) is
