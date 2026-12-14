@@ -88,6 +88,8 @@ export class RecitationVersionsPanelComponent {
   restored = output<void>();
   /** A version was published: the parent reloads the qualities (their published version). */
   published = output<RecitationVersion>();
+  /** The quality was unpublished: the parent reloads the qualities too. */
+  unpublished = output<void>();
 
   readonly i18n = I18N;
   readonly versions = signal<RecitationVersion[]>([]);
@@ -118,6 +120,9 @@ export class RecitationVersionsPanelComponent {
   /** The version a rollback publish is asking a reason for. */
   readonly rollbackTarget = signal<RecitationVersion | null>(null);
   readonly rollbackReason = signal('');
+  /** The published version an unpublish is asking a reason for. */
+  readonly unpublishTarget = signal<RecitationVersion | null>(null);
+  readonly unpublishReason = signal('');
 
   readonly hasChanges = computed(() => (this.pending()?.changes.length ?? 0) > 0);
   readonly hasVersions = computed(() => this.versions().length > 0);
@@ -534,6 +539,51 @@ export class RecitationVersionsPanelComponent {
         },
         error: (err: unknown) =>
           this.message.error(this.errorText(err, `${I18N}.MESSAGES.PUBLISH_ERROR`)),
+      });
+  }
+
+  // --- unpublish ---
+
+  /** The version apps get now, which a publisher can stop serving. */
+  canUnpublishVersion(version: RecitationVersion): boolean {
+    return this.canPublish() && version.is_published;
+  }
+
+  openUnpublish(version: RecitationVersion): void {
+    this.unpublishReason.set('');
+    this.unpublishTarget.set(version);
+  }
+
+  closeUnpublish(): void {
+    if (!this.saving()) this.unpublishTarget.set(null);
+  }
+
+  submitUnpublish(): void {
+    const version = this.unpublishTarget();
+    const reason = this.unpublishReason().trim();
+    if (!version || !reason) return;
+    this.busyVersionId.set(version.id);
+    this.saving.set(true);
+    this.api
+      .recitationQualityUnpublish(this.recitationSlug(), this.qualitySlug(), { reason })
+      .pipe(
+        finalize(() => {
+          this.busyVersionId.set(null);
+          this.saving.set(false);
+        }),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe({
+        next: () => {
+          this.unpublishTarget.set(null);
+          this.message.success(
+            this.translate.instant(`${I18N}.MESSAGES.UNPUBLISHED`, { name: version.name })
+          );
+          this.unpublished.emit();
+          this.load();
+        },
+        error: (err: unknown) =>
+          this.message.error(this.errorText(err, `${I18N}.MESSAGES.UNPUBLISH_ERROR`)),
       });
   }
 

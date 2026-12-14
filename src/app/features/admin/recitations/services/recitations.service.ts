@@ -13,6 +13,7 @@ import type {
   RecitationChangeReviewIn,
   RecitationVersion,
   RecitationVersionCreateIn,
+  RecitationQualityUnpublishIn,
   RecitationVersionPublishIn,
   RecitationVersionTextIn,
 } from '../models/recitation-versions.models';
@@ -283,6 +284,18 @@ export class RecitationsService {
   }
 
   /** Make a version the one apps get (an older one is a rollback and needs a reason). */
+  recitationQualityUnpublish(
+    recitationSlug: string,
+    qualitySlug: string,
+    body: RecitationQualityUnpublishIn
+  ): Observable<void> {
+    return this.http.post<void>(
+      `${this.recitationVersionsUrl(recitationSlug, qualitySlug)}unpublish/`,
+      body,
+      { context: callerShowsErrors() }
+    );
+  }
+
   recitationVersionPublish(
     recitationSlug: string,
     qualitySlug: string,
