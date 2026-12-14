@@ -56,6 +56,8 @@ export interface RecitationPendingChanges {
   next_minor: string;
   next_major: string;
   changes: RecitationSurahChange[];
+  /** New or remade lower-quality copies (generated qualities) the next version would publish. */
+  copies_changed?: boolean;
 }
 
 export type RecitationVersionBump = 'minor' | 'major';
