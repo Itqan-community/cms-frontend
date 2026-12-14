@@ -4003,6 +4003,10 @@
           "H": "Review ayah timings",
           "D": "Check each ayah on its waveform, fix a boundary in milliseconds and approve it; Fanar points out the ones that may need a look."
         },
+        "RECITATION_REVIEW": {
+          "H": "Reviewed recitations",
+          "D": "Every audio or timing change is approved before it reaches apps, with versions you can roll back."
+        },
         "F8": {
           "H": "Mushafs and fonts",
           "D": "Mushaf page layouts and versioned fonts, with a preview."
