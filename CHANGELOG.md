@@ -1003,6 +1003,17 @@ Release 2.10.0.
 
 ---
 
+## [2.11.0] - 2026-12-14
+
+Release 2.11.0.
+
+## Changes
+
+- fix(recitations): select only the rows of the quality on screen
+- feat(recitations): select many or all tracks and delete them at once
+
+---
+
 ## [Unreleased]
 
 ### Added
