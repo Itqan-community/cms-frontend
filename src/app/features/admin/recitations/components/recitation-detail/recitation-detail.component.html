@@ -733,17 +733,21 @@
       </section>
 
       @if (selectedQualitySlug(); as qualitySlug) {
-        <app-recitation-versions-panel
-          [recitationSlug]="recitation()!.slug ?? ''"
-          [qualitySlug]="qualitySlug"
-          [canUpdate]="canUpdateRecitation()"
-          [canDelete]="canDeleteRecitation()"
-          [canReview]="canReviewContent()"
-          [canPublish]="canPublishContent()"
-          [refreshKey]="versionsRefreshKey()"
-          (restored)="onVersionRestored()"
-          (published)="onVersionPublished()"
-        />
+        <!-- One panel instance per recitation and quality: switching quality recreates it,
+             so no load or row of the previous quality can show under the new one. -->
+        @for (scope of [(recitation()!.slug ?? '') + '/' + qualitySlug]; track scope) {
+          <app-recitation-versions-panel
+            [recitationSlug]="recitation()!.slug ?? ''"
+            [qualitySlug]="qualitySlug"
+            [canUpdate]="canUpdateRecitation()"
+            [canDelete]="canDeleteRecitation()"
+            [canReview]="canReviewContent()"
+            [canPublish]="canPublishContent()"
+            [refreshKey]="versionsRefreshKey()"
+            (restored)="onVersionRestored()"
+            (published)="onVersionPublished()"
+          />
+        }
       }
     </app-asset-detail-tabs>
 
