@@ -422,6 +422,19 @@ describe('WaveformRenderer', () => {
       expect(marks[0].x + marks[0].w / 2).toBeCloseTo(30, 0);
     });
 
+    it('a report mark is drawn over the trace, not under it', () => {
+      const { rects } = drawn({
+        peaks: peaks(),
+        regions: [
+          { ayah: 1, startMs: 100, endMs: 500, tint: 'neutral', selected: false, issues: 1 },
+        ],
+      });
+      const mark = rects.findIndex((r) => r.fill === 'issue');
+      const lastTrace = rects.map((r) => r.fill).lastIndexOf('trace');
+      expect(lastTrace).toBeGreaterThan(-1);
+      expect(mark).toBeGreaterThan(lastTrace);
+    });
+
     it('badge text is mm:ss.mmm at the handle', () => {
       const { texts, rects } = drawn({ dragBadge: { ms: 500, unlinked: false } });
       expect(texts).toContain('00:00:00.500');
