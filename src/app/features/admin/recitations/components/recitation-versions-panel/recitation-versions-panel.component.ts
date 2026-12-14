@@ -142,7 +142,12 @@ export class RecitationVersionsPanelComponent {
     });
   }
 
+  /** Bumped by every load: only the newest load may touch the state. */
+  private loadSeq = 0;
+
   load(): void {
+    const seq = ++this.loadSeq;
+    const current = () => seq === this.loadSeq;
     this.loading.set(true);
     this.loadError.set(null);
     this.expanded.set({});
@@ -151,25 +156,34 @@ export class RecitationVersionsPanelComponent {
       pending: this.api.recitationVersionsPending(this.recitationSlug(), this.qualitySlug()),
     })
       .pipe(
-        finalize(() => this.loading.set(false)),
+        finalize(() => {
+          if (current()) this.loading.set(false);
+        }),
         takeUntilDestroyed(this.destroyRef)
       )
       .subscribe({
         next: ({ versions, pending }) => {
+          if (!current()) return;
           this.versions.set(versions);
           this.pending.set(pending);
         },
-        error: (err: unknown) =>
-          this.loadError.set(this.errorText(err, `${I18N}.MESSAGES.LOAD_ERROR`)),
+        error: (err: unknown) => {
+          if (current()) this.loadError.set(this.errorText(err, `${I18N}.MESSAGES.LOAD_ERROR`));
+        },
       });
   }
 
   /** Refresh the version rows only (status and approval counts), keeping expanded changes. */
   private reloadVersions(): void {
+    const seq = this.loadSeq;
     this.api
       .recitationVersionsList(this.recitationSlug(), this.qualitySlug())
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({ next: (versions) => this.versions.set(versions) });
+      .subscribe({
+        next: (versions) => {
+          if (seq === this.loadSeq) this.versions.set(versions);
+        },
+      });
   }
 
   statusColor(status: RecitationVersionStatus): string {
