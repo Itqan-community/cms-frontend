@@ -72,6 +72,7 @@ describe('RecitationVersionsPanelComponent', () => {
       'recitationVersionUpdate',
       'recitationVersionDelete',
       'recitationVersionRestore',
+      'recitationQualityUnpublish',
     ]);
     service.recitationVersionsList.and.returnValue(
       of([
@@ -159,6 +160,56 @@ describe('RecitationVersionsPanelComponent', () => {
     slowChanges.complete();
 
     expect(component.changesOf(version)).toBeUndefined();
+  });
+
+  it('unpublishes the published version with a reason and tells the parent', () => {
+    service.recitationQualityUnpublish.and.returnValue(of(undefined));
+    const fixture = create();
+    const component = fixture.componentInstance;
+    const emitted = jasmine.createSpy('unpublished');
+    component.unpublished.subscribe(emitted);
+    const published = component.versions().find((v) => v.is_published)!;
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelectorAll('[data-testid="versions-unpublish"]').length).toBe(1);
+
+    component.openUnpublish(published);
+    component.submitUnpublish();
+    expect(service.recitationQualityUnpublish).not.toHaveBeenCalled();
+    component.unpublishReason.set('  Wrong reciter  ');
+    component.submitUnpublish();
+
+    expect(service.recitationQualityUnpublish).toHaveBeenCalledWith('rec', 'default', {
+      reason: 'Wrong reciter',
+    });
+    expect(emitted).toHaveBeenCalled();
+    expect(component.unpublishTarget()).toBeNull();
+    expect(message.success).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides unpublish without the publish permission', () => {
+    const el: HTMLElement = create(true, true, true, false).nativeElement;
+
+    expect(el.querySelector('[data-testid="versions-unpublish"]')).toBeNull();
+  });
+
+  it('shows the backend message once when unpublishing fails', () => {
+    service.recitationQualityUnpublish.and.returnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: { error_name: 'not_published', message: 'Nothing is published.' },
+          })
+      )
+    );
+    const component = create().componentInstance;
+    component.openUnpublish(component.versions().find((v) => v.is_published)!);
+    component.unpublishReason.set('x');
+
+    component.submitUnpublish();
+
+    expect(message.error).toHaveBeenCalledTimes(1);
+    expect(component.unpublishTarget()).not.toBeNull();
   });
 
   it('reloads when the parent bumps the refresh key', () => {
