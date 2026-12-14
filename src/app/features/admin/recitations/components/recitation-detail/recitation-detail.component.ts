@@ -354,6 +354,8 @@ export class RecitationDetailComponent implements OnInit {
   );
   private generateExistingPreviewSub: Subscription | null = null;
   private generationPollTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Set on destroy: a late response (track list, retry, generate) must not start polling again. */
+  private destroyed = false;
 
   readonly tracksList = signal<RecitationSurahTrackListItem[]>([]);
   readonly tracksTotal = signal(0);
@@ -444,7 +446,10 @@ export class RecitationDetailComponent implements OnInit {
   private tracksRequestId = 0;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.clearGenerationPoll());
+    inject(DestroyRef).onDestroy(() => {
+      this.destroyed = true;
+      this.clearGenerationPoll();
+    });
     this.qualityForm.valueChanges.pipe(takeUntilDestroyed()).subscribe((value) => {
       this.qualityFormValue.set({ quality: value.quality ?? undefined, hasFx: value.hasFx });
     });
@@ -606,6 +611,7 @@ export class RecitationDetailComponent implements OnInit {
   }
 
   private reloadQualitiesSilent(): void {
+    if (this.destroyed) return;
     this.recitationsService.recitationQualitiesList(this.recitationSlug()).subscribe({
       next: (list) => this.qualities.set(list),
     });
@@ -910,7 +916,7 @@ export class RecitationDetailComponent implements OnInit {
 
   loadTracksPage(keepSelection = false): void {
     const rec = this.recitation();
-    if (!rec) return;
+    if (!rec || this.destroyed) return;
     if (!keepSelection) {
       this.clearTrackSelection();
       // Tracks or timings may have changed: the versions panel re-reads its pending changes.
@@ -1381,7 +1387,7 @@ export class RecitationDetailComponent implements OnInit {
   /** While copies are being made for rows on screen, refresh the list (and tab counts) every few seconds. */
   private scheduleGenerationPoll(rows: RecitationSurahTrackListItem[]): void {
     this.clearGenerationPoll();
-    if (!rows.some((row) => this.isGenerationInProgress(row))) return;
+    if (this.destroyed || !rows.some((row) => this.isGenerationInProgress(row))) return;
     this.generationPollTimer = setTimeout(() => {
       this.generationPollTimer = null;
       if (this.hasInFlightUploadRows()) {

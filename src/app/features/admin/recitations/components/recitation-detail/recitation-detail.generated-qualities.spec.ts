@@ -1,11 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
-import { TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalService } from 'ng-zorro-antd/modal';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { AdminAuthService } from '../../../services/admin-auth.service';
 import { GoogleAnalyticsService } from '../../../../../core/services/google-analytics.service';
 import type { RecitationDetails } from '../../models/recitations.models';
@@ -60,12 +60,14 @@ describe('RecitationDetailComponent generated qualities', () => {
   let message: jasmine.SpyObj<NzMessageService>;
   let detail: Partial<RecitationDetails>;
 
+  let fixture: ComponentFixture<RecitationDetailComponent>;
+
   function setup(qualities: RecitationQualityOut[], query: Record<string, string> = {}): void {
     service.recitationQualitiesList.and.returnValue(of(qualities));
     TestBed.overrideProvider(ActivatedRoute, {
       useValue: { snapshot: { params: { slug: 'rec' }, queryParamMap: convertToParamMap(query) } },
     });
-    const fixture = TestBed.createComponent(RecitationDetailComponent);
+    fixture = TestBed.createComponent(RecitationDetailComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
   }
@@ -345,4 +347,31 @@ describe('RecitationDetailComponent generated qualities', () => {
     tick(8000);
     expect(service.recitationTracksList.calls.count()).toBe(callsBefore + 1);
   }));
+
+  it('does not poll again when a track list arrives after the page was left', fakeAsync(() => {
+    setup([makeQuality()]);
+    const late = new Subject<{ results: RecitationSurahTrackListItem[]; count: number }>();
+    service.recitationTracksList.and.returnValue(late);
+    component.loadTracksPage(true);
+    const callsBefore = service.recitationTracksList.calls.count();
+
+    fixture.destroy();
+    late.next({ results: [makeTrack({ generation_status: 'running' })], count: 1 });
+    tick(30000);
+
+    expect(service.recitationTracksList.calls.count()).toBe(callsBefore);
+  }));
+
+  it('does not reload the tracks when a retry completes after the page was left', () => {
+    setup([makeQuality()]);
+    const late = new Subject<{ queued: number; skipped_in_progress: number }>();
+    service.recitationTracksGenerateQualities.and.returnValue(late);
+    component.retryGeneration(makeTrack({ generation_status: 'failed' }));
+    const callsBefore = service.recitationTracksList.calls.count();
+
+    fixture.destroy();
+    late.next({ queued: 1, skipped_in_progress: 0 });
+
+    expect(service.recitationTracksList.calls.count()).toBe(callsBefore);
+  });
 });
