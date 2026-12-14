@@ -94,6 +94,8 @@ const MAX_MP3_FILES = 114;
 
 /** How often the tracks list refreshes while lower-bitrate copies are being made. */
 const GENERATION_POLL_MS = 8000;
+/** Failed refreshes in a row after which the poll stops until the next successful load. */
+const GENERATION_POLL_MAX_FAILURES = 5;
 
 function sortedBitrates(bitrates: readonly number[]): number[] {
   return [...new Set(bitrates)].sort((a, b) => b - a);
@@ -356,6 +358,7 @@ export class RecitationDetailComponent implements OnInit {
   private generationPollTimer: ReturnType<typeof setTimeout> | null = null;
   /** Set on destroy: a late response (track list, retry, generate) must not start polling again. */
   private destroyed = false;
+  private generationPollFailures = 0;
 
   readonly tracksList = signal<RecitationSurahTrackListItem[]>([]);
   readonly tracksTotal = signal(0);
@@ -942,6 +945,7 @@ export class RecitationDetailComponent implements OnInit {
           this.tracksTotal.set(res.count);
           this.tracksListQuality.set(quality);
           this.tracksLoading.set(false);
+          this.generationPollFailures = 0;
           this.scheduleGenerationPoll(res.results);
         },
         error: () => {
@@ -953,6 +957,11 @@ export class RecitationDetailComponent implements OnInit {
             this.tracksListQuality.set(quality);
           }
           this.tracksLoading.set(false);
+          // A passing network failure must not freeze rows that are still being made.
+          if (this.generationPollFailures < GENERATION_POLL_MAX_FAILURES) {
+            this.generationPollFailures++;
+            this.scheduleGenerationPoll(this.tracksList());
+          }
         },
       });
   }
