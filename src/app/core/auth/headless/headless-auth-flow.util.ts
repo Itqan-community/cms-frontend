@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import type { Router } from '@angular/router';
 import type { AllauthFlowId, AuthenticationResponse, Flow } from './headless-api.types';
+import { currentContinueUrl, withContinueUrl } from '../utils/auth-route-query.util';
 import { pathForFlow } from './allauth-auth.hooks';
 
 /** Legacy CMS shortcuts → official `/account/...` routes */
@@ -91,7 +92,10 @@ export function isReauthenticationBody(body: unknown): body is {
   );
 }
 
-/** Navigate using official pending-flow mapping where possible. */
+/**
+ * Navigate using official pending-flow mapping where possible. The current page's `next` goes
+ * along, so e.g. login → MFA still ends on the page that sent the user to login.
+ */
 export function tryNavigateForAuth401(router: Router, error: HttpErrorResponse): boolean {
   if (error.status !== 401 || !error.error || typeof error.error !== 'object') {
     return false;
@@ -100,10 +104,11 @@ export function tryNavigateForAuth401(router: Router, error: HttpErrorResponse):
   if (auth.status !== 401 || !Array.isArray(auth.data?.flows)) {
     return false;
   }
+  const next = currentContinueUrl(router);
   const pending = getPendingFlow(auth.data.flows);
   if (pending) {
     try {
-      void router.navigateByUrl(pathForFlow(pending));
+      void router.navigateByUrl(withContinueUrl(pathForFlow(pending), next));
       return true;
     } catch {
       /* fall through */
@@ -115,7 +120,7 @@ export function tryNavigateForAuth401(router: Router, error: HttpErrorResponse):
     auth.data.flows[0]?.id;
   const path = getRouteForFlowId(fallbackId);
   if (path) {
-    void router.navigateByUrl(path);
+    void router.navigateByUrl(withContinueUrl(path, next));
     return true;
   }
   return false;

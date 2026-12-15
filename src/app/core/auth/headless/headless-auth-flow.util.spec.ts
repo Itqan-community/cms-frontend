@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Router } from '@angular/router';
+import { DefaultUrlSerializer, Router } from '@angular/router';
 import type { Flow } from './headless-api.types';
 import {
   getPendingFlow,
@@ -105,5 +105,54 @@ describe('headless-auth-flow.util', () => {
     const done = tryNavigateForAuth401(router, err);
     expect(done).toBe(true);
     expect(urls[0]).toBe('/account/provider/signup');
+  });
+
+  describe('return page through a pending step', () => {
+    const serializer = new DefaultUrlSerializer();
+    const CONSENT =
+      '/oauth/authorize?response_type=code&client_id=https:%2F%2Fclaude.ai%2Fx&state=a%26b';
+    const mfaRequired = new HttpErrorResponse({
+      status: 401,
+      error: {
+        status: 401,
+        data: { flows: [{ id: 'mfa_authenticate', is_pending: true, types: ['totp'] }] },
+        meta: { is_authenticated: false },
+      },
+    });
+
+    /** A router sitting on `/account/login?next=<next>`, as the auth guard leaves it. */
+    function routerOnLogin(next: string): { router: Router; urls: string[] } {
+      const urls: string[] = [];
+      const url = serializer.serialize(
+        serializer.parse(`/account/login?next=${encodeURIComponent(next)}`)
+      );
+      const router = {
+        url,
+        parseUrl: (u: string) => serializer.parse(u),
+        navigateByUrl: (u: string) => {
+          urls.push(u);
+          return Promise.resolve(true);
+        },
+      } as unknown as Router;
+      return { router, urls };
+    }
+
+    it('keeps next when login needs MFA', () => {
+      const { router, urls } = routerOnLogin(CONSENT);
+
+      expect(tryNavigateForAuth401(router, mfaRequired)).toBeTrue();
+
+      const target = serializer.parse(urls[0]);
+      expect(urls[0].split('?')[0]).toBe('/account/authenticate/totp');
+      expect(target.queryParams['next']).toBe(CONSENT);
+    });
+
+    it('drops a next that names another origin', () => {
+      const { router, urls } = routerOnLogin('//evil.example/cb');
+
+      tryNavigateForAuth401(router, mfaRequired);
+
+      expect(urls[0]).toBe('/account/authenticate/totp');
+    });
   });
 });
