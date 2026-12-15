@@ -71,6 +71,9 @@ User Browser
 4. Public routes never wait; authGuard / portalAccessGuard / permissionGuard wait on authReady.
 5. Login: POST /auth/login -> session_token (+ optional JWTs). Interceptor attaches X-Session-Token
    (localStorage first; else readable `sessionid` cookie). Exception: omit on anonymous WebAuthn signup.
+   authGuard sends signed-out users to login with `next` = the full URL. A pending step (MFA, …)
+   reached via tryNavigateForAuth401 or FLOW_UPDATED keeps that `next` (in-app paths only), so the
+   user still ends on it (e.g. `/oauth/authorize?…`).
 6. 401 recovery: if was logged in → recheck then SESSION_EXPIRED login; if anonymous/stale →
    clearStaleClientSession (+ retry public CMS GETs without token). No login redirect for guests.
 7. OAuth: OauthCallback runs bootstrapSessionAfterOAuthRedirect (browser session then app session).
