@@ -72,6 +72,7 @@ import {
   normalizeProfilePermissionCodes,
 } from '../models/auth.model';
 import { normalizeApiKeyRow, parseApiKeyCreated, parseApiKeysList } from '../utils/api-keys.util';
+import { currentContinueUrl, withContinueUrl } from '../utils/auth-route-query.util';
 
 /** Bound on the initial session/config calls so a hung backend can't stall bootstrapDone forever. */
 const AUTH_BOOTSTRAP_TIMEOUT_MS = 15000;
@@ -924,7 +925,8 @@ export class AuthService {
           console.error('[auth] FLOW_UPDATED without pending flow route');
           break;
         }
-        await this.router.navigateByUrl(p);
+        // Keep the return page (e.g. the OAuth consent page) through MFA and other steps.
+        await this.router.navigateByUrl(withContinueUrl(p, currentContinueUrl(this.router)));
         break;
       }
       default:

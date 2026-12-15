@@ -1,12 +1,35 @@
-import type { ActivatedRoute, ParamMap } from '@angular/router';
+import type { ActivatedRoute, ParamMap, Router } from '@angular/router';
 
-/**
- * Official SPA uses `next`; legacy CMS used `returnUrl`. Only an in-app path is returned:
- * `//host` and `/\host` would name another origin.
- */
+/** An in-app path: starts with `/`, but not `//host` or `/\host`, which name another origin. */
+function isInAppPath(raw: string): boolean {
+  return raw.startsWith('/') && !raw.startsWith('//') && !raw.startsWith('/\\');
+}
+
+/** Official SPA uses `next`; legacy CMS used `returnUrl`. Only an in-app path is returned. */
 export function readContinueUrl(params: ParamMap): string {
   const raw = params.get('next') || params.get('returnUrl') || '/gallery';
-  return raw.startsWith('/') && !raw.startsWith('//') && !raw.startsWith('/\\') ? raw : '/gallery';
+  return isInAppPath(raw) ? raw : '/gallery';
+}
+
+/**
+ * The current page's `next` (or legacy `returnUrl`) when it is an in-app path, else `null`, so
+ * a step the user is sent to mid-sign-in (MFA, …) can pass it on.
+ */
+export function currentContinueUrl(router: Pick<Router, 'url' | 'parseUrl'>): string | null {
+  if (typeof router.url !== 'string' || typeof router.parseUrl !== 'function') {
+    return null;
+  }
+  const params = router.parseUrl(router.url).queryParams;
+  const raw: unknown = params['next'] || params['returnUrl'];
+  return typeof raw === 'string' && isInAppPath(raw) ? raw : null;
+}
+
+/** `path` with `next` added, so the page at `path` sends the user on to `next` afterwards. */
+export function withContinueUrl(path: string, next: string | null): string {
+  if (!next) {
+    return path;
+  }
+  return `${path}${path.includes('?') ? '&' : '?'}next=${encodeURIComponent(next)}`;
 }
 
 /**
