@@ -524,6 +524,35 @@ describe('AuthService (app / headless)', () => {
     expect(routerMock.navigateByUrl).toHaveBeenCalledWith('/account/providers');
   });
 
+  it('FLOW_UPDATED keeps the return page on the next step', async () => {
+    const consent = '/oauth/authorize?client_id=https:%2F%2Fclaude.ai%2Fx&state=a%26b';
+    routerMock.parseUrl.and.returnValue({ queryParams: { next: consent } });
+    const fn = (
+      service as unknown as { handleAuthChangeEvent: (...args: unknown[]) => Promise<void> }
+    ).handleAuthChangeEvent;
+    await fn.call(service, 'FLOW_UPDATED', {
+      status: 401,
+      data: { flows: [{ id: 'mfa_authenticate', is_pending: true, types: ['totp'] }] },
+      meta: { is_authenticated: false },
+    });
+    expect(routerMock.navigateByUrl).toHaveBeenCalledWith(
+      `/account/authenticate/totp?next=${encodeURIComponent(consent)}`
+    );
+  });
+
+  it('FLOW_UPDATED drops a next that names another origin', async () => {
+    routerMock.parseUrl.and.returnValue({ queryParams: { next: '//evil.example/cb' } });
+    const fn = (
+      service as unknown as { handleAuthChangeEvent: (...args: unknown[]) => Promise<void> }
+    ).handleAuthChangeEvent;
+    await fn.call(service, 'FLOW_UPDATED', {
+      status: 401,
+      data: { flows: [{ id: 'mfa_authenticate', is_pending: true, types: ['totp'] }] },
+      meta: { is_authenticated: false },
+    });
+    expect(routerMock.navigateByUrl).toHaveBeenCalledWith('/account/authenticate/totp');
+  });
+
   it('LOGGED_IN defers navigation when on provider OAuth callback route', async () => {
     routerMock.url = '/account/provider/callback?next=%2Fgallery';
     routerMock.parseUrl.and.returnValue({ queryParams: { next: '/gallery' } });

@@ -4,6 +4,7 @@ import {
   buildHeadlessConnectOAuthCallbackUrl,
   buildHeadlessOAuthCallbackUrl,
   readContinueUrl,
+  withContinueUrl,
 } from './auth-route-query.util';
 
 describe('auth-route-query.util (OAuth callback)', () => {
@@ -36,5 +37,15 @@ describe('readContinueUrl (return url after login)', () => {
     expect(read('https://evil.example/cb')).toBe('/gallery');
     expect(read('//evil.example/cb')).toBe('/gallery');
     expect(read('/\\evil.example/cb')).toBe('/gallery');
+  });
+});
+
+describe('withContinueUrl', () => {
+  it('adds next, encoded, and leaves the path alone without one', () => {
+    expect(withContinueUrl('/account/authenticate/totp', '/oauth/authorize?a=1&b=2')).toBe(
+      '/account/authenticate/totp?next=%2Foauth%2Fauthorize%3Fa%3D1%26b%3D2'
+    );
+    expect(withContinueUrl('/x?y=1', '/z')).toBe('/x?y=1&next=%2Fz');
+    expect(withContinueUrl('/account/authenticate/totp', null)).toBe('/account/authenticate/totp');
   });
 });
