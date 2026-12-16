@@ -670,7 +670,7 @@ behind `authGuard` + `publisherHostGuard`; no backend calls.
 | `oauth.routes.ts`                         | Routes    | `authorize` (mounted at `/oauth` behind `authGuard`)                                                                                                                                        |
 | `authorize/oauth-authorize.component.*`   | Page      | Client host (large) + name (small, or "Registered by Itqan"), publisher picker (preselected when one; none → Cancel only), read always on, write opt-in (off), Allow/Cancel → `redirect_to` |
 | `core/services/mcp-consent.service.ts`    | Service   | `GET/POST /portal/mcp/authorize/`, `GET /portal/mcp/connections/`, `DELETE /portal/mcp/connections/{id}/`; no X-Tenant, `callerShowsErrors`                                                 |
-| `core/auth/pages/profile/connected-apps/` | Component | Profile section: connections (host/name, publisher, scopes, dates), revoke via confirm modal, cap note (10)                                                                                 |
+| `core/auth/pages/profile/connected-apps/` | Component | Profile section: connections (host/name, publisher, scopes, dates), revoke via confirm modal (names escaped: `shared/utils/escape-html.util.ts`), cap note (10)                             |
 
 The page reads the query from `window.location.search` once and sends that same string to the GET
 and the POST. Both decisions POST, then `window.location.assign(redirect_to)` (`BrowserLocation`
