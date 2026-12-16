@@ -65,6 +65,8 @@ export class OAuthAuthorizeComponent implements OnInit {
    */
   readonly framed = signal(false);
   readonly loading = signal(true);
+  /** The backend has MCP switched off (404): connecting apps is not available. */
+  readonly unavailable = signal(false);
   readonly summary = signal<McpAuthorizationSummary | null>(null);
   readonly error = signal('');
   /** Where "Return to the app" goes after a request error; `null` when the client is unverified. */
@@ -98,7 +100,11 @@ export class OAuthAuthorizeComponent implements OnInit {
         this.loading.set(false);
       },
       error: (err: unknown) => {
-        this.showError(err, 'OAUTH.ERRORS.LOAD_FAILED');
+        if (err instanceof HttpErrorResponse && err.status === 404) {
+          this.unavailable.set(true);
+        } else {
+          this.showError(err, 'OAUTH.ERRORS.LOAD_FAILED');
+        }
         this.loading.set(false);
       },
     });
