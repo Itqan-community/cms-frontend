@@ -643,7 +643,8 @@
       "LEVEL_SENTENCE": "Sentence",
       "LEVEL_WORD": "Word",
       "LOAD_ERROR": "The surah's text could not be loaded.",
-      "JUMP": "Play from here"
+      "JUMP": "Play from here",
+      "JUMP_AYAH": "Play ayah {{number}}"
     },
     "FONT_PREVIEW": {
       "TITLE": "Font preview"
