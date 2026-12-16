@@ -1014,6 +1014,54 @@ Release 2.11.0.
 
 ---
 
+## [2.12.0] - 2026-12-16
+
+Release 2.12.0.
+
+## Changes
+
+- fix(security): refuse to load any page in a frame on another site
+- feat(admin): let publishers manage their shelves
+- feat(gallery): label community packages from publishers' shelves
+- docs: map generated qualities following their source's versions
+- feat(recitations): generated qualities follow their source's versions in the versions panel
+- fix(recitations): keep refreshing copies in progress after a failed track list request
+- fix(recitations): keep a bitrate choice made while the default is saving
+- fix(recitations): stop the generation poll for good once the recitation page is left
+- fix(recitations): name the mp3 extension without a leading dot in the Arabic hint
+- feat(recitations): generated qualities follow their source's visibility in the portal
+- fix(recitations): keep file names left-to-right in the Arabic upload panel
+- feat(recitations): generate lower qualities for a quality's uploaded tracks from the recitation page
+- test(recitations): stub the upload duration probe's audio element in the orchestrator spec
+- fix(recitations): show the backend message on a failed upload row
+- feat(recitations): show generated qualities and copy status on the recitation page
+- feat(recitations): send generated-quality options with track uploads
+- fix(recitations): keep a collapsed row closed when its post-approve reload returns
+- fix(recitations): offer publishing a version that was published before
+- docs: map recitation unpublish
+- feat(landing): showcase reviewed recitations
+- feat(recitations): unpublish a quality with a reason
+- fix(recitations): keep a collapsed changes row closed when its request returns
+- fix(recitations): ignore version loads superseded by a newer one
+- fix(recitations): clear the version rows when the quality changes
+- fix(recitations): recreate the versions panel when the quality changes
+- docs: recitation versions review and publish in the project map
+- feat(recitations): show when a recitation quality is not published yet
+- feat(recitations): create, review and publish versions from the draft
+- fix(recitations): show surah names instead of numbers in the versions panel
+- fix(recitations): publish modal title no longer shows a stale number
+- feat(recitations): versions panel on the recitation page
+- feat(recitations): API client for recitation versions
+- fix(audio): draw report marks over the waveform trace
+- feat(audio): let the recitation's editors change report status in the timing editor
+- fix(audio): use plural forms for ayah counts in the timing editor
+- feat(audio): name ayahs by surah in the timing editor's new texts
+- fix(audio): centre the reviewed-progress block on the toolbar row
+- feat(audio): show and close an ayah's issue reports in the timing editor
+- feat(audio): approve all of a track's timings at once
+
+---
+
 ## [Unreleased]
 
 ### Added
