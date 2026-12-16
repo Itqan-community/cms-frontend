@@ -4125,6 +4125,10 @@
           "H": "Ayah timings",
           "D": "Recitations with a timing for every ayah and several quality levels."
         },
+        "FOLLOW_ALONG": {
+          "H": "Follow along, word by word",
+          "D": "Each word, sentence or ayah lights up as it is recited, in the gallery and through the API; tap one to play from there."
+        },
         "TIMING_REVIEW": {
           "H": "Review ayah timings",
           "D": "Check each ayah on its waveform, fix a boundary in milliseconds and approve it; Fanar points out the ones that may need a look."
