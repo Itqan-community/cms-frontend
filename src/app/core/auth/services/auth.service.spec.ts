@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { Subject, firstValueFrom, of, throwError } from 'rxjs';
+import { ALLAUTH_LOGIN_URL } from '../headless/allauth-auth.hooks';
 import type { AuthenticatedResponse, ConfigurationResponse } from '../headless/headless-api.types';
 import {
   ALLAUTH_SESSION_TOKEN_STORAGE_KEY,
@@ -502,6 +503,23 @@ describe('AuthService (app / headless)', () => {
     expect(headless.deleteSession).toHaveBeenCalled();
     expect(headless.deleteBrowserSession).toHaveBeenCalled();
     expect(tokenStore.isSessionCookieFallbackBlocked()).toBeTrue();
+  });
+
+  it('logout goes to login without a return page by default', async () => {
+    headless.deleteSession.and.returnValue(of({ status: 200 }));
+    headless.deleteBrowserSession.and.returnValue(of({ status: 200 }));
+    await firstValueFrom(service.logout());
+    expect(routerMock.navigate).toHaveBeenCalledWith([ALLAUTH_LOGIN_URL]);
+  });
+
+  it('logout with a return page sends the next sign-in back to it', async () => {
+    const consent = '/oauth/authorize?client_id=https%3A%2F%2Fclaude.ai%2Fx&state=a';
+    headless.deleteSession.and.returnValue(of({ status: 200 }));
+    headless.deleteBrowserSession.and.returnValue(of({ status: 200 }));
+    await firstValueFrom(service.logout(consent));
+    expect(routerMock.navigate).toHaveBeenCalledWith([ALLAUTH_LOGIN_URL], {
+      queryParams: { next: consent },
+    });
   });
 
   it('startGoogleOAuth with login clears stale auth state and browser session before redirect', async () => {
