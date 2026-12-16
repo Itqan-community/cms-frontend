@@ -106,4 +106,20 @@ describe('AssetRecitationPreviewComponent', () => {
       .flush({ surah_number: 1, level: 'word', levels: ['ayah', 'word'], entries: [], ayahs: [] });
     expect(element.querySelector('app-recitation-follow-along')).not.toBeNull();
   });
+
+  it('jumps the audio to the time the follow-along asks for', () => {
+    // Arrange
+    const fixture = render();
+    httpMock.expectOne(url).flush(PREVIEW);
+    fixture.detectChanges();
+    const audio = (fixture.nativeElement as HTMLElement).querySelector('audio')!;
+    spyOn(audio, 'play').and.returnValue(Promise.resolve());
+
+    // Act
+    fixture.componentInstance.seekTo(audio, 2500);
+
+    // Assert
+    expect(audio.play).toHaveBeenCalled();
+    expect(fixture.componentInstance.positionMs()).toBe(2500);
+  });
 });

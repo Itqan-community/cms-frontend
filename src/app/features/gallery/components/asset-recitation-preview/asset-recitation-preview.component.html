@@ -40,6 +40,7 @@
               [surahNumber]="track.surah_number"
               [levels]="track.timing_levels"
               [positionMs]="positionMs()"
+              (seek)="seekTo(audio, $event)"
             />
           }
         </li>

@@ -57,6 +57,13 @@ export class AssetRecitationPreviewComponent {
     }
   }
 
+  /** Jumps the surah's audio to `ms` and plays from there. */
+  seekTo(audio: HTMLAudioElement, ms: number): void {
+    audio.currentTime = ms / 1000;
+    this.positionMs.set(ms);
+    void audio.play().catch(() => undefined);
+  }
+
   surahName(track: PreviewTrack): string {
     return this.uiLang() === 'ar' ? track.surah_name : track.surah_name_en;
   }
