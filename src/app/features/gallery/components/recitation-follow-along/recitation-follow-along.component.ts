@@ -21,18 +21,17 @@ import { resolveApiErrorMessage } from '../../../../shared/utils/api-error-resol
 import type { RecitationPreviewTimings, TimingEntry } from '../../models/assets.model';
 import { AssetsService } from '../../services/assets.service';
 
-/** A run of text the reader sees, highlighted while it is recited. */
-interface Unit {
-  id: string;
+/** One token of an ayah's text: a written word (with its 1-based place) or a lone mark such as ۞. */
+interface Token {
+  /** `surah:ayah#position` for a word; null for a mark, which is never timed. */
+  id: string | null;
   text: string;
 }
 
-/** One ayah of the word view: its words (first recitation of each), or its text when untimed. */
-interface WordAyah {
+interface AyahText {
   key: string;
   number: string;
-  words: Unit[];
-  text: string;
+  tokens: Token[];
 }
 
 type Load =
@@ -40,8 +39,8 @@ type Load =
   | { state: 'ready'; data: RecitationPreviewTimings }
   | { state: 'error'; message: string };
 
-/** The entry being recited at `ms`: the last one started by then, unless it already ended (a gap). */
-export function activeEntry(entries: TimingEntry[], ms: number): TimingEntry | null {
+/** Index of the entry being recited at `ms`: the last one started by then, unless it already ended (a gap); -1 if none. */
+export function activeIndex(entries: TimingEntry[], ms: number): number {
   let lo = 0;
   let hi = entries.length - 1;
   let found = -1;
@@ -54,13 +53,20 @@ export function activeEntry(entries: TimingEntry[], ms: number): TimingEntry | n
       hi = mid - 1;
     }
   }
-  const entry = found >= 0 ? entries[found] : null;
-  return entry && ms < entry.end_ms ? entry : null;
+  return found >= 0 && ms < entries[found].end_ms ? found : -1;
 }
 
-/** A word's id in the text: its place in the ayah, so a repeated word lights up where it is written. */
-function wordId(entry: TimingEntry): string {
-  return `${entry.ayah_key}#${entry.position ?? `o${entry.order}`}`;
+/** The entry being recited at `ms`, or null. */
+export function activeEntry(entries: TimingEntry[], ms: number): TimingEntry | null {
+  const i = activeIndex(entries, ms);
+  return i >= 0 ? entries[i] : null;
+}
+
+/** A written word of the text: a token holding a letter (the backend places timings on these). */
+const HAS_LETTER = /\p{L}/u;
+
+function wordId(ayahKey: string, position: number): string {
+  return `${ayahKey}#${position}`;
 }
 
 function ayahNumber(key: string): string {
@@ -69,8 +75,10 @@ function ayahNumber(key: string): string {
 
 /**
  * Shows a preview surah's text and highlights the ayah, sentence or word being recited
- * (A14). The parent passes the audio's position; the level switch lists only the levels
- * the surah has, finest first selected.
+ * (A14). The text is always Fanar's ayah text; each timing entry says which of its words it
+ * covers. The parent passes the audio's position; the level switch lists only the levels the
+ * surah has, finest first selected. Clicking a word plays from where it is first recited at
+ * the chosen level; an ayah's number does the same from the keyboard.
  */
 @Component({
   selector: 'app-recitation-follow-along',
@@ -137,100 +145,112 @@ export class RecitationFollowAlongComponent {
     return load.state === 'ready' ? load.data : null;
   });
 
-  /** Ayah and sentence views: one block per unit. */
-  readonly blocks = computed<Unit[]>(() => {
+  /** The surah's text, ayah by ayah, split into words. */
+  readonly ayahs = computed<AyahText[]>(() => {
     const data = this.data();
     if (!data) return [];
-    if (data.level === 'ayah') {
-      return data.ayahs.map((a) => ({ id: a.ayah_key, text: a.text }));
-    }
-    if (data.level === 'sentence') {
-      const texts = new Map(data.ayahs.map((a) => [a.ayah_key, a.text]));
-      return data.entries.map((e) => ({
-        id: `s${e.index}`,
-        text: e.text || this.ayahRange(e, texts),
-      }));
-    }
-    return [];
+    return data.ayahs.map((ayah) => {
+      let position = 0;
+      const tokens = ayah.text
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((text) => ({
+          text,
+          id: HAS_LETTER.test(text) ? wordId(ayah.ayah_key, ++position) : null,
+        }));
+      return { key: ayah.ayah_key, number: ayahNumber(ayah.ayah_key), tokens };
+    });
   });
 
-  /** Word view: each ayah with the words as written (repetitions are highlighted on the first). */
-  readonly wordAyahs = computed<WordAyah[]>(() => {
+  /** The words each entry covers, in reading order: a whole ayah, a sentence's span, or a word run. */
+  private readonly coverage = computed<string[][]>(() => {
     const data = this.data();
-    if (!data || data.level !== 'word') return [];
-    const words = new Map<string, Unit[]>();
-    const seen = new Set<string>();
-    for (const entry of data.entries) {
-      const id = wordId(entry);
-      if (seen.has(id) || !entry.text) continue;
-      seen.add(id);
-      const list = words.get(entry.ayah_key ?? '') ?? [];
-      list.push({ id, text: entry.text });
-      words.set(entry.ayah_key ?? '', list);
+    if (!data) return [];
+    const ayahs = this.ayahs();
+    const order: string[] = [];
+    const ayahWords = new Map<string, string[]>();
+    for (const ayah of ayahs) {
+      const ids = ayah.tokens.flatMap((t) => (t.id ? [t.id] : []));
+      ayahWords.set(ayah.key, ids);
+      order.push(...ids);
     }
-    return data.ayahs.map((a) => ({
-      key: a.ayah_key,
-      number: ayahNumber(a.ayah_key),
-      words: words.get(a.ayah_key) ?? [],
-      text: a.text,
-    }));
+    const indexOf = new Map(order.map((id, i) => [id, i]));
+    const span = (from: string, to: string): string[] => {
+      const a = indexOf.get(from);
+      const b = indexOf.get(to);
+      return a === undefined || b === undefined || b < a ? [] : order.slice(a, b + 1);
+    };
+    return data.entries.map((entry) => {
+      if (data.level === 'ayah') return ayahWords.get(entry.ayah_key ?? '') ?? [];
+      if (data.level === 'word') {
+        if (!entry.ayah_key || entry.position == null) return [];
+        const last = entry.end_position ?? entry.position;
+        return span(wordId(entry.ayah_key, entry.position), wordId(entry.ayah_key, last));
+      }
+      if (!entry.start_ayah_key || !entry.end_ayah_key) return [];
+      if (entry.start_position == null || entry.end_position == null) return [];
+      return span(
+        wordId(entry.start_ayah_key, entry.start_position),
+        wordId(entry.end_ayah_key, entry.end_position)
+      );
+    });
   });
 
-  /** Id of the unit being recited, matching `Unit.id`; null in a gap or before the start. */
-  readonly activeId = computed<string | null>(() => {
+  /** Words being recited now; empty in a gap or before the start. */
+  readonly activeWords = computed<ReadonlySet<string>>(() => {
     const data = this.data();
-    if (!data) return null;
-    const entry = activeEntry(data.entries, this.positionMs());
-    return entry ? this.unitId(data.level, entry) : null;
+    if (!data) return new Set();
+    const i = activeIndex(data.entries, this.positionMs());
+    return new Set(i >= 0 ? this.coverage()[i] : []);
   });
 
-  readonly ayahNumber = ayahNumber;
-
-  /** Where each unit is first recited, by `Unit.id`, for jumping to it. */
-  private readonly startById = computed(() => {
+  /** Where each word is first recited at this level, for jumping to it. */
+  private readonly startByWord = computed(() => {
     const starts = new Map<string, number>();
     const data = this.data();
     if (!data) return starts;
-    for (const entry of data.entries) {
-      const id = this.unitId(data.level, entry);
-      if (id !== null && !starts.has(id)) starts.set(id, entry.start_ms);
-    }
+    this.coverage().forEach((ids, i) => {
+      for (const id of ids) if (!starts.has(id)) starts.set(id, data.entries[i].start_ms);
+    });
     return starts;
   });
 
-  /** Jumps the audio to where `id` is first recited; nothing for a unit without timings. */
-  jump(id: string): void {
-    const start = this.startById().get(id);
+  /** Whether a word has a time to jump to (untimed words are not clickable). */
+  isTimed(id: string | null): boolean {
+    return id !== null && this.startByWord().has(id);
+  }
+
+  /** Whether the space after token `i` of `ayah` joins two highlighted words. */
+  joinsActive(ayah: AyahText, i: number): boolean {
+    const active = this.activeWords();
+    const here = ayah.tokens[i]?.id;
+    const next = ayah.tokens[i + 1]?.id;
+    return !!here && !!next && active.has(here) && active.has(next);
+  }
+
+  /** Plays from where word `id` is first recited; nothing for an untimed word. */
+  jump(id: string | null): void {
+    const start = id === null ? undefined : this.startByWord().get(id);
     if (start !== undefined) this.seek.emit(start);
+  }
+
+  /** Plays the ayah from its first timed word (keyboard access through its number). */
+  jumpToAyah(ayah: AyahText): void {
+    this.jump(ayah.tokens.find((t) => this.isTimed(t.id))?.id ?? null);
   }
 
   constructor() {
     // Keep the active unit visible inside the panel without scrolling the page.
     effect(() => {
-      const id = this.activeId();
+      const [id] = this.activeWords();
       const box = this.text()?.nativeElement;
       if (!id || !box) return;
-      const el = box.querySelector<HTMLElement>(`[data-unit="${CSS.escape(id)}"]`);
+      const el = box.querySelector<HTMLElement>(`[data-word="${CSS.escape(id)}"]`);
       if (!el) return;
       const top = el.offsetTop - box.offsetTop;
       if (top < box.scrollTop || top + el.offsetHeight > box.scrollTop + box.clientHeight) {
         box.scrollTo({ top: Math.max(0, top - box.clientHeight / 3), behavior: 'smooth' });
       }
     });
-  }
-
-  private unitId(level: TimingLevel, entry: TimingEntry): string | null {
-    if (level === 'ayah') return entry.ayah_key ?? null;
-    if (level === 'sentence') return `s${entry.index}`;
-    return wordId(entry);
-  }
-
-  private ayahRange(entry: TimingEntry, texts: Map<string, string>): string {
-    const surah = this.surahNumber();
-    const from = Number(ayahNumber(entry.start_ayah_key ?? ''));
-    const to = Number(ayahNumber(entry.end_ayah_key ?? ''));
-    const parts: string[] = [];
-    for (let n = from; n <= to; n++) parts.push(texts.get(`${surah}:${n}`) ?? '');
-    return parts.join(' ');
   }
 }
