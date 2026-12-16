@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { ModalOptions, NzModalService } from 'ng-zorro-antd/modal';
 import { of, throwError } from 'rxjs';
@@ -127,6 +127,36 @@ describe('ConnectedAppsComponent', () => {
 
     expect(message.error).toHaveBeenCalledOnceWith('Connection not found.');
     expect(rows(el).length).toBe(1);
+  });
+
+  it('shows names in the revoke dialog as text, never as markup', () => {
+    service.listConnections.and.returnValue(
+      of([
+        {
+          ...CONNECTIONS[1],
+          client_name: '<img src=x onerror=alert(1)>Claude',
+          publisher_name: '<b>Tafsir</b> & "Co"',
+        },
+      ])
+    );
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', {
+      PROFILE: {
+        CONNECTED_APPS: {
+          REVOKE_TITLE: 'Revoke {{app}}?',
+          REVOKE_BODY: 'Stops with {{publisher}}.',
+        },
+      },
+    });
+    translate.use('en');
+    const el: HTMLElement = create().nativeElement;
+
+    (el.querySelector('[data-testid="connected-app-revoke"]') as HTMLElement).click();
+    const options = modal.confirm.calls.mostRecent().args[0] as ModalOptions;
+
+    expect(options.nzTitle).toContain('&lt;img src=x onerror=alert(1)&gt;Claude');
+    expect(options.nzTitle).not.toContain('<img');
+    expect(options.nzContent).toContain('&lt;b&gt;Tafsir&lt;/b&gt; &amp; &quot;Co&quot;');
   });
 
   it('hides revoke inside a frame', () => {

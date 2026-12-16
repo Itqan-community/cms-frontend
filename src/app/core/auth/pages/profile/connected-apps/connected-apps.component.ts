@@ -17,6 +17,7 @@ import {
   MCP_SCOPE_WRITE,
 } from '../../../../services/mcp-consent.service';
 import { resolveApiErrorMessage } from '../../../../../shared/utils/api-error-resolver.util';
+import { escapeHtml } from '../../../../../shared/utils/escape-html.util';
 
 /** Scope → the plain words the consent page used for it. */
 const SCOPE_LABEL_KEYS: Record<string, string> = {
@@ -89,12 +90,14 @@ export class ConnectedAppsComponent implements OnInit {
     if (this.framed) {
       return;
     }
+    // ng-zorro renders string titles and content as HTML; the names come from others (an app's
+    // metadata document, a publisher), so they go in as text.
     this.modal.confirm({
       nzTitle: this.translate.instant('PROFILE.CONNECTED_APPS.REVOKE_TITLE', {
-        app: connection.client_host ?? connection.client_name,
+        app: escapeHtml(connection.client_host ?? connection.client_name),
       }),
       nzContent: this.translate.instant('PROFILE.CONNECTED_APPS.REVOKE_BODY', {
-        publisher: connection.publisher_name,
+        publisher: escapeHtml(connection.publisher_name),
       }),
       nzOkText: this.translate.instant('PROFILE.CONNECTED_APPS.REVOKE_OK'),
       nzOkType: 'primary',
