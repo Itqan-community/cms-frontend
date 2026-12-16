@@ -45,6 +45,17 @@
 .follow-along__word {
   border-radius: var(--radius-md);
 
+  // Square the corners that meet a highlighted gap, so a run reads as one band.
+  &.is-active:has(+ .follow-along__gap.is-active) {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  .follow-along__gap.is-active + & {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+
   &.is-timed {
     cursor: pointer;
 
