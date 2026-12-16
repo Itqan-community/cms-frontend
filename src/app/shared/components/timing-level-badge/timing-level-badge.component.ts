@@ -3,7 +3,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { NzTagModule } from 'ng-zorro-antd/tag';
 import { NzToolTipModule } from 'ng-zorro-antd/tooltip';
 
-/** Finest timing a recitation has, from the API's `timing_level`. Only `ayah` is sent today. */
+/** Finest timing a recitation has, from the API's `timing_level`. */
 export type TimingLevel = 'ayah' | 'word' | 'sentence';
 
 /**

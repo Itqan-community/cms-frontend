@@ -8,7 +8,10 @@ import {
   AssetFileStructure,
   FontPreview,
   RecitationPreview,
+  RecitationPreviewTimings,
 } from '../models/assets.model';
+import type { TimingLevel } from '../../../shared/components/timing-level-badge/timing-level-badge.component';
+import { callerShowsErrors } from '../../../core/interceptors/caller-shows-errors.context';
 
 @Injectable({
   providedIn: 'root',
@@ -89,6 +92,14 @@ export class AssetsService {
 
   getRecitationPreview(id: number | string) {
     return this.http.get<RecitationPreview>(`${this.BASE_URL}/assets/${id}/recitation-preview/`);
+  }
+
+  /** One preview surah's timings at one level, to highlight what is recited. The caller shows errors inline. */
+  getRecitationPreviewTimings(id: number | string, surah: number, level: TimingLevel) {
+    return this.http.get<RecitationPreviewTimings>(
+      `${this.BASE_URL}/assets/${id}/recitation-preview/surahs/${surah}/timings/`,
+      { params: new HttpParams().set('level', level), context: callerShowsErrors() }
+    );
   }
 
   getFontPreview(id: number | string, language: string | null) {
