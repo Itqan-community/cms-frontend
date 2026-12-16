@@ -7,6 +7,7 @@ import {
   inject,
   input,
   linkedSignal,
+  output,
   viewChild,
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
@@ -86,6 +87,8 @@ export class RecitationFollowAlongComponent {
   readonly levels = input.required<TimingLevel[]>();
   /** Where the audio is, in milliseconds. */
   readonly positionMs = input(0);
+  /** Asks the player to jump to this time (ms): the reader clicked a word, sentence or ayah. */
+  readonly seek = output<number>();
 
   private readonly assetsService = inject(AssetsService);
   private readonly translate = inject(TranslateService);
@@ -178,13 +181,28 @@ export class RecitationFollowAlongComponent {
     const data = this.data();
     if (!data) return null;
     const entry = activeEntry(data.entries, this.positionMs());
-    if (!entry) return null;
-    if (data.level === 'ayah') return entry.ayah_key ?? null;
-    if (data.level === 'sentence') return `s${entry.index}`;
-    return wordId(entry);
+    return entry ? this.unitId(data.level, entry) : null;
   });
 
   readonly ayahNumber = ayahNumber;
+
+  /** Where each unit is first recited, by `Unit.id`, for jumping to it. */
+  private readonly startById = computed(() => {
+    const starts = new Map<string, number>();
+    const data = this.data();
+    if (!data) return starts;
+    for (const entry of data.entries) {
+      const id = this.unitId(data.level, entry);
+      if (id !== null && !starts.has(id)) starts.set(id, entry.start_ms);
+    }
+    return starts;
+  });
+
+  /** Jumps the audio to where `id` is first recited; nothing for a unit without timings. */
+  jump(id: string): void {
+    const start = this.startById().get(id);
+    if (start !== undefined) this.seek.emit(start);
+  }
 
   constructor() {
     // Keep the active unit visible inside the panel without scrolling the page.
@@ -199,6 +217,12 @@ export class RecitationFollowAlongComponent {
         box.scrollTo({ top: Math.max(0, top - box.clientHeight / 3), behavior: 'smooth' });
       }
     });
+  }
+
+  private unitId(level: TimingLevel, entry: TimingEntry): string | null {
+    if (level === 'ayah') return entry.ayah_key ?? null;
+    if (level === 'sentence') return `s${entry.index}`;
+    return wordId(entry);
   }
 
   private ayahRange(entry: TimingEntry, texts: Map<string, string>): string {
