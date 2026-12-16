@@ -1,0 +1,6 @@
+# Cloudflare Pages response headers; angular.json copies this file into dist/browser.
+# No page of Fanar may load inside a frame on another site (clickjacking).
+# SAMEORIGIN, not DENY: the admin file previewer frames files from Fanar itself.
+/*
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'
