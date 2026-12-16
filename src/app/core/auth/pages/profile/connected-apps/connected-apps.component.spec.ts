@@ -171,6 +171,27 @@ describe('ConnectedAppsComponent', () => {
     expect(rows(el).length).toBe(2);
   });
 
+  it('reports itself unavailable and shows nothing while MCP is off', () => {
+    service.listConnections.and.returnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 404,
+            error: { error_name: 'mcp_not_enabled', message: 'Not available.' },
+          })
+      )
+    );
+    const fixture = TestBed.createComponent(ConnectedAppsComponent);
+    let unavailable = 0;
+    fixture.componentInstance.unavailable.subscribe(() => unavailable++);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+
+    expect(unavailable).toBe(1);
+    expect(el.querySelector('[data-testid="connected-apps-error"]')).toBeNull();
+    expect(el.textContent).not.toContain('PROFILE.CONNECTED_APPS.LIMIT_NOTE');
+  });
+
   it('shows the backend message when the list cannot load', () => {
     service.listConnections.and.returnValue(
       throwError(

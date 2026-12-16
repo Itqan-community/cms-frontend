@@ -33,6 +33,8 @@ export class AccountProfilePage implements OnInit {
   readonly pageError = signal('');
   readonly successMsg = signal('');
   readonly isSaving = signal(false);
+  /** Turned off when the backend has MCP switched off, which hides the connected apps section. */
+  readonly connectedAppsAvailable = signal(true);
 
   readonly displayName = computed(
     () => this.auth.currentUser()?.name ?? this.translate.instant('COMMON.EM_DASH')
