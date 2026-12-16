@@ -66,40 +66,55 @@ describe('RecitationFollowAlongComponent', () => {
 
   afterEach(() => httpMock.verify());
 
-  it('starts on the finest level and highlights the word being recited where it is written', () => {
-    // Arrange: the second word of 1:1 is recited again (a restart) at 1200 ms
+  /** Ids of the highlighted words, in reading order. */
+  function activeWords(fixture: { nativeElement: unknown }): (string | null)[] {
+    return Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.follow-along__word.is-active')
+    ).map((el) => el.getAttribute('data-word'));
+  }
+
+  it('starts on the finest level and highlights the written words a timed segment covers', () => {
+    // Arrange: 1:1's two words, the second recited again (a restart), then 1:2 as one segment
     const fixture = render(['ayah', 'word'], 1300);
-    const word = (order: number, start: number, end: number, extra: Partial<TimingEntry> = {}) => ({
-      ayah_key: '1:1',
-      order,
-      position: order > 2 ? 2 : order,
-      text: order === 1 ? 'بسم' : 'الله',
-      start_ms: start,
-      end_ms: end,
+    const word = (
+      ayah: string,
+      position: number,
+      end: number,
+      start_ms: number,
+      end_ms: number
+    ) => ({
+      ayah_key: ayah,
+      order: 1,
+      position,
+      end_position: end,
+      text: '',
+      start_ms,
+      end_ms,
       repetition_type: null,
-      ...extra,
     });
 
     // Act
     flush('word', {
       entries: [
-        word(1, 0, 500),
-        word(2, 500, 1000),
-        word(3, 1200, 1600, { repetition_type: 'waqf_ibtida' }),
+        word('1:1', 1, 1, 0, 500),
+        word('1:1', 2, 2, 500, 1000),
+        { ...word('1:1', 2, 2, 1200, 1600), repetition_type: 'waqf_ibtida' },
+        word('1:2', 1, 2, 2000, 3000),
       ],
     });
     fixture.detectChanges();
 
-    // Assert
+    // Assert: the repetition lights the word where it is written
+    expect(activeWords(fixture)).toEqual(['1:1#2']);
+    fixture.componentRef.setInput('positionMs', 2500);
+    fixture.detectChanges();
+    expect(activeWords(fixture)).toEqual(['1:2#1', '1:2#2']);
     const element = fixture.nativeElement as HTMLElement;
-    const words = element.querySelectorAll('.follow-along__unit--word');
-    expect(words.length).toBe(2);
-    expect(words[1].classList).toContain('is-active');
-    expect(words[0].classList).not.toContain('is-active');
-    expect(element.textContent).toContain('الحمد لله');
+    expect(element.querySelectorAll('.follow-along__gap.is-active').length).toBe(1);
+    expect(element.textContent).toContain('الحمد');
   });
 
-  it('highlights the ayah being recited at ayah level', () => {
+  it('highlights the whole ayah at ayah level', () => {
     // Arrange
     const fixture = render(['ayah'], 1500);
 
@@ -114,9 +129,47 @@ describe('RecitationFollowAlongComponent', () => {
     fixture.detectChanges();
 
     // Assert
-    const active = (fixture.nativeElement as HTMLElement).querySelector('.is-active');
-    expect(active?.getAttribute('data-unit')).toBe('1:2');
-    expect(active?.textContent).toContain('الحمد لله');
+    expect(activeWords(fixture)).toEqual(['1:2#1', '1:2#2']);
+  });
+
+  it('highlights a sentence across ayahs from its first word to its last', () => {
+    // Arrange
+    const fixture = render(['ayah', 'sentence'], 100);
+
+    // Act
+    flush('sentence', {
+      levels: ['ayah', 'sentence'],
+      entries: [
+        {
+          index: 1,
+          start_ayah_key: '1:1',
+          start_position: 2,
+          end_ayah_key: '1:2',
+          end_position: 1,
+          start_ms: 0,
+          end_ms: 1000,
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    // Assert
+    expect(activeWords(fixture)).toEqual(['1:1#2', '1:2#1']);
+  });
+
+  it('highlights nothing while an entry that could not be placed is recited', () => {
+    // Arrange
+    const fixture = render(['word'], 100);
+
+    // Act
+    flush('word', {
+      levels: ['word'],
+      entries: [{ ayah_key: '1:1', position: null, end_position: null, start_ms: 0, end_ms: 500 }],
+    });
+    fixture.detectChanges();
+
+    // Assert
+    expect(activeWords(fixture)).toEqual([]);
   });
 
   it("shows the backend's message when the timings cannot be loaded", () => {
@@ -140,28 +193,31 @@ describe('RecitationFollowAlongComponent', () => {
     expect(alert?.textContent).toContain('This surah has no timings at this level (ayah).');
   });
 
-  it('asks the player to jump to where a clicked ayah or word is first recited', () => {
-    // Arrange
-    const fixture = render(['ayah']);
-    flush('ayah', {
-      levels: ['ayah'],
+  it('asks the player to jump to where a clicked word or an ayah number is first recited', () => {
+    // Arrange: 1:1's first word is timed twice (a restart); 1:2 is untimed
+    const fixture = render(['word']);
+    flush('word', {
+      levels: ['word'],
       entries: [
-        { ayah_key: '1:1', start_ms: 0, end_ms: 1000 },
-        { ayah_key: '1:2', start_ms: 1000, end_ms: 2000 },
+        { ayah_key: '1:1', position: 1, end_position: 1, start_ms: 400, end_ms: 800 },
+        { ayah_key: '1:1', position: 2, end_position: 2, start_ms: 800, end_ms: 1200 },
+        { ayah_key: '1:1', position: 1, end_position: 1, start_ms: 1500, end_ms: 1900 },
       ],
     });
     fixture.detectChanges();
     const seeks: number[] = [];
     fixture.componentInstance.seek.subscribe((ms) => seeks.push(ms));
-    const second = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
-      '[data-unit="1:2"]'
-    )!;
+    const element = fixture.nativeElement as HTMLElement;
+    const numbers = element.querySelectorAll<HTMLElement>('.follow-along__number');
 
     // Act
-    second.click();
-    second.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    element.querySelector<HTMLElement>('[data-word="1:1#2"]')!.click();
+    element.querySelector<HTMLElement>('[data-word="1:1#1"]')!.click();
+    element.querySelector<HTMLElement>('[data-word="1:2#1"]')!.click();
+    numbers[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    numbers[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
 
-    // Assert
-    expect(seeks).toEqual([1000, 1000]);
+    // Assert: untimed 1:2 asks for nothing
+    expect(seeks).toEqual([800, 400, 400]);
   });
 });
