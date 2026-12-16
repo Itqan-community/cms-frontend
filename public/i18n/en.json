@@ -636,6 +636,14 @@
     "RECITATION_PREVIEW": {
       "TITLE": "Listen to a sample"
     },
+    "FOLLOW_ALONG": {
+      "TOGGLE": "Follow along",
+      "LEVEL": "Highlight by",
+      "LEVEL_AYAH": "Ayah",
+      "LEVEL_SENTENCE": "Sentence",
+      "LEVEL_WORD": "Word",
+      "LOAD_ERROR": "The surah's text could not be loaded."
+    },
     "FONT_PREVIEW": {
       "TITLE": "Font preview"
     },
