@@ -8,6 +8,7 @@ import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzSkeletonModule } from 'ng-zorro-antd/skeleton';
 import { NzSwitchModule } from 'ng-zorro-antd/switch';
+import { AuthService } from '../../../core/auth/services/auth.service';
 import { BrowserLocation } from '../../../core/services/browser-location.service';
 import {
   McpAuthorizationSummary,
@@ -55,6 +56,7 @@ export class OAuthAuthorizeComponent implements OnInit {
   private readonly browser = inject(BrowserLocation);
   private readonly translate = inject(TranslateService);
   private readonly title = inject(Title);
+  private readonly auth = inject(AuthService);
 
   /** Read once: the same query goes to the summary and to the decision. */
   private query = '';
@@ -80,6 +82,8 @@ export class OAuthAuthorizeComponent implements OnInit {
   );
   readonly hasPublishers = computed(() => (this.summary()?.publishers.length ?? 0) > 0);
   readonly canAllow = computed(() => this.publisherId() !== null && !this.submitting());
+  /** The account being connected, so a user with two accounts can tell which one this is. */
+  readonly email = computed(() => this.auth.currentUser()?.email ?? '');
 
   ngOnInit(): void {
     this.title.setTitle(
@@ -138,6 +142,15 @@ export class OAuthAuthorizeComponent implements OnInit {
           this.submitting.set(false);
         },
       });
+  }
+
+  /** "Not you?": signs out, and the next sign-in comes back to this same request. */
+  switchAccount(): void {
+    if (this.submitting()) {
+      return;
+    }
+    this.submitting.set(true);
+    this.auth.logout(`/oauth/authorize?${this.query}`).subscribe();
   }
 
   returnToClient(): void {

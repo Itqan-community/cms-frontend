@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { TranslateModule } from '@ngx-translate/core';
@@ -9,6 +10,7 @@ import {
   MCP_SCOPE_READ,
   MCP_SCOPE_WRITE,
 } from '../../../core/services/mcp-consent.service';
+import { AuthService } from '../../../core/auth/services/auth.service';
 import { BrowserLocation } from '../../../core/services/browser-location.service';
 import { OAuthAuthorizeComponent } from './oauth-authorize.component';
 
@@ -35,6 +37,10 @@ function apiError(status: number, body: Record<string, unknown>): HttpErrorRespo
 describe('OAuthAuthorizeComponent', () => {
   let service: jasmine.SpyObj<McpConsentService>;
   let browser: jasmine.SpyObj<BrowserLocation>;
+  let auth: {
+    currentUser: ReturnType<typeof signal<{ email: string } | null>>;
+    logout: jasmine.Spy;
+  };
 
   beforeEach(() => {
     service = jasmine.createSpyObj<McpConsentService>('McpConsentService', [
@@ -50,12 +56,17 @@ describe('OAuthAuthorizeComponent', () => {
     ]);
     browser.query.and.returnValue(QUERY);
     browser.isFramed.and.returnValue(false);
+    auth = {
+      currentUser: signal<{ email: string } | null>({ email: 'admin@tafsir.example' }),
+      logout: jasmine.createSpy('logout').and.returnValue(of(undefined)),
+    };
 
     TestBed.configureTestingModule({
       imports: [OAuthAuthorizeComponent, TranslateModule.forRoot()],
       providers: [
         { provide: McpConsentService, useValue: service },
         { provide: BrowserLocation, useValue: browser },
+        { provide: AuthService, useValue: auth },
         provideNoopAnimations(),
       ],
     });
@@ -93,6 +104,36 @@ describe('OAuthAuthorizeComponent', () => {
     expect(q(el, 'oauth-scope-read')!.textContent).toContain('OAUTH.SCOPES.READ');
     expect(q(el, 'oauth-scope-write')!.textContent).toContain('OAUTH.SCOPES.WRITE');
     expect(q(el, 'oauth-scope-write')!.textContent).toContain('OAUTH.SCOPES.WRITE_FINAL');
+  });
+
+  it('says which account is signed in', async () => {
+    const el: HTMLElement = (await create()).nativeElement;
+
+    expect(q(el, 'oauth-account')!.textContent).toContain('OAUTH.SIGNED_IN_AS');
+    expect(q(el, 'oauth-account')!.textContent).toContain('admin@tafsir.example');
+    expect(q(el, 'oauth-switch-account')!.textContent).toContain('OAUTH.NOT_YOU');
+  });
+
+  it('signs out and comes back to the same consent request for another account', async () => {
+    const el: HTMLElement = (await create()).nativeElement;
+
+    button(el, 'oauth-switch-account').click();
+
+    expect(auth.logout).toHaveBeenCalledOnceWith(`/oauth/authorize?${QUERY}`);
+    expect(service.decideAuthorization).not.toHaveBeenCalled();
+  });
+
+  it('does not offer another account while the decision is being sent', async () => {
+    service.decideAuthorization.and.returnValue(new Subject<{ redirect_to: string }>());
+    const fixture = await create();
+    const el: HTMLElement = fixture.nativeElement;
+
+    button(el, 'oauth-allow').click();
+    fixture.detectChanges();
+    button(el, 'oauth-switch-account').click();
+
+    expect(button(el, 'oauth-switch-account').disabled).toBeTrue();
+    expect(auth.logout).not.toHaveBeenCalled();
   });
 
   it('names a pre-registered client and says Itqan registered it', async () => {
