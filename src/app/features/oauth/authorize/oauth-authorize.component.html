@@ -17,6 +17,16 @@
       />
     } @else if (loading()) {
       <nz-skeleton [nzActive]="true" [nzParagraph]="{ rows: 6 }" />
+    } @else if (unavailable()) {
+      <h1 id="oauth-consent-title" class="oauth-consent__framed-title">
+        {{ 'OAUTH.TITLE' | translate }}
+      </h1>
+      <nz-alert
+        nzType="info"
+        nzShowIcon
+        [nzMessage]="'OAUTH.NOT_AVAILABLE' | translate"
+        data-testid="oauth-unavailable"
+      />
     } @else {
       @if (summary(); as s) {
         <header class="oauth-consent__identity">

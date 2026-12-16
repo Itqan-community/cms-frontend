@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, OnInit, output, signal } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { NzAlertModule } from 'ng-zorro-antd/alert';
 import { NzButtonModule } from 'ng-zorro-antd/button';
@@ -51,6 +51,10 @@ export class ConnectedAppsComponent implements OnInit {
   readonly connections = signal<McpConnection[]>([]);
   readonly loading = signal(true);
   readonly loadError = signal('');
+  /** False once the backend says MCP is switched off (404). */
+  readonly available = signal(true);
+  /** Emitted with `available` turning false, so the profile hides the whole section. */
+  readonly unavailable = output<void>();
 
   ngOnInit(): void {
     this.consent.listConnections().subscribe({
@@ -59,6 +63,12 @@ export class ConnectedAppsComponent implements OnInit {
         this.loading.set(false);
       },
       error: (err: unknown) => {
+        if (err instanceof HttpErrorResponse && err.status === 404) {
+          this.available.set(false);
+          this.loading.set(false);
+          this.unavailable.emit();
+          return;
+        }
         this.loadError.set(
           resolveApiErrorMessage(
             err,
