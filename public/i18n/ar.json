@@ -642,7 +642,8 @@
       "LEVEL_AYAH": "الآية",
       "LEVEL_SENTENCE": "الجملة",
       "LEVEL_WORD": "الكلمة",
-      "LOAD_ERROR": "تعذّر تحميل نص السورة."
+      "LOAD_ERROR": "تعذّر تحميل نص السورة.",
+      "JUMP": "شغّل من هنا"
     },
     "FONT_PREVIEW": {
       "TITLE": "معاينة الخط"

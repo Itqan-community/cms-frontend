@@ -139,4 +139,29 @@ describe('RecitationFollowAlongComponent', () => {
     const alert = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
     expect(alert?.textContent).toContain('This surah has no timings at this level (ayah).');
   });
+
+  it('asks the player to jump to where a clicked ayah or word is first recited', () => {
+    // Arrange
+    const fixture = render(['ayah']);
+    flush('ayah', {
+      levels: ['ayah'],
+      entries: [
+        { ayah_key: '1:1', start_ms: 0, end_ms: 1000 },
+        { ayah_key: '1:2', start_ms: 1000, end_ms: 2000 },
+      ],
+    });
+    fixture.detectChanges();
+    const seeks: number[] = [];
+    fixture.componentInstance.seek.subscribe((ms) => seeks.push(ms));
+    const second = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      '[data-unit="1:2"]'
+    )!;
+
+    // Act
+    second.click();
+    second.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+
+    // Assert
+    expect(seeks).toEqual([1000, 1000]);
+  });
 });
