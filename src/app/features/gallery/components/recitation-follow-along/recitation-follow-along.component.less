@@ -31,11 +31,21 @@
 }
 
 .follow-along__unit {
+  cursor: pointer;
   border-radius: var(--radius-md);
   padding-inline: 2px;
   transition:
     background-color 0.15s ease,
     color 0.15s ease;
+
+  &:hover:not(.is-active) {
+    background: var(--color-primary-100);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary-500);
+    outline-offset: 1px;
+  }
 
   &.is-active {
     background: var(--color-primary-700);

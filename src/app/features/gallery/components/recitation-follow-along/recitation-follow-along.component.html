@@ -30,6 +30,11 @@
                     class="follow-along__unit follow-along__unit--word"
                     [attr.data-unit]="word.id"
                     [class.is-active]="activeId() === word.id"
+                    [title]="'GALLERY.FOLLOW_ALONG.JUMP' | translate"
+                    role="button"
+                    tabindex="-1"
+                    (click)="jump(word.id)"
+                    (keydown.enter)="jump(word.id)"
                     >{{ word.text }}</span
                   >{{ ' ' }}
                 }
@@ -45,6 +50,12 @@
               class="follow-along__unit"
               [attr.data-unit]="block.id"
               [class.is-active]="activeId() === block.id"
+              role="button"
+              tabindex="0"
+              [title]="'GALLERY.FOLLOW_ALONG.JUMP' | translate"
+              (click)="jump(block.id)"
+              (keydown.enter)="jump(block.id)"
+              (keydown.space)="$event.preventDefault(); jump(block.id)"
               >{{ block.text }}
               @if (level() === 'ayah') {
                 <span class="follow-along__number" aria-hidden="true">{{
