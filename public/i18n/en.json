@@ -4186,6 +4186,7 @@
     "TITLE": "Connect an app to Fanar",
     "WANTS_ACCESS": "wants to work with your publisher's content in Fanar.",
     "FRAMED": "For your safety, this page can't be shown inside another site. Open it directly.",
+    "NOT_AVAILABLE": "Connecting apps to Fanar is not available.",
     "PREREGISTERED": "Registered by Itqan",
     "PUBLISHER_LABEL": "Publisher",
     "PUBLISHER_PLACEHOLDER": "Choose a publisher",

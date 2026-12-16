@@ -1,72 +1,75 @@
-<p class="connected-apps__note">
-  {{ 'PROFILE.CONNECTED_APPS.LIMIT_NOTE' | translate: { count: maxConnections } }}
-</p>
-
-@if (loading()) {
-  <nz-skeleton [nzActive]="true" [nzTitle]="false" [nzParagraph]="{ rows: 2 }" />
-} @else if (loadError()) {
-  <nz-alert
-    nzType="error"
-    nzShowIcon
-    [nzMessage]="loadError()"
-    data-testid="connected-apps-error"
-  />
-} @else if (connections().length === 0) {
-  <p class="connected-apps__empty" data-testid="connected-apps-empty">
-    {{ 'PROFILE.CONNECTED_APPS.EMPTY' | translate }}
+<!-- Nothing at all once the backend says MCP is switched off. -->
+@if (available()) {
+  <p class="connected-apps__note">
+    {{ 'PROFILE.CONNECTED_APPS.LIMIT_NOTE' | translate: { count: maxConnections } }}
   </p>
-} @else {
-  <ul class="connected-apps">
-    @for (c of connections(); track c.id) {
-      <li class="connected-apps__row" data-testid="connected-app">
-        <div class="connected-apps__body">
-          <div class="connected-apps__identity">
-            <bdi class="connected-apps__host">{{ c.client_host ?? c.client_name }}</bdi>
-            <span class="connected-apps__name">
-              @if (c.client_host) {
-                <bdi>{{ c.client_name }}</bdi>
-              } @else {
-                {{ 'OAUTH.PREREGISTERED' | translate }}
+
+  @if (loading()) {
+    <nz-skeleton [nzActive]="true" [nzTitle]="false" [nzParagraph]="{ rows: 2 }" />
+  } @else if (loadError()) {
+    <nz-alert
+      nzType="error"
+      nzShowIcon
+      [nzMessage]="loadError()"
+      data-testid="connected-apps-error"
+    />
+  } @else if (connections().length === 0) {
+    <p class="connected-apps__empty" data-testid="connected-apps-empty">
+      {{ 'PROFILE.CONNECTED_APPS.EMPTY' | translate }}
+    </p>
+  } @else {
+    <ul class="connected-apps">
+      @for (c of connections(); track c.id) {
+        <li class="connected-apps__row" data-testid="connected-app">
+          <div class="connected-apps__body">
+            <div class="connected-apps__identity">
+              <bdi class="connected-apps__host">{{ c.client_host ?? c.client_name }}</bdi>
+              <span class="connected-apps__name">
+                @if (c.client_host) {
+                  <bdi>{{ c.client_name }}</bdi>
+                } @else {
+                  {{ 'OAUTH.PREREGISTERED' | translate }}
+                }
+              </span>
+            </div>
+            <div class="connected-apps__meta">
+              {{ 'PROFILE.CONNECTED_APPS.PUBLISHER' | translate }}:
+              <bdi>{{ c.publisher_name }}</bdi>
+            </div>
+            <ul class="connected-apps__scopes">
+              @for (key of scopeLabelKeys(c.scopes); track key) {
+                <li>{{ key | translate }}</li>
               }
-            </span>
-          </div>
-          <div class="connected-apps__meta">
-            {{ 'PROFILE.CONNECTED_APPS.PUBLISHER' | translate }}:
-            <bdi>{{ c.publisher_name }}</bdi>
-          </div>
-          <ul class="connected-apps__scopes">
-            @for (key of scopeLabelKeys(c.scopes); track key) {
-              <li>{{ key | translate }}</li>
-            }
-          </ul>
-          <div class="connected-apps__meta">
-            {{
-              'PROFILE.CONNECTED_APPS.CONNECTED_ON'
-                | translate: { date: (c.created_at | date: 'dd/MM/yyyy') }
-            }}
-            ·
-            @if (c.last_used_at) {
+            </ul>
+            <div class="connected-apps__meta">
               {{
-                'PROFILE.CONNECTED_APPS.LAST_USED'
-                  | translate: { date: (c.last_used_at | date: 'dd/MM/yyyy') }
+                'PROFILE.CONNECTED_APPS.CONNECTED_ON'
+                  | translate: { date: (c.created_at | date: 'dd/MM/yyyy') }
               }}
-            } @else {
-              {{ 'PROFILE.CONNECTED_APPS.NEVER_USED' | translate }}
-            }
+              ·
+              @if (c.last_used_at) {
+                {{
+                  'PROFILE.CONNECTED_APPS.LAST_USED'
+                    | translate: { date: (c.last_used_at | date: 'dd/MM/yyyy') }
+                }}
+              } @else {
+                {{ 'PROFILE.CONNECTED_APPS.NEVER_USED' | translate }}
+              }
+            </div>
           </div>
-        </div>
-        @if (!framed) {
-          <button
-            nz-button
-            nzDanger
-            type="button"
-            (click)="confirmRevoke(c)"
-            data-testid="connected-app-revoke"
-          >
-            {{ 'PROFILE.CONNECTED_APPS.REVOKE' | translate }}
-          </button>
-        }
-      </li>
-    }
-  </ul>
+          @if (!framed) {
+            <button
+              nz-button
+              nzDanger
+              type="button"
+              (click)="confirmRevoke(c)"
+              data-testid="connected-app-revoke"
+            >
+              {{ 'PROFILE.CONNECTED_APPS.REVOKE' | translate }}
+            </button>
+          }
+        </li>
+      }
+    </ul>
+  }
 }

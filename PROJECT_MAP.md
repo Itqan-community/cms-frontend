@@ -678,7 +678,10 @@ seam). Request errors show the backend message; all but `invalid_client` carry `
 and offer "Return to the app". `/oauth/*` is never framed (`_headers`, see [DEPLOYMENT]). The page
 can also be reached by in-app navigation inside a document from another path, so when
 `BrowserLocation.isFramed()` is true it loads nothing and shows only a warning; the profile's
-Connected apps hides Revoke the same way.
+Connected apps hides Revoke the same way. While the backend has MCP switched off (`MCP_ENABLED`),
+its `/portal/mcp/*` endpoints answer 404: the consent page then shows only "not available"
+(`OAUTH.NOT_AVAILABLE`), and Connected apps emits `unavailable`, which hides the whole profile
+section.
 
 ### Usage reports (`src/app/features/usage/`)
 

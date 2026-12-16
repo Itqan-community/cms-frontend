@@ -321,6 +321,24 @@ describe('OAuthAuthorizeComponent', () => {
     expect(browser.assign).toHaveBeenCalledTimes(1);
   });
 
+  it('says connecting apps is not available while MCP is off', async () => {
+    service.describeAuthorization.and.returnValue(
+      throwError(() =>
+        apiError(404, {
+          error_name: 'mcp_not_enabled',
+          message: 'Connecting apps is not available.',
+        })
+      )
+    );
+    const el: HTMLElement = (await create()).nativeElement;
+
+    expect(q(el, 'oauth-unavailable')!.textContent).toContain('OAUTH.NOT_AVAILABLE');
+    expect(q(el, 'oauth-error')).toBeNull();
+    expect(q(el, 'oauth-allow')).toBeNull();
+    expect(q(el, 'oauth-cancel')).toBeNull();
+    expect(q(el, 'oauth-return')).toBeNull();
+  });
+
   it('refuses to show the consent inside a frame', async () => {
     browser.isFramed.and.returnValue(true);
     const fixture = await create();
