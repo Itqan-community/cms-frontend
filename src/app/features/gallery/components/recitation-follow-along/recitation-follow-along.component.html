@@ -1,0 +1,60 @@
+<div class="follow-along">
+  @if (levelOptions().length > 1) {
+    <nz-segmented
+      class="follow-along__levels"
+      nzSize="small"
+      [attr.aria-label]="'GALLERY.FOLLOW_ALONG.LEVEL' | translate"
+      [nzOptions]="levelOptions()"
+      [ngModel]="level()"
+      (ngModelChange)="level.set($event)"
+    ></nz-segmented>
+  }
+
+  @switch (load().state) {
+    @case ('loading') {
+      <div class="follow-along__status"><nz-spin nzSimple nzSize="small" /></div>
+    }
+    @case ('error') {
+      <p class="follow-along__status follow-along__status--error" role="alert">
+        {{ $any(load()).message }}
+      </p>
+    }
+    @default {
+      <div #text class="follow-along__text" dir="rtl" lang="ar">
+        @if (level() === 'word') {
+          @for (ayah of wordAyahs(); track ayah.key) {
+            <span class="follow-along__ayah">
+              @if (ayah.words.length) {
+                @for (word of ayah.words; track word.id) {
+                  <span
+                    class="follow-along__unit follow-along__unit--word"
+                    [attr.data-unit]="word.id"
+                    [class.is-active]="activeId() === word.id"
+                    >{{ word.text }}</span
+                  >{{ ' ' }}
+                }
+              } @else {
+                {{ ayah.text }}
+              }
+              <span class="follow-along__number" aria-hidden="true">{{ ayah.number }}</span>
+            </span>
+          }
+        } @else {
+          @for (block of blocks(); track block.id) {
+            <span
+              class="follow-along__unit"
+              [attr.data-unit]="block.id"
+              [class.is-active]="activeId() === block.id"
+              >{{ block.text }}
+              @if (level() === 'ayah') {
+                <span class="follow-along__number" aria-hidden="true">{{
+                  ayahNumber(block.id)
+                }}</span>
+              }
+            </span>
+          }
+        }
+      </div>
+    }
+  }
+</div>

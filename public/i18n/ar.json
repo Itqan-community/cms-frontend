@@ -636,6 +636,14 @@
     "RECITATION_PREVIEW": {
       "TITLE": "استمع إلى عينة"
     },
+    "FOLLOW_ALONG": {
+      "TOGGLE": "تابع النص",
+      "LEVEL": "التظليل حسب",
+      "LEVEL_AYAH": "الآية",
+      "LEVEL_SENTENCE": "الجملة",
+      "LEVEL_WORD": "الكلمة",
+      "LOAD_ERROR": "تعذّر تحميل نص السورة."
+    },
     "FONT_PREVIEW": {
       "TITLE": "معاينة الخط"
     },

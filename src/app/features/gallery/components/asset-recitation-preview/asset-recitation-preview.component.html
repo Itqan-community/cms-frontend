@@ -13,11 +13,35 @@
             {{ track.surah_number }}. {{ surahName(track) }}
           </span>
           <audio
+            #audio
             controls
             preload="none"
             [src]="track.audio_url"
             [attr.aria-label]="surahName(track)"
+            (timeupdate)="onTimeUpdate(track, audio)"
+            (seeked)="onTimeUpdate(track, audio)"
           ></audio>
+          @if (track.timing_levels.length) {
+            <button
+              type="button"
+              class="recitation-preview__follow"
+              [class.is-open]="followedSurah() === track.surah_number"
+              [attr.aria-expanded]="followedSurah() === track.surah_number"
+              (click)="toggleFollow(track); onTimeUpdate(track, audio)"
+            >
+              <ng-icon name="lucideBookOpen" />
+              {{ 'GALLERY.FOLLOW_ALONG.TOGGLE' | translate }}
+            </button>
+          }
+          @if (followedSurah() === track.surah_number) {
+            <app-recitation-follow-along
+              class="recitation-preview__follow-along"
+              [assetId]="assetId()"
+              [surahNumber]="track.surah_number"
+              [levels]="track.timing_levels"
+              [positionMs]="positionMs()"
+            />
+          }
         </li>
       }
     </ul>
