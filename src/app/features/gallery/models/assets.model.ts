@@ -108,7 +108,34 @@ export interface RecitationPreview {
     surah_name_en: string;
     audio_url: string;
     duration_ms: number;
+    /** Timing levels this surah has, coarsest first; empty without timings. */
+    timing_levels: TimingLevel[];
   }[];
+}
+
+/** One timed unit of a preview surah. Word entries carry `ayah_key` + `position` (the word's
+ *  place in the ayah's text) and `repetition_type` when recited again; sentence entries carry
+ *  their ayah range. All are in play order. */
+export interface TimingEntry {
+  start_ms: number;
+  end_ms: number;
+  ayah_key?: string;
+  order?: number;
+  position?: number | null;
+  text?: string;
+  repetition_type?: string | null;
+  index?: number;
+  start_ayah_key?: string;
+  end_ayah_key?: string;
+}
+
+/** A preview surah's timings at one level, with its ayahs' text. */
+export interface RecitationPreviewTimings {
+  surah_number: number;
+  level: TimingLevel;
+  levels: TimingLevel[];
+  entries: TimingEntry[];
+  ayahs: { ayah_key: string; text: string }[];
 }
 
 /** A font's file and Al-Fatiha's ayahs, to render in it on its gallery page. */

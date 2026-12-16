@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { TranslateModule } from '@ngx-translate/core';
 import { environment } from '../../../../../environments/environment';
 import type { RecitationPreview } from '../../models/assets.model';
@@ -14,6 +15,7 @@ const PREVIEW: RecitationPreview = {
       surah_name_en: 'Al-Fatihah',
       audio_url: 'https://storage.example.com/media/001.mp3',
       duration_ms: 1000,
+      timing_levels: ['ayah', 'word'],
     },
     {
       surah_number: 2,
@@ -21,6 +23,7 @@ const PREVIEW: RecitationPreview = {
       surah_name_en: 'Al-Baqarah',
       audio_url: 'https://storage.example.com/media/002.mp3',
       duration_ms: 2000,
+      timing_levels: [],
     },
   ],
 };
@@ -39,7 +42,7 @@ describe('AssetRecitationPreviewComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AssetRecitationPreviewComponent, TranslateModule.forRoot()],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideNoopAnimations()],
     }).compileComponents();
     httpMock = TestBed.inject(HttpTestingController);
   });
@@ -78,5 +81,29 @@ describe('AssetRecitationPreviewComponent', () => {
 
     // Assert
     expect((fixture.nativeElement as HTMLElement).querySelector('section')).toBeNull();
+  });
+
+  it('offers "Follow along" only on timed surahs and opens the text of the one clicked', () => {
+    // Arrange
+    const fixture = render();
+    httpMock.expectOne(url).flush(PREVIEW);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const buttons = element.querySelectorAll<HTMLButtonElement>('.recitation-preview__follow');
+
+    // Act
+    buttons[0].click();
+    fixture.detectChanges();
+
+    // Assert
+    expect(buttons.length).toBe(1);
+    expect(buttons[0].getAttribute('aria-expanded')).toBe('true');
+    httpMock
+      .expectOne(
+        (req) =>
+          req.url === `${environment.API_BASE_URL}/assets/9/recitation-preview/surahs/1/timings/`
+      )
+      .flush({ surah_number: 1, level: 'word', levels: ['ayah', 'word'], entries: [], ayahs: [] });
+    expect(element.querySelector('app-recitation-follow-along')).not.toBeNull();
   });
 });
