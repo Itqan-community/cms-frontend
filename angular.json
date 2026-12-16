@@ -80,6 +80,11 @@
                   "glob": "_redirects",
                   "input": "deploy/netlify/production",
                   "output": "."
+                },
+                {
+                  "glob": "_headers",
+                  "input": "deploy/netlify/production",
+                  "output": "."
                 }
               ]
             },
@@ -115,6 +120,11 @@
                 },
                 {
                   "glob": "_redirects",
+                  "input": "deploy/cloudflare/staging",
+                  "output": "."
+                },
+                {
+                  "glob": "_headers",
                   "input": "deploy/cloudflare/staging",
                   "output": "."
                 }
@@ -163,6 +173,11 @@
                 },
                 {
                   "glob": "_redirects",
+                  "input": "deploy/netlify/production",
+                  "output": "."
+                },
+                {
+                  "glob": "_headers",
                   "input": "deploy/netlify/production",
                   "output": "."
                 }
