@@ -645,7 +645,15 @@ export class AuthService {
     );
   }
 
-  logout(): Observable<void> {
+  /**
+   * Signs out and opens the login page. With `next` (an in-app path), the next sign-in returns
+   * there, e.g. to the consent request the user was looking at with the wrong account.
+   */
+  logout(next?: string): Observable<void> {
+    const toLogin = () =>
+      next
+        ? this.router.navigate([ALLAUTH_LOGIN_URL], { queryParams: { next } })
+        : this.router.navigate([ALLAUTH_LOGIN_URL]);
     this.loggingOut = true;
     this.tokenStore.blockSessionCookieFallback();
     this.clearLocalAuthUi({ preserveSessionStorageToken: false });
@@ -658,12 +666,12 @@ export class AuthService {
       tap(() => {
         this.tokenStore.clearSessionToken();
         this.prevAuthForRedirect = undefined;
-        void this.router.navigate([ALLAUTH_LOGIN_URL]);
+        void toLogin();
       }),
       catchError(() => {
         this.tokenStore.clearSessionToken();
         this.prevAuthForRedirect = undefined;
-        void this.router.navigate([ALLAUTH_LOGIN_URL]);
+        void toLogin();
         return of(void 0);
       }),
       finalize(() => {

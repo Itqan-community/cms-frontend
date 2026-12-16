@@ -46,6 +46,24 @@
           <p class="oauth-consent__lead">{{ 'OAUTH.WANTS_ACCESS' | translate }}</p>
         </header>
 
+        @if (email()) {
+          <p class="oauth-consent__account" data-testid="oauth-account">
+            {{ 'OAUTH.SIGNED_IN_AS' | translate }}
+            <bdi class="oauth-consent__account-email">{{ email() }}</bdi>
+            <button
+              nz-button
+              nzType="link"
+              type="button"
+              class="oauth-consent__switch"
+              [disabled]="submitting()"
+              (click)="switchAccount()"
+              data-testid="oauth-switch-account"
+            >
+              {{ 'OAUTH.NOT_YOU' | translate }}
+            </button>
+          </p>
+        }
+
         @if (hasPublishers()) {
           <div class="oauth-consent__field">
             <label class="oauth-consent__label" for="oauth-publisher">{{
