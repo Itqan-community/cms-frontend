@@ -4105,6 +4105,10 @@
           "H": "Reviewed recitations",
           "D": "Every audio or timing change is approved before it reaches apps, with versions you can roll back."
         },
+        "LOWER_QUALITIES": {
+          "H": "Lighter audio for every app",
+          "D": "Upload one recording and Fanar makes 64 and 32 kbps copies on the server; they follow its versions and publishing."
+        },
         "F8": {
           "H": "Mushafs and fonts",
           "D": "Mushaf page layouts and versioned fonts, with a preview."
