@@ -21,49 +21,42 @@
     }
     @default {
       <div #text class="follow-along__text" dir="rtl" lang="ar">
-        @if (level() === 'word') {
-          @for (ayah of wordAyahs(); track ayah.key) {
-            <span class="follow-along__ayah">
-              @if (ayah.words.length) {
-                @for (word of ayah.words; track word.id) {
-                  <span
-                    class="follow-along__unit follow-along__unit--word"
-                    [attr.data-unit]="word.id"
-                    [class.is-active]="activeId() === word.id"
-                    [title]="'GALLERY.FOLLOW_ALONG.JUMP' | translate"
-                    role="button"
-                    tabindex="-1"
-                    (click)="jump(word.id)"
-                    (keydown.enter)="jump(word.id)"
-                    >{{ word.text }}</span
-                  >{{ ' ' }}
-                }
+        @for (ayah of ayahs(); track ayah.key) {
+          <span class="follow-along__ayah">
+            @for (token of ayah.tokens; track $index; let i = $index) {
+              @if (token.id) {
+                <span
+                  class="follow-along__word"
+                  [attr.data-word]="token.id"
+                  [class.is-active]="activeWords().has(token.id)"
+                  [class.is-timed]="isTimed(token.id)"
+                  role="button"
+                  tabindex="-1"
+                  (click)="jump(token.id)"
+                  (keydown.enter)="jump(token.id)"
+                  >{{ token.text }}</span
+                >
               } @else {
-                {{ ayah.text }}
+                <span>{{ token.text }}</span>
               }
-              <span class="follow-along__number" aria-hidden="true">{{ ayah.number }}</span>
-            </span>
-          }
-        } @else {
-          @for (block of blocks(); track block.id) {
+              <span class="follow-along__gap" [class.is-active]="joinsActive(ayah, i)">{{
+                ' '
+              }}</span>
+            }
             <span
-              class="follow-along__unit"
-              [attr.data-unit]="block.id"
-              [class.is-active]="activeId() === block.id"
+              class="follow-along__number"
               role="button"
               tabindex="0"
               [title]="'GALLERY.FOLLOW_ALONG.JUMP' | translate"
-              (click)="jump(block.id)"
-              (keydown.enter)="jump(block.id)"
-              (keydown.space)="$event.preventDefault(); jump(block.id)"
-              >{{ block.text }}
-              @if (level() === 'ayah') {
-                <span class="follow-along__number" aria-hidden="true">{{
-                  ayahNumber(block.id)
-                }}</span>
-              }
-            </span>
-          }
+              [attr.aria-label]="
+                'GALLERY.FOLLOW_ALONG.JUMP_AYAH' | translate: { number: ayah.number }
+              "
+              (click)="jumpToAyah(ayah)"
+              (keydown.enter)="jumpToAyah(ayah)"
+              (keydown.space)="$event.preventDefault(); jumpToAyah(ayah)"
+              >{{ ayah.number }}</span
+            >{{ ' ' }}
+          </span>
         }
       </div>
     }

@@ -643,7 +643,8 @@
       "LEVEL_SENTENCE": "الجملة",
       "LEVEL_WORD": "الكلمة",
       "LOAD_ERROR": "تعذّر تحميل نص السورة.",
-      "JUMP": "شغّل من هنا"
+      "JUMP": "شغّل من هنا",
+      "JUMP_AYAH": "شغّل الآية {{number}}"
     },
     "FONT_PREVIEW": {
       "TITLE": "معاينة الخط"

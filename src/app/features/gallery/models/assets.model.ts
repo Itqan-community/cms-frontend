@@ -121,11 +121,17 @@ export interface TimingEntry {
   end_ms: number;
   ayah_key?: string;
   order?: number;
+  /** Word: first written word covered (1-based in the ayah); null when it could not be placed. */
   position?: number | null;
+  /** Word: last written word covered. Sentence: its last word, in `end_ayah_key`. */
+  end_position?: number | null;
+  /** Fanar's Quran text of what the entry covers. */
   text?: string;
   repetition_type?: string | null;
   index?: number;
   start_ayah_key?: string;
+  /** Sentence: its first word, in `start_ayah_key`. */
+  start_position?: number | null;
   end_ayah_key?: string;
 }
 
