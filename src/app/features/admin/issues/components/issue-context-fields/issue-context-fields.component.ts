@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, inject, input } from '@angular/core';
+import { Component, DestroyRef, OnInit, effect, inject, input, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule } from '@angular/forms';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -43,12 +43,24 @@ export class IssueContextFieldsComponent implements OnInit {
   readonly required = input(true);
   /** An older report's stored location that does not fit these fields, in words; kept unless replaced. */
   readonly legacyLabel = input('');
+  /**
+   * Shown but not editable (a triager editing someone else's report may change only its status):
+   * every field stays disabled, and picking a surah or ayah no longer enables the next picker.
+   */
+  readonly readOnly = input(false);
 
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly surahs = SURAHS_METADATA;
   readonly glyphMaxLength = GLYPH_MAX_LENGTH;
+
+  constructor() {
+    effect(() => {
+      const form = this.form();
+      if (this.readOnly()) untracked(() => form.disable({ emitEvent: false }));
+    });
+  }
 
   ngOnInit(): void {
     const { surah, ayah } = this.form().controls;
@@ -65,7 +77,9 @@ export class IssueContextFieldsComponent implements OnInit {
   /** The word picker needs an ayah; without one the word is cleared. */
   private syncWord(ayah: number | null): void {
     const word = this.form().controls.word;
-    if (ayah == null) {
+    if (this.readOnly()) {
+      word.disable({ emitEvent: false });
+    } else if (ayah == null) {
       if (word.value != null) word.setValue(null, { emitEvent: false });
       word.disable({ emitEvent: false });
     } else {
@@ -76,6 +90,10 @@ export class IssueContextFieldsComponent implements OnInit {
   /** The ayah picker needs a surah; an ayah past the chosen surah's end is cleared. */
   private syncAyah(surah: number | null): void {
     const ayah = this.form().controls.ayah;
+    if (this.readOnly()) {
+      ayah.disable({ emitEvent: false });
+      return;
+    }
     if (ayah.value != null && (surah == null || ayah.value > this.ayahCount(surah))) {
       ayah.setValue(null);
     }
