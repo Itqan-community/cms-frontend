@@ -49,6 +49,8 @@ const KEY = 'content-grid:show-issues:7';
 
 describe('AssetContentGridComponent issue markers', () => {
   let groups: ContentIssueGroup[];
+  let staff: boolean;
+  let canViewIssues: boolean;
 
   function componentFor(template: string) {
     const fixture = TestBed.createComponent(AssetContentGridComponent);
@@ -61,6 +63,8 @@ describe('AssetContentGridComponent issue markers', () => {
 
   beforeEach(async () => {
     groups = [];
+    staff = false;
+    canViewIssues = true;
     localStorage.removeItem(KEY);
     await TestBed.configureTestingModule({
       imports: [AssetContentGridComponent, TranslateModule.forRoot()],
@@ -75,7 +79,11 @@ describe('AssetContentGridComponent issue markers', () => {
         { provide: NzModalService, useValue: { confirm: () => void 0, info: () => void 0 } },
         {
           provide: AdminAuthService,
-          useValue: { hasPermission: () => true, currentUser: () => ({ id: '7' }) },
+          useValue: {
+            hasPermission: (code: string) => code !== 'portal_view_issue_reports' || canViewIssues,
+            isStaff: () => staff,
+            currentUser: () => ({ id: '7' }),
+          },
         },
         { provide: LastActiveLanguageService, useValue: { get: () => null, set: () => void 0 } },
         { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
@@ -215,6 +223,36 @@ describe('AssetContentGridComponent issue markers', () => {
     grid.issueGroups.set([]);
     grid.setShowIssues(true);
     expect(ids()).not.toContain('issues');
+  });
+
+  it('loads and marks no issues without the view permission', () => {
+    // Arrange
+    canViewIssues = false;
+    groups = [group({ issues: [issue(1)] })];
+    const service = TestBed.inject(AssetContentService);
+
+    // Act
+    const grid = componentFor('ayah');
+
+    // Assert
+    expect(grid.canViewIssues()).toBeFalse();
+    expect(service.listIssues).not.toHaveBeenCalled();
+    expect(grid.issueCount()).toBe(0);
+    expect(grid.buildColumnDefs().map((col) => col.colId ?? col.field)).not.toContain('issues');
+  });
+
+  it('marks issues for staff without the view permission', () => {
+    // Arrange
+    staff = true;
+    canViewIssues = false;
+    groups = [group({ issues: [issue(1)] })];
+
+    // Act
+    const grid = componentFor('ayah');
+
+    // Assert
+    expect(grid.canViewIssues()).toBeTrue();
+    expect(grid.issueCount()).toBe(1);
   });
 
   it('leaves Enter and Space on the issues column to its marker', () => {

@@ -339,6 +339,15 @@ export class AssetContentGridComponent implements OnInit {
   readonly columnKeys = signal<string[]>(DEFAULT_COLUMN_KEYS);
   /** Translating: show each source column beside its translation. */
   readonly showSource = signal(false);
+  /**
+   * A member who may view the publisher's issue reports, or staff. Without it the grid loads and
+   * shows no issues: no markers, counts or issue filters (the backend returns none either).
+   */
+  readonly canViewIssues = computed(
+    () =>
+      this.adminAuth.hasPermission(PORTAL_PERMISSIONS.PORTAL_VIEW_ISSUE_REPORTS) ||
+      this.adminAuth.isStaff()
+  );
   /** The asset's open issue reports by surah:ayah; every language shares them. */
   readonly issueGroups = signal<ContentIssueGroup[]>([]);
   readonly issueCount = computed(() =>
@@ -648,6 +657,7 @@ export class AssetContentGridComponent implements OnInit {
 
   /** Load the asset's open issues, to mark their rows. */
   loadIssues(): void {
+    if (!this.canViewIssues()) return;
     this.contentService
       .listIssues(this.kind, this.slug)
       .pipe(takeUntilDestroyed(this.destroyRef))
