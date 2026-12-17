@@ -44,17 +44,18 @@ describe('AdminHomeComponent', () => {
     });
   });
 
-  it('omits the home card and keeps issues visible without extra permissions', () => {
+  it('omits the home card and shows no module without permissions', () => {
     const fixture = TestBed.createComponent(AdminHomeComponent);
     const sections = fixture.componentInstance.sections();
 
-    expect(sections.map((section) => section.route)).toEqual(['/admin/issues']);
+    expect(sections.map((section) => section.route)).toEqual([]);
   });
 
   it('includes only modules the user can access', () => {
     hasPermission.and.callFake(
       (code: string) =>
         code === PORTAL_PERMISSIONS.PORTAL_READ_RECITATION ||
+        code === PORTAL_PERMISSIONS.PORTAL_VIEW_ISSUE_REPORTS ||
         code === PORTAL_PERMISSIONS.PORTAL_READ_USAGE
     );
 

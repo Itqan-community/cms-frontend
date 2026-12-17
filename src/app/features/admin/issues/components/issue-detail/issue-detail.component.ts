@@ -9,6 +9,7 @@ import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSkeletonModule } from 'ng-zorro-antd/skeleton';
 import { NzTagModule } from 'ng-zorro-antd/tag';
 import { PORTAL_PERMISSIONS } from '../../../constants/portal-permission.constants';
+import { AdminAuthService } from '../../../services/admin-auth.service';
 import { IssueReportOut, IssueReportStatus } from '../../models/issues.models';
 import { IssuesService } from '../../services/issues.service';
 import {
@@ -42,6 +43,7 @@ export class IssueDetailComponent implements OnInit {
   private readonly modal = inject(NzModalService);
   private readonly message = inject(NzMessageService);
   private readonly translate = inject(TranslateService);
+  private readonly adminAuth = inject(AdminAuthService);
 
   readonly issue = signal<IssueReportOut | null>(null);
   readonly loading = signal(true);
@@ -57,6 +59,25 @@ export class IssueDetailComponent implements OnInit {
     void PORTAL_PERMISSIONS.PORTAL_DELETE_ISSUE_REPORT;
     // TODO(backend-permissions): inject AdminAuthService; return hasPermission(PORTAL_DELETE_ISSUE_REPORT)
     return true;
+  });
+
+  /**
+   * Whether the comment box shows: with PORTAL_REPLY_ISSUE_REPORTS (staff always), or on the
+   * viewer's own report, as the backend allows.
+   */
+  readonly canComment = computed(() => {
+    const issue = this.issue();
+    if (!issue) {
+      return false;
+    }
+    if (
+      this.adminAuth.isStaff() ||
+      this.adminAuth.hasPermission(PORTAL_PERMISSIONS.PORTAL_REPLY_ISSUE_REPORTS)
+    ) {
+      return true;
+    }
+    const userId = this.adminAuth.currentUser()?.id;
+    return issue.reporter != null && userId != null && String(issue.reporter.id) === String(userId);
   });
 
   private issueId!: number;
