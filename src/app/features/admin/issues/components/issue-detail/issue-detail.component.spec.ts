@@ -1,10 +1,15 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NzModalService } from 'ng-zorro-antd/modal';
 import { of } from 'rxjs';
 import { IssueReportOut } from '../../models/issues.models';
+import { PORTAL_PERMISSIONS } from '../../../constants/portal-permission.constants';
+import { AdminAuthService } from '../../../services/admin-auth.service';
 import { IssuesService } from '../../services/issues.service';
+import { IssueCommentsComponent } from '../issue-comments/issue-comments.component';
 import { IssueDetailComponent } from './issue-detail.component';
 
 describe('IssueDetailComponent', () => {
@@ -20,9 +25,15 @@ describe('IssueDetailComponent', () => {
     created_at: '2026-01-01T00:00:00Z',
   } as unknown as IssueReportOut;
   let current: IssueReportOut;
+  let permissions: string[];
+  let staff: boolean;
+  const currentUser = signal<{ id: string } | null>({ id: '99' });
 
   beforeEach(() => {
     current = issue;
+    permissions = [PORTAL_PERMISSIONS.PORTAL_REPLY_ISSUE_REPORTS];
+    staff = false;
+    currentUser.set({ id: '99' });
     TestBed.configureTestingModule({
       imports: [IssueDetailComponent, TranslateModule.forRoot()],
       providers: [
@@ -31,6 +42,14 @@ describe('IssueDetailComponent', () => {
         {
           provide: IssuesService,
           useValue: { get: () => of(current), listComments: () => of([]) },
+        },
+        {
+          provide: AdminAuthService,
+          useValue: {
+            currentUser,
+            hasPermission: (code: string) => permissions.includes(code),
+            isStaff: () => staff,
+          },
         },
       ],
     });
@@ -117,5 +136,60 @@ describe('IssueDetailComponent', () => {
 
     // Assert
     expect(reaches).toEqual(['reporter', 'app_user', 'none']);
+  });
+
+  describe('reply box', () => {
+    function canComment(): boolean {
+      const fixture = TestBed.createComponent(IssueDetailComponent);
+      fixture.detectChanges();
+      const comments = fixture.debugElement.query(By.directive(IssueCommentsComponent));
+      return (comments.componentInstance as IssueCommentsComponent).canComment();
+    }
+
+    it('lets a member who may reply answer any report', () => {
+      // Arrange
+      permissions = [
+        PORTAL_PERMISSIONS.PORTAL_VIEW_ISSUE_REPORTS,
+        PORTAL_PERMISSIONS.PORTAL_REPLY_ISSUE_REPORTS,
+      ];
+
+      // Act & Assert
+      expect(canComment()).toBeTrue();
+    });
+
+    it('hides it from a member who may only view', () => {
+      // Arrange
+      permissions = [PORTAL_PERMISSIONS.PORTAL_VIEW_ISSUE_REPORTS];
+
+      // Act & Assert
+      expect(canComment()).toBeFalse();
+    });
+
+    it('keeps it for the reporter on their own report without the reply right', () => {
+      // Arrange
+      permissions = [];
+      currentUser.set({ id: '1' });
+
+      // Act & Assert
+      expect(canComment()).toBeTrue();
+    });
+
+    it('hides it on an app report from a member without the reply right', () => {
+      // Arrange
+      permissions = [PORTAL_PERMISSIONS.PORTAL_VIEW_ISSUE_REPORTS];
+      current = { ...issue, reporter: null, source_app: { name: 'App', slug: 'app' } };
+
+      // Act & Assert
+      expect(canComment()).toBeFalse();
+    });
+
+    it('keeps it for staff, whom the backend lets reply anywhere', () => {
+      // Arrange
+      permissions = [];
+      staff = true;
+
+      // Act & Assert
+      expect(canComment()).toBeTrue();
+    });
   });
 });
