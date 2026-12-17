@@ -18,6 +18,7 @@ import { FormsModule } from '@angular/forms';
 import { NgIcon } from '@ng-icons/core';
 import type { QvpLitePage, QvpLiteWord } from '@quran.ws/engine/lite';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzSegmentedModule, type NzSegmentedOption } from 'ng-zorro-antd/segmented';
 import { NzSpinModule } from 'ng-zorro-antd/spin';
 import { catchError, map, of, startWith, switchMap } from 'rxjs';
@@ -88,6 +89,13 @@ const REACH = 6;
  * The printed word at (x, y) in page units: the one whose box holds the point, else the nearest
  * on that line within `REACH`, so a click in the narrow space between words still lands.
  */
+function withoutPage(pages: ReadonlySet<number>, page: number): ReadonlySet<number> {
+  if (!pages.has(page)) return pages;
+  const rest = new Set(pages);
+  rest.delete(page);
+  return rest;
+}
+
 export function wordAt(page: QvpLitePage, x: number, y: number): QvpLiteWord | null {
   const hit = page.hitTest(x, y);
   if (hit) return hit;
@@ -130,7 +138,7 @@ const MIN_HEIGHT = 360;
 @Component({
   selector: 'app-recitation-follow-along',
   standalone: true,
-  imports: [FormsModule, NgIcon, NzSegmentedModule, NzSpinModule, TranslateModule],
+  imports: [FormsModule, NgIcon, NzButtonModule, NzSegmentedModule, NzSpinModule, TranslateModule],
   templateUrl: './recitation-follow-along.component.html',
   styleUrl: './recitation-follow-along.component.less',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -242,7 +250,12 @@ export class RecitationFollowAlongComponent {
     const page = this.pageNumber();
     return page !== null && this.loaded().has(page);
   });
-  readonly pageFailed = signal(false);
+  /** Pages whose last load failed; a later load or a retry clears them. */
+  private readonly failed = signal<ReadonlySet<number>>(new Set());
+  readonly pageFailed = computed(() => {
+    const page = this.pageNumber();
+    return page !== null && this.failed().has(page);
+  });
   private readonly requested = new Set<number>();
 
   /** Our text, ayah by ayah, split into words as the backend counts them. */
@@ -448,6 +461,12 @@ export class RecitationFollowAlongComponent {
     this.focusedWord.set(active ?? words[0] ?? null);
   }
 
+  /** Loads the page shown again after it failed. */
+  retryPage(): void {
+    const page = this.pageNumber();
+    if (page !== null) this.fetch(page);
+  }
+
   /**
    * Keyboard reading of the page: the arrow keys move word by word in reading order (right to
    * left, so ← and ↓ go forward), Home and End go to the page's ends, Enter or Space plays from
@@ -511,11 +530,12 @@ export class RecitationFollowAlongComponent {
   private fetch(page: number): void {
     if (this.requested.has(page)) return;
     this.requested.add(page);
+    this.failed.update((pages) => withoutPage(pages, page));
     this.mushaf.page(page).subscribe({
       next: (loaded) => this.loaded.update((pages) => new Map(pages).set(page, loaded)),
       error: () => {
         this.requested.delete(page);
-        this.pageFailed.set(true);
+        this.failed.update((pages) => new Set(pages).add(page));
       },
     });
   }
