@@ -135,6 +135,10 @@ export function authErrorInterceptor(
       }
 
       if (error.status === 410 && isHeadlessAppAuthUrl(req.url)) {
+        if (sessionReplaced()) {
+          // About the session a newer sign-in replaced: nothing to clear.
+          return throwError(() => error);
+        }
         if (tokenStore.getSessionToken() || wasLoggedIn) {
           if (wasLoggedIn) {
             authService.invalidateClientAuthAndGoLogin({ sessionExpired: true });
