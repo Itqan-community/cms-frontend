@@ -3,20 +3,24 @@ import { signal } from '@angular/core';
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { of, throwError } from 'rxjs';
+import { PORTAL_PERMISSIONS } from '../../../constants/portal-permission.constants';
 import { AdminAuthService } from '../../../services/admin-auth.service';
 import { IssuesService } from '../../services/issues.service';
 import { IssueFormComponent } from './issue-form.component';
 
 describe('IssueFormComponent', () => {
   const isStaff = signal(false);
+  let permissions: string[];
   let getAssets: jasmine.Spy;
   let create: jasmine.Spy;
   let message: jasmine.SpyObj<NzMessageService>;
 
   beforeEach(() => {
     isStaff.set(false);
+    permissions = [];
     getAssets = jasmine.createSpy('getAssets').and.returnValue(of({ results: [] }));
     create = jasmine.createSpy('create').and.returnValue(of({ id: 5 }));
     message = jasmine.createSpyObj('NzMessageService', ['error', 'success']);
@@ -24,13 +28,17 @@ describe('IssueFormComponent', () => {
       imports: [IssueFormComponent, TranslateModule.forRoot()],
       providers: [
         provideRouter([]),
+        provideNoopAnimations(),
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { paramMap: new Map(), routeConfig: { path: 'new' } } },
         },
         { provide: IssuesService, useValue: { create, searchAssets: getAssets } },
         { provide: NzMessageService, useValue: message },
-        { provide: AdminAuthService, useValue: { isStaff } },
+        {
+          provide: AdminAuthService,
+          useValue: { isStaff, hasPermission: (code: string) => permissions.includes(code) },
+        },
       ],
     });
   });
@@ -328,4 +336,48 @@ describe('IssueFormComponent', () => {
       jasmine.objectContaining({ context: { surah: 1, ayah: 1, word: 2 } })
     );
   }));
+
+  describe('links to the issues list', () => {
+    function listLinks(): number {
+      const fixture = TestBed.createComponent(IssueFormComponent);
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).querySelectorAll('a[href="/admin/issues"]')
+        .length;
+    }
+
+    it('leads back and cancels to the list for a member who may view reports', () => {
+      // Arrange
+      permissions = [PORTAL_PERMISSIONS.PORTAL_VIEW_ISSUE_REPORTS];
+
+      // Act & Assert
+      expect(listLinks()).toBe(1);
+      expect(TestBed.createComponent(IssueFormComponent).componentInstance.cancelLink()).toBe(
+        '/admin/issues'
+      );
+    });
+
+    it('keeps them for staff', () => {
+      // Arrange
+      isStaff.set(true);
+
+      // Act & Assert
+      expect(listLinks()).toBe(1);
+    });
+
+    it('drops the back link and cancels a new report to home without the view right', () => {
+      // Act & Assert
+      expect(listLinks()).toBe(0);
+      expect(TestBed.createComponent(IssueFormComponent).componentInstance.cancelLink()).toBe(
+        '/admin'
+      );
+    });
+
+    it('cancels an edit back to the report without the view right', fakeAsync(() => {
+      // Arrange
+      const { component } = editForm({ page: 3 });
+
+      // Act & Assert
+      expect(component.cancelLink()).toEqual(['/admin/issues', 9]);
+    }));
+  });
 });
