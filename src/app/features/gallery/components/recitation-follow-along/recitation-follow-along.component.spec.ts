@@ -6,7 +6,7 @@ import { provideIcons } from '@ng-icons/core';
 import { lucideChevronLeft, lucideChevronRight } from '@ng-icons/lucide';
 import { TranslateModule } from '@ngx-translate/core';
 import type { QvpLitePage, QvpLiteWord } from '@quran.ws/engine/lite';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import type { TimingLevel } from '../../../../shared/components/timing-level-badge/timing-level-badge.component';
 import type { RecitationPreviewTimings, TimingEntry } from '../../models/assets.model';
@@ -393,6 +393,40 @@ describe('RecitationFollowAlongComponent', () => {
     expect(turned).toEqual([2, '1:2#2']);
     expect(back).toEqual([1, '1:2#1']);
     expect(canvas.getAttribute('tabindex')).toBe('0');
+  });
+
+  it('keeps the keyboard on the page shown when the recitation turns it, or the page loads late', () => {
+    // Arrange: the canvas takes focus before the printed page has loaded
+    const late = new Subject<MushafPage>();
+    const service = TestBed.inject(MushafPagesService);
+    const loadPage = service.page.bind(service);
+    spyOn(service, 'page').and.callFake((n: number) => (n === 1 ? late : loadPage(n)));
+    const fixture = render(['word']);
+    const component = fixture.componentInstance;
+    flush('word', {
+      levels: ['word'],
+      entries: [
+        { ayah_key: '1:1', position: 1, end_position: 1, start_ms: 400, end_ms: 800 },
+        { ayah_key: '1:2', position: 2, end_position: 2, start_ms: 2000, end_ms: 2500 },
+      ],
+    });
+    fixture.detectChanges();
+    const canvas = (fixture.nativeElement as HTMLElement).querySelector('canvas')!;
+    canvas.dispatchEvent(new FocusEvent('focus'));
+    fixture.detectChanges();
+    const beforeWords = component.focusedWord();
+
+    // Act
+    late.next(PAGE_1);
+    fixture.detectChanges();
+    const onArrival = component.focusedWord();
+    fixture.componentRef.setInput('positionMs', 2100); // 1:2's second word, on page 2
+    fixture.detectChanges();
+
+    // Assert
+    expect(beforeWords).toBeNull();
+    expect(onArrival).toBe('1:1#1');
+    expect([component.pageNumber(), component.focusedWord()]).toEqual([2, '1:2#2']);
   });
 
   it('announces the focused word and its ayah to screen readers', () => {
