@@ -21,4 +21,25 @@ describe('AssetsService', () => {
     expect(req.request.params.has('publisher')).toBeFalse();
     http.verify();
   });
+
+  it('getRecitationPreview reads tracks without timing levels as having none', () => {
+    // Arrange
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    let levels: unknown;
+
+    // Act: a backend from before timing levels
+    TestBed.inject(AssetsService)
+      .getRecitationPreview(9)
+      .subscribe((preview) => (levels = preview.tracks[0].timing_levels));
+    http
+      .expectOne(`${environment.API_BASE_URL}/assets/9/recitation-preview/`)
+      .flush({ tracks: [{ surah_number: 1, audio_url: 'https://example.com/001.mp3' }] });
+
+    // Assert
+    expect(levels).toEqual([]);
+    http.verify();
+  });
 });
