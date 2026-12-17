@@ -125,7 +125,7 @@ const MIN_HEIGHT = 360;
  * recited (A14). Timings are placed on Fanar's ayah text (their positions); each printed word
  * is matched to that text, so the page shows the words the backend says. The page turns to
  * follow the recitation and can be turned by hand. Clicking a word plays from where it is
- * first recited at the chosen level; hidden buttons per ayah do the same from the keyboard.
+ * first recited at the chosen level; the arrow keys and Enter do the same from the keyboard.
  */
 @Component({
   selector: 'app-recitation-follow-along',
@@ -341,9 +341,6 @@ export class RecitationFollowAlongComponent {
   });
 
   /** Ayahs, for the keyboard's play buttons. */
-  readonly ayahButtons = computed(() =>
-    this.ayahs().map((a) => ({ key: a.key, label: toArabicDigits(a.number) }))
-  );
 
   private readonly size = signal({ width: 0, height: 0, narrow: false, dpr: 1 });
 
@@ -363,8 +360,18 @@ export class RecitationFollowAlongComponent {
       if (first) untracked(() => this.follow(first));
     });
 
-    // Draw whenever the page, the highlight, the size or the theme changes.
+    // A page the keyboard turned to: focus its first or last word once it is drawn.
     effect(() => {
+      const words = this.pageWords();
+      if (!this.landOn || !words.length) return;
+      this.focusedWord.set(this.landOn === 'first' ? words[0] : words[words.length - 1]);
+      this.landOn = null;
+    });
+
+    // Draw whenever the page, the highlight, the focus, the size or the theme changes.
+    effect(() => {
+      this.focusedWord();
+      this.pageFocused();
       this.theme.isDark();
       this.idsByPage();
       this.draw(this.canvas()?.nativeElement, this.pageNumber(), this.activeWords(), this.size());
@@ -405,11 +412,75 @@ export class RecitationFollowAlongComponent {
     }
   }
 
-  /** Plays an ayah from its first timed word (keyboard access). */
-  jumpToAyah(key: string): void {
+  /** The word the keyboard is on (our id), its ring drawn while the page has focus. */
+  readonly focusedWord = signal<string | null>(null);
+  readonly pageFocused = signal(false);
+  /** Where focus lands on a page turned by the keyboard: its first or last word. */
+  private landOn: 'first' | 'last' | null = null;
+
+  /** This surah's words on the page shown, in reading order (a word printed in two parts once). */
+  private readonly pageWords = computed<string[]>(() => {
+    const number = this.pageNumber();
+    const ids = number === null ? undefined : this.idsByPage().get(number);
+    const words: string[] = [];
+    for (const id of ids ?? []) if (id && words[words.length - 1] !== id) words.push(id);
+    return words;
+  });
+
+  /** What a screen reader hears for the focused word: the word and its ayah. */
+  readonly focusedLabel = computed(() => {
+    const id = this.focusedWord();
+    if (!id || !this.pageFocused()) return '';
+    const [key, position] = id.split('#');
     const ayah = this.ayahs().find((a) => a.key === key);
-    const first = ayah?.words.map((_, i) => wordId(key, i + 1)).find((id) => this.isTimed(id));
-    this.jump(first ?? null);
+    return this.translate.instant('GALLERY.FOLLOW_ALONG.WORD_FOCUS', {
+      word: ayah?.words[Number(position) - 1] ?? '',
+      ayah: toArabicDigits(ayah?.number ?? 0),
+    });
+  });
+
+  onPageFocus(): void {
+    this.pageFocused.set(true);
+    const words = this.pageWords();
+    const current = this.focusedWord();
+    if (current && words.includes(current)) return;
+    const active = this.activeWords().find((id) => words.includes(id));
+    this.focusedWord.set(active ?? words[0] ?? null);
+  }
+
+  /**
+   * Keyboard reading of the page: the arrow keys move word by word in reading order (right to
+   * left, so ← and ↓ go forward), Home and End go to the page's ends, Enter or Space plays from
+   * the word. Moving past a page's end turns the page.
+   */
+  onPageKeydown(event: KeyboardEvent): void {
+    const forward = ['ArrowLeft', 'ArrowDown'].includes(event.key);
+    const back = ['ArrowRight', 'ArrowUp'].includes(event.key);
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      this.jump(this.focusedWord());
+      return;
+    }
+    const words = this.pageWords();
+    if (event.key === 'Home' || event.key === 'End') {
+      event.preventDefault();
+      this.focusedWord.set((event.key === 'Home' ? words[0] : words[words.length - 1]) ?? null);
+      return;
+    }
+    if (!forward && !back) return;
+    event.preventDefault();
+    const at = words.indexOf(this.focusedWord() ?? '');
+    const next = at + (forward ? 1 : -1);
+    if (at >= 0 && next >= 0 && next < words.length) {
+      this.focusedWord.set(words[next]);
+      return;
+    }
+    const before = this.pageIndex();
+    this.turn(forward ? 1 : -1);
+    if (this.pageIndex() !== before) {
+      this.landOn = forward ? 'first' : 'last';
+      this.focusedWord.set(null);
+    }
   }
 
   onCanvasClick(event: MouseEvent): void {
@@ -530,6 +601,20 @@ export class RecitationFollowAlongComponent {
       ctx.roundRect(x0 - 1.5, y0 - 1.5, x1 - x0 + 3, y1 - y0 + 3, 3);
       ctx.fill();
     });
+
+    // The keyboard's ring around the focused word (both parts of a word printed in two).
+    const focused = this.pageFocused() ? this.focusedWord() : null;
+    if (focused) {
+      ctx.strokeStyle = colour('--follow-focus');
+      ctx.lineWidth = 1.25;
+      page.words.forEach((word, i) => {
+        if (ids[i] !== focused) return;
+        const [x0, y0, x1, y1] = word.box;
+        ctx.beginPath();
+        ctx.roundRect(x0 - 2.5, y0 - 2.5, x1 - x0 + 5, y1 - y0 + 5, 3);
+        ctx.stroke();
+      });
+    }
     ctx.restore();
 
     page.drawWords(

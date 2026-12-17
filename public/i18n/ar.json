@@ -642,11 +642,12 @@
       "LEVEL_SENTENCE": "الجملة",
       "LEVEL_WORD": "الكلمة",
       "LOAD_ERROR": "تعذّر تحميل نص السورة.",
-      "JUMP_AYAH": "شغّل الآية {{number}}",
       "PREVIOUS_PAGE": "الصفحة السابقة",
       "NEXT_PAGE": "الصفحة التالية",
       "PAGE_LABEL": "الصفحة {{page}} من المصحف، سورة {{surah}}",
-      "PAGE_ERROR": "تعذّر تحميل صفحة المصحف."
+      "PAGE_ERROR": "تعذّر تحميل صفحة المصحف.",
+      "KEYS": "استخدم مفاتيح الأسهم للتنقل كلمة كلمة، وEnter للتشغيل من الكلمة.",
+      "WORD_FOCUS": "{{word}}، الآية {{ayah}}"
     },
     "FONT_PREVIEW": {
       "TITLE": "معاينة الخط"
