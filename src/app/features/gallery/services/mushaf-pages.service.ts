@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, InjectionToken, inject } from '@angular/core';
 import type { QvpGeometry, QvpLitePage } from '@quran.ws/engine/lite';
 import { Observable, combineLatest, from, map, shareReplay } from 'rxjs';
 import { callerShowsErrors } from '../../../core/interceptors/caller-shows-errors.context';
@@ -55,6 +55,17 @@ export function inkBand(geometry: QvpGeometry): Pick<MushafPage, 'top' | 'bottom
   };
 }
 
+export type MushafDecoder = Pick<
+  typeof import('@quran.ws/engine/lite'),
+  'decodeGeometry' | 'QvpLitePage'
+>;
+
+/** Loads the page decoder (about 15 KB) with the first page rather than with every asset page. */
+export const MUSHAF_DECODER = new InjectionToken<() => Promise<MushafDecoder>>('MUSHAF_DECODER', {
+  providedIn: 'root',
+  factory: () => () => import('@quran.ws/engine/lite'),
+});
+
 export function ayahOrder(key: string): number {
   const [surah, ayah] = key.split(':').map(Number);
   return surah * 1000 + ayah;
@@ -63,10 +74,10 @@ export function ayahOrder(key: string): number {
 @Injectable({ providedIn: 'root' })
 export class MushafPagesService {
   private readonly http = inject(HttpClient);
+  private readonly loadDecoder = inject(MUSHAF_DECODER);
   private readonly pages = new Map<number, Observable<MushafPage>>();
   private atlas$?: Observable<MushafAtlas>;
-  /** The page decoder (about 15 KB), loaded with the first page rather than with every asset page. */
-  private decoder$?: Observable<typeof import('@quran.ws/engine/lite')>;
+  private decoder$?: Observable<MushafDecoder>;
 
   /** The pages a surah is printed on, in order, with the ayahs each holds. */
   surahPages(surah: number): Observable<MushafPageRange[]> {
@@ -87,7 +98,7 @@ export class MushafPagesService {
   page(number: number): Observable<MushafPage> {
     let page$ = this.pages.get(number);
     if (!page$) {
-      this.decoder$ ??= from(import('@quran.ws/engine/lite')).pipe(shareReplay(1));
+      this.decoder$ ??= from(this.loadDecoder()).pipe(shareReplay(1));
       const bytes$ = this.http.get(`${MUSHAF_DATA_URL}/${String(number).padStart(3, '0')}.qvp`, {
         responseType: 'arraybuffer',
         context: callerShowsErrors(),
