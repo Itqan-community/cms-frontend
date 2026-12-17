@@ -12,6 +12,7 @@ import {
 } from '../models/assets.model';
 import type { TimingLevel } from '../../../shared/components/timing-level-badge/timing-level-badge.component';
 import { callerShowsErrors } from '../../../core/interceptors/caller-shows-errors.context';
+import { map } from 'rxjs';
 
 @Injectable({
   providedIn: 'root',
@@ -91,7 +92,18 @@ export class AssetsService {
   }
 
   getRecitationPreview(id: number | string) {
-    return this.http.get<RecitationPreview>(`${this.BASE_URL}/assets/${id}/recitation-preview/`);
+    // A backend from before timing levels omits them: its tracks just play, without following.
+    return this.http
+      .get<RecitationPreview>(`${this.BASE_URL}/assets/${id}/recitation-preview/`)
+      .pipe(
+        map((preview) => ({
+          ...preview,
+          tracks: preview.tracks.map((track) => ({
+            ...track,
+            timing_levels: track.timing_levels ?? [],
+          })),
+        }))
+      );
   }
 
   /** One preview surah's timings at one level, to highlight what is recited. The caller shows errors inline. */
