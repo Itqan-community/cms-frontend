@@ -45,10 +45,11 @@ export const PORTAL_PERMISSIONS = {
   PORTAL_VIEW_ISSUE_REPORTS: 'portal_view_issue_reports',
   /** Commenting on other people's issue reports (implies view); a reporter always answers their own. */
   PORTAL_REPLY_ISSUE_REPORTS: 'portal_reply_issue_reports',
-  /** Issue report create/update/delete — placeholders: the backend leaves these to the reporter. */
+  /**
+   * Issue report create — a placeholder: any signed-in user may file one. Edit and delete follow
+   * the backend's own rules (`issues/utils/issue-permissions.util.ts`), not a permission.
+   */
   PORTAL_CREATE_ISSUE_REPORT: 'portal_create_issue_report',
-  PORTAL_UPDATE_ISSUE_REPORT: 'portal_update_issue_report',
-  PORTAL_DELETE_ISSUE_REPORT: 'portal_delete_issue_report',
 
   PORTAL_VIEW_PUBLISHER_MEMBERS: 'portal_view_publisher_members',
   PORTAL_INVITE_PUBLISHER_MEMBERS: 'portal_invite_publisher_members',

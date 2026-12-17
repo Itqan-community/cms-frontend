@@ -18,6 +18,7 @@ import {
 } from '../issue-comments/issue-comments.component';
 import { formatIssueContext } from '../../utils/issue-context.util';
 import { reporterLabel } from '../../utils/issue-reporter.util';
+import { canDeleteIssue, canEditIssue, isOwnIssue } from '../../utils/issue-permissions.util';
 
 @Component({
   selector: 'app-issue-detail',
@@ -48,17 +49,20 @@ export class IssueDetailComponent implements OnInit {
   readonly issue = signal<IssueReportOut | null>(null);
   readonly loading = signal(true);
 
-  /** Placeholder until backend seeds portal_*_issue_report permissions. */
+  /**
+   * Edit shows when the form has something the user may change, as the backend allows: the text
+   * and location (staff, or the reporter while pending) or the status (staff, or a member who may
+   * edit the asset and view reports).
+   */
   readonly canUpdateIssue = computed(() => {
-    void PORTAL_PERMISSIONS.PORTAL_UPDATE_ISSUE_REPORT;
-    // TODO(backend-permissions): inject AdminAuthService; return hasPermission(PORTAL_UPDATE_ISSUE_REPORT)
-    return true;
+    const issue = this.issue();
+    return issue != null && canEditIssue(issue, this.adminAuth);
   });
 
+  /** Delete shows to staff, and to the reporter on their own report while it is pending. */
   readonly canDeleteIssue = computed(() => {
-    void PORTAL_PERMISSIONS.PORTAL_DELETE_ISSUE_REPORT;
-    // TODO(backend-permissions): inject AdminAuthService; return hasPermission(PORTAL_DELETE_ISSUE_REPORT)
-    return true;
+    const issue = this.issue();
+    return issue != null && canDeleteIssue(issue, this.adminAuth);
   });
 
   /**
@@ -86,8 +90,7 @@ export class IssueDetailComponent implements OnInit {
     ) {
       return true;
     }
-    const userId = this.adminAuth.currentUser()?.id;
-    return issue.reporter != null && userId != null && String(issue.reporter.id) === String(userId);
+    return isOwnIssue(issue, this.adminAuth);
   });
 
   private issueId!: number;
