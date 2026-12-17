@@ -4,17 +4,16 @@ import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import {
+  AsyncSubject,
   BehaviorSubject,
   Observable,
   catchError,
-  filter,
   finalize,
   firstValueFrom,
   forkJoin,
   map,
   of,
   switchMap,
-  take,
   tap,
   throwError,
   timeout,
@@ -126,8 +125,8 @@ export class AuthService {
   private redirectPrimed = false;
   private prevAuthForRedirect: unknown = undefined;
 
-  private isRefreshing = false;
-  private refreshTokenSubject = new BehaviorSubject<boolean | null>(null);
+  /** The session recheck in flight, shared by every request that waits on it. */
+  private recheck: Observable<boolean> | null = null;
   /** Suppresses auth-bus redirect side-effects while an explicit logout is in flight. */
   private loggingOut = false;
 
@@ -392,38 +391,36 @@ export class AuthService {
     this.prevAuthForRedirect = undefined;
   }
 
-  /** CMS API recovery — mirrors session recheck intent from earlier interceptor behaviour. */
+  /**
+   * CMS API recovery after a 401/403: is the session still signed in? Requests that fail while
+   * one recheck runs share it. It runs to the end even if every request waiting on it is
+   * cancelled, so no later request waits on a recheck no one finishes.
+   */
   sessionRecheckAfter401(): Observable<boolean> {
-    if (this.isRefreshing) {
-      return this.refreshTokenSubject.pipe(
-        filter((result) => result !== null),
-        take(1),
-        map((result) => !!result)
-      );
+    if (this.recheck) {
+      return this.recheck;
     }
+    const result = new AsyncSubject<boolean>();
+    const recheck = result.asObservable();
+    this.recheck = recheck;
+    this.runSessionRecheck(this.tokenStore.getSessionToken()).subscribe((ok) => {
+      this.recheck = null;
+      result.next(ok);
+      result.complete();
+    });
+    return recheck;
+  }
 
-    this.isRefreshing = true;
-    this.refreshTokenSubject.next(null);
-
+  private runSessionRecheck(probedToken: string | null): Observable<boolean> {
     const refreshToken = this.tokenStore.getRefreshToken();
     if (refreshToken) {
       return this.headless.refreshToken({ refresh_token: refreshToken }).pipe(
-        map(() => {
-          this.isRefreshing = false;
-          this.refreshTokenSubject.next(true);
-          return true;
-        }),
-        catchError(() => {
-          this.isRefreshing = false;
-          this.refreshTokenSubject.next(false);
-          return of(false);
-        })
+        map(() => true),
+        catchError(() => of(false))
       );
     }
 
-    if (!this.tokenStore.getSessionToken()) {
-      this.isRefreshing = false;
-      this.refreshTokenSubject.next(false);
+    if (!probedToken) {
       return of(false);
     }
 
@@ -431,23 +428,15 @@ export class AuthService {
       map((res) => {
         const info = authInfo(res);
         if (!info.isAuthenticated || res.status !== 200 || !info.user) {
-          this.isRefreshing = false;
-          this.refreshTokenSubject.next(false);
           return false;
         }
         this.tokenStore.unblockSessionCookieFallback();
         this.authSnapshot.set(res);
         this.tokenStore.setFromMeta(res.meta);
         this.syncUserFromSnapshot(res);
-        this.isRefreshing = false;
-        this.refreshTokenSubject.next(true);
         return true;
       }),
-      catchError(() => {
-        this.isRefreshing = false;
-        this.refreshTokenSubject.next(false);
-        return of(false);
-      })
+      catchError(() => of(false))
     );
   }
 
