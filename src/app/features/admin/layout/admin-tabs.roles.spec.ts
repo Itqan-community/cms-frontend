@@ -1,6 +1,7 @@
 import { PORTAL_PERMISSIONS } from '../constants/portal-permission.constants';
 import {
   buildAuthorizedAdminTabs,
+  TAB_ISSUES,
   TAB_MEMBERS,
   TAB_ROLES,
   TAB_SHELVES,
@@ -43,5 +44,20 @@ describe('buildAuthorizedAdminTabs shelves tab', () => {
 
   it('hides the shelves tab from everyone else', () => {
     expect(tabsFor([PORTAL_PERMISSIONS.PORTAL_READ_MUSHAF])).not.toContain(TAB_SHELVES);
+  });
+});
+
+describe('buildAuthorizedAdminTabs issues tab', () => {
+  const tabsFor = (codes: string[]) =>
+    buildAuthorizedAdminTabs({
+      hasPermission: (code: string) => codes.includes(code),
+    });
+
+  it('shows the issues tab to users who can view issue reports', () => {
+    expect(tabsFor([PORTAL_PERMISSIONS.PORTAL_VIEW_ISSUE_REPORTS])).toContain(TAB_ISSUES);
+  });
+
+  it('hides the issues tab from everyone else', () => {
+    expect(tabsFor([PORTAL_PERMISSIONS.PORTAL_READ_RECITATION])).not.toContain(TAB_ISSUES);
   });
 });
