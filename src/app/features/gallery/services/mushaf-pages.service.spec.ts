@@ -87,6 +87,37 @@ describe('MushafPagesService', () => {
     expect([seen[0].top, seen[0].bottom]).toEqual([100, 200]);
   }));
 
+  it('loads the decoder again when its download failed', fakeAsync(() => {
+    // Arrange: the first download of the decoder fails
+    const loads = jasmine
+      .createSpy('loadDecoder')
+      .and.returnValues(Promise.reject(new Error('offline')), Promise.resolve(FAKE_DECODER));
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: MUSHAF_DECODER, useValue: loads },
+      ],
+    });
+    const pagesService = TestBed.inject(MushafPagesService);
+    const http = TestBed.inject(HttpTestingController);
+    const seen: MushafPage[] = [];
+    pagesService.page(7).subscribe({ error: () => undefined });
+    http.expectOne(`${MUSHAF_DATA_URL}/007.qvp`).flush(new ArrayBuffer(3));
+    flushMicrotasks();
+
+    // Act
+    pagesService.page(7).subscribe((page) => seen.push(page));
+    flushMicrotasks();
+    http.expectOne(`${MUSHAF_DATA_URL}/007.qvp`).flush(new ArrayBuffer(3));
+
+    // Assert
+    expect(loads).toHaveBeenCalledTimes(2);
+    expect(seen.length).toBe(1);
+    http.verify();
+  }));
+
   it('asks again for a page whose load failed', fakeAsync(() => {
     // Arrange
     const seen: MushafPage[] = [];
