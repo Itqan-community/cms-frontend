@@ -1063,6 +1063,31 @@ Release 2.12.0.
 
 ---
 
+## [2.13.0] - 2026-12-17
+
+Release 2.13.0.
+
+## Changes
+
+- fix(issues): keep a triager's location fields read-only
+- fix(issues): link to the issues list only with the permission its guard checks
+- fix(issues): show edit and delete only where the backend allows them
+- fix(issues): hide links to the issues list without the view permission
+- fix(content-editor): hide grid issue markers without the view permission
+- fix(audio): hide issue reports in the timing editor without the view permission
+- fix(issues): gate issue reports on the view and reply permissions
+- style(changelog): wrap a long 2.12.0 entry so prettier --check passes
+- feat(oauth): show which account the consent page connects
+- fix(profile): show app and publisher names as text in the revoke dialog
+- fix(oauth): hide connected apps and the consent page while MCP is off
+- fix(auth): keep the return page through the MFA step
+- fix(oauth): refuse to show the consent page inside a frame
+- feat(profile): list and revoke connected apps
+- feat(oauth): consent page for apps connecting to Fanar
+- feat(landing): showcase lower-quality copies made on the server
+
+---
+
 ## [Unreleased]
 
 ### Added
