@@ -76,7 +76,8 @@ export function isAnonymousHeadlessSessionProbe(
 }
 
 /**
- * Public CMS reads that must work without login (gallery, asset detail, publisher detail).
+ * Public CMS reads that must work without login (gallery, asset detail and its previews,
+ * publisher detail).
  * Used by {@link authErrorInterceptor} to avoid forced re-login on stale tokens.
  */
 export function isPublicAnonymousCmsRead(url: string, method: string): boolean {
@@ -92,6 +93,10 @@ export function isPublicAnonymousCmsRead(url: string, method: string): boolean {
     return true;
   }
   if (/^\/assets\/[^/]+$/.test(path)) {
+    return true;
+  }
+  // The gallery's samples: a recitation's or a font's preview, and a preview surah's timings.
+  if (/^\/assets\/[^/]+\/(recitation-preview(\/surahs\/\d+\/timings)?|font-preview)$/.test(path)) {
     return true;
   }
   if (/^\/publishers\/[^/]+$/.test(path)) {
