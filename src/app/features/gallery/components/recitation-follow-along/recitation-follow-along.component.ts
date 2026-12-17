@@ -603,6 +603,11 @@ export class RecitationFollowAlongComponent {
     size: { width: number; height: number; narrow: boolean; dpr: number }
   ): void {
     const shown = number === null ? undefined : this.loaded().get(number);
+    if (canvas && !shown) {
+      // The page shown is loading or failed: don't leave the previous page on the sheet.
+      canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
     if (!canvas || !shown || number === null || size.width <= 0) return;
     const page = shown.page;
     const fit = this.fit(shown, size);
