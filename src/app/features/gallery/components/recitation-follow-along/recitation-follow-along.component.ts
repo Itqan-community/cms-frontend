@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   computed,
   effect,
@@ -8,42 +9,46 @@ import {
   input,
   linkedSignal,
   output,
+  signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import type { QvpLitePage, QvpLiteWord } from '@quran.ws/engine/lite';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NzSegmentedModule, type NzSegmentedOption } from 'ng-zorro-antd/segmented';
 import { NzSpinModule } from 'ng-zorro-antd/spin';
 import { catchError, map, of, startWith, switchMap } from 'rxjs';
+import { ThemeService } from '../../../../core/services/theme.service';
 import type { TimingLevel } from '../../../../shared/components/timing-level-badge/timing-level-badge.component';
 import { resolveApiErrorMessage } from '../../../../shared/utils/api-error-resolver.util';
-import type { RecitationPreviewTimings, TimingEntry } from '../../models/assets.model';
 import { toArabicDigits } from '../../../mushaf/utils/arabic-digits.util';
+import type { RecitationPreviewTimings, TimingEntry } from '../../models/assets.model';
 import { AssetsService } from '../../services/assets.service';
+import {
+  MushafPagesService,
+  type MushafPage,
+  type MushafPageRange,
+} from '../../services/mushaf-pages.service';
+import { mushafToOurs } from '../../utils/mushaf-word-map.util';
 
-/** One token of an ayah's text: a written word (with its 1-based place) or a lone mark such as ۞. */
-interface Token {
-  /** `surah:ayah#position` for a word; null for a mark, which is never timed. */
-  id: string | null;
-  text: string;
-}
-
-interface AyahText {
+/** One ayah of our text: its written words, in order. */
+interface AyahWords {
   key: string;
-  number: string;
-  /** The number as shown at the ayah's end, in Arabic-Indic digits. */
-  marker: string;
-  tokens: Token[];
+  number: number;
+  words: string[];
 }
-
-/** Shown under the surah header, except in Al-Fatiha (where it is the first ayah) and At-Tawbah. */
-const BASMALA = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
 
 type Load =
   | { state: 'loading' }
   | { state: 'ready'; data: RecitationPreviewTimings }
   | { state: 'error'; message: string };
+
+type Pages =
+  | { state: 'loading' }
+  | { state: 'ready'; pages: MushafPageRange[] }
+  | { state: 'error' };
 
 /** Index of the entry being recited at `ms`: the last one started by then, unless it already ended (a gap); -1 if none. */
 export function activeIndex(entries: TimingEntry[], ms: number): number {
@@ -75,17 +80,46 @@ function wordId(ayahKey: string, position: number): string {
   return `${ayahKey}#${position}`;
 }
 
-function ayahNumber(key: string): string {
-  return key.split(':')[1] ?? key;
-}
+/** How far from a word a click still counts as on it, in page units (about a letter's width). */
+const REACH = 6;
 
 /**
- * Shows a preview surah's text and highlights the ayah, sentence or word being recited
- * (A14), laid out like a page of the Madinah mushaf (KFGQPC Hafs font, surah header, basmala,
- * ayah-end markers). The text is always Fanar's ayah text; each timing entry says which of its words it
- * covers. The parent passes the audio's position; the level switch lists only the levels the
- * surah has, finest first selected. Clicking a word plays from where it is first recited at
- * the chosen level; an ayah's number does the same from the keyboard.
+ * The printed word at (x, y) in page units: the one whose box holds the point, else the nearest
+ * on that line within `REACH`, so a click in the narrow space between words still lands.
+ */
+export function wordAt(page: QvpLitePage, x: number, y: number): QvpLiteWord | null {
+  const hit = page.hitTest(x, y);
+  if (hit) return hit;
+  let best: QvpLiteWord | null = null;
+  let bestDistance = REACH;
+  for (const word of page.words) {
+    const [x0, y0, x1, y1] = word.box;
+    if (y < y0 || y > y1) continue;
+    const distance = x < x0 ? x0 - x : x - x1;
+    if (distance <= bestDistance) {
+      best = word;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
+/** Room around the printed page on the canvas, in CSS px. */
+const PAD = 12;
+/** The widest a page is drawn, in CSS px. */
+const MAX_WIDTH = 720;
+/** Screen height kept free around a page (the level switch, a little of the player), in CSS px. */
+const SCREEN_ROOM = 160;
+/** The smallest a page's height is fitted to, in CSS px, on a short screen. */
+const MIN_HEIGHT = 360;
+
+/**
+ * Follows a preview surah on the printed page of the Madinah mushaf (King Fahd Complex, Hafs,
+ * drawn as vectors by `@quran.ws/engine`), highlighting the ayah, sentence or word being
+ * recited (A14). Timings are placed on Fanar's ayah text (their positions); each printed word
+ * is matched to that text, so the page shows the words the backend says. The page turns to
+ * follow the recitation and can be turned by hand. Clicking a word plays from where it is
+ * first recited at the chosen level; hidden buttons per ayah do the same from the keyboard.
  */
 @Component({
   selector: 'app-recitation-follow-along',
@@ -98,18 +132,21 @@ function ayahNumber(key: string): string {
 export class RecitationFollowAlongComponent {
   readonly assetId = input.required<number>();
   readonly surahNumber = input.required<number>();
-  /** The surah's Arabic name, for its header. */
+  /** The surah's Arabic name, for the page's label. */
   readonly surahName = input('');
   /** Levels the surah has, coarsest first (`ayah`, `sentence`, `word`). */
   readonly levels = input.required<TimingLevel[]>();
   /** Where the audio is, in milliseconds. */
   readonly positionMs = input(0);
-  /** Asks the player to jump to this time (ms): the reader clicked a word, sentence or ayah. */
+  /** Asks the player to jump to this time (ms): the reader clicked a word. */
   readonly seek = output<number>();
 
   private readonly assetsService = inject(AssetsService);
+  private readonly mushaf = inject(MushafPagesService);
+  private readonly theme = inject(ThemeService);
   private readonly translate = inject(TranslateService);
-  private readonly text = viewChild<ElementRef<HTMLElement>>('text');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
 
   /** The finest level by default: that is what the recitation is timed for. */
   readonly level = linkedSignal<TimingLevel>(() => this.levels()[this.levels().length - 1]);
@@ -154,33 +191,65 @@ export class RecitationFollowAlongComponent {
     return load.state === 'ready' ? load.data : null;
   });
 
-  /** The surah's text, ayah by ayah, split into words. */
-  readonly ayahs = computed<AyahText[]>(() => {
+  /** The printed pages the surah is on. */
+  readonly pages = toSignal(
+    toObservable(this.surahNumber).pipe(
+      switchMap((surah) =>
+        this.mushaf.surahPages(surah).pipe(
+          map((pages): Pages => ({ state: 'ready', pages })),
+          catchError(() => of<Pages>({ state: 'error' })),
+          startWith<Pages>({ state: 'loading' })
+        )
+      )
+    ),
+    { initialValue: { state: 'loading' } as Pages }
+  );
+
+  private readonly ranges = computed(() => {
+    const pages = this.pages();
+    return pages.state === 'ready' ? pages.pages : [];
+  });
+  readonly pageList = computed(() => this.ranges().map((range) => range.page));
+
+  /** The page on screen, as an index into `pageList`; follows the recitation. */
+  readonly pageIndex = linkedSignal<number[], number>({
+    source: this.pageList,
+    computation: () => 0,
+  });
+  readonly pageNumber = computed(() => this.pageList()[this.pageIndex()] ?? null);
+  readonly pageLabel = computed(() => {
+    const page = this.pageNumber();
+    return page === null ? '' : toArabicDigits(page);
+  });
+
+  /** Loaded pages by number; a page is fetched when it is first shown or followed. */
+  private readonly loaded = signal<ReadonlyMap<number, MushafPage>>(new Map());
+  readonly pageShown = computed(() => {
+    const page = this.pageNumber();
+    return page !== null && this.loaded().has(page);
+  });
+  readonly pageFailed = signal(false);
+  private readonly requested = new Set<number>();
+
+  /** Our text, ayah by ayah, split into words as the backend counts them. */
+  private readonly ayahs = computed<AyahWords[]>(() => {
     const data = this.data();
     if (!data) return [];
-    return data.ayahs.map((ayah) => {
-      let position = 0;
-      const tokens = ayah.text
-        .split(/\s+/)
-        .filter(Boolean)
-        .map((text) => ({
-          text,
-          id: HAS_LETTER.test(text) ? wordId(ayah.ayah_key, ++position) : null,
-        }));
-      const number = ayahNumber(ayah.ayah_key);
-      return { key: ayah.ayah_key, number, marker: toArabicDigits(Number(number)), tokens };
-    });
+    return data.ayahs.map((ayah) => ({
+      key: ayah.ayah_key,
+      number: Number(ayah.ayah_key.split(':')[1]),
+      words: ayah.text.split(/\s+/).filter((t) => HAS_LETTER.test(t)),
+    }));
   });
 
   /** The words each entry covers, in reading order: a whole ayah, a sentence's span, or a word run. */
   private readonly coverage = computed<string[][]>(() => {
     const data = this.data();
     if (!data) return [];
-    const ayahs = this.ayahs();
     const order: string[] = [];
     const ayahWords = new Map<string, string[]>();
-    for (const ayah of ayahs) {
-      const ids = ayah.tokens.flatMap((t) => (t.id ? [t.id] : []));
+    for (const ayah of this.ayahs()) {
+      const ids = ayah.words.map((_, i) => wordId(ayah.key, i + 1));
       ayahWords.set(ayah.key, ids);
       order.push(...ids);
     }
@@ -206,16 +275,12 @@ export class RecitationFollowAlongComponent {
     });
   });
 
-  readonly basmala = computed(() =>
-    this.surahNumber() === 1 || this.surahNumber() === 9 ? null : BASMALA
-  );
-
-  /** Words being recited now; empty in a gap or before the start. */
-  readonly activeWords = computed<ReadonlySet<string>>(() => {
+  /** Words being recited now, by our ids (`surah:ayah#position`); empty in a gap or before the start. */
+  readonly activeWords = computed<readonly string[]>(() => {
     const data = this.data();
-    if (!data) return new Set();
+    if (!data) return [];
     const i = activeIndex(data.entries, this.positionMs());
-    return new Set(i >= 0 ? this.coverage()[i] : []);
+    return i >= 0 ? this.coverage()[i] : [];
   });
 
   /** Where each word is first recited at this level, for jumping to it. */
@@ -229,25 +294,88 @@ export class RecitationFollowAlongComponent {
     return starts;
   });
 
-  /** Whether a word has a time to jump to (untimed words are not clickable). */
-  isTimed(id: string | null): boolean {
-    return id !== null && this.startByWord().has(id);
+  /** For each loaded page: our word id of each printed word of this surah, by the word's index. */
+  readonly idsByPage = computed(() => {
+    const surah = this.surahNumber();
+    const ours = new Map(this.ayahs().map((a) => [a.number, a.words]));
+    const result = new Map<number, (string | null)[]>();
+    for (const [number, { page }] of this.loaded()) {
+      const ids: (string | null)[] = page.words.map(() => null);
+      const byAyah = new Map<number, QvpLitePage['words']>();
+      for (const word of page.words) {
+        if (word.surah !== surah) continue;
+        const list = byAyah.get(word.ayah) ?? [];
+        list.push(word);
+        byAyah.set(word.ayah, list);
+      }
+      for (const [ayah, words] of byAyah) {
+        const ourWords = ours.get(ayah);
+        if (!ourWords) continue;
+        // Matching needs the ayah's start; an ayah carried over from the page before keeps the numbers.
+        const positions =
+          words[0].word === 1
+            ? mushafToOurs(
+                ourWords,
+                words.map((w) => w.text)
+              )
+            : words.map((w) => w.word);
+        words.forEach((w, k) => (ids[w.index] = wordId(`${surah}:${ayah}`, positions[k])));
+      }
+      result.set(number, ids);
+    }
+    return result;
+  });
+
+  /** Ayahs, for the keyboard's play buttons. */
+  readonly ayahButtons = computed(() =>
+    this.ayahs().map((a) => ({ key: a.key, label: toArabicDigits(a.number) }))
+  );
+
+  private readonly size = signal({ width: 0, height: 0, dpr: 1 });
+
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+
+    // Fetch the page on screen.
+    effect(() => {
+      const page = this.pageNumber();
+      if (page !== null) untracked(() => this.fetch(page));
+    });
+
+    // Turn to the page of the first word being recited (fetching the pages it may be on).
+    effect(() => {
+      const [first] = this.activeWords();
+      this.idsByPage();
+      if (first) untracked(() => this.follow(first));
+    });
+
+    // Draw whenever the page, the highlight, the size or the theme changes.
+    effect(() => {
+      this.theme.isDark();
+      this.idsByPage();
+      this.draw(this.canvas()?.nativeElement, this.pageNumber(), this.activeWords(), this.size());
+    });
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const measure = () =>
+        this.size.set({
+          width: Math.floor(this.host.nativeElement.getBoundingClientRect().width),
+          height: window.innerHeight,
+          dpr: window.devicePixelRatio || 1,
+        });
+      const observer = new ResizeObserver(measure);
+      observer.observe(this.host.nativeElement);
+      window.addEventListener('resize', measure);
+      destroyRef.onDestroy(() => {
+        observer.disconnect();
+        window.removeEventListener('resize', measure);
+      });
+    }
   }
 
-  /** Whether the space after token `i` of `ayah` joins two highlighted words. */
-  joinsActive(ayah: AyahText, i: number): boolean {
-    const active = this.activeWords();
-    const here = ayah.tokens[i]?.id;
-    const next = ayah.tokens[i + 1]?.id;
-    return !!here && !!next && active.has(here) && active.has(next);
-  }
-
-  /**
-   * The space after token `i`: non-breaking after the last one, so the ayah-end marker never
-   * wraps to a line of its own.
-   */
-  gapAfter(ayah: AyahText, i: number): string {
-    return i === ayah.tokens.length - 1 ? '\u00a0' : ' ';
+  turn(step: number): void {
+    const next = this.pageIndex() + step;
+    if (next >= 0 && next < this.pageList().length) this.pageIndex.set(next);
   }
 
   /** Plays from where word `id` is first recited; nothing for an untimed word. */
@@ -256,23 +384,129 @@ export class RecitationFollowAlongComponent {
     if (start !== undefined) this.seek.emit(start);
   }
 
-  /** Plays the ayah from its first timed word (keyboard access through its number). */
-  jumpToAyah(ayah: AyahText): void {
-    this.jump(ayah.tokens.find((t) => this.isTimed(t.id))?.id ?? null);
+  /** Plays an ayah from its first timed word (keyboard access). */
+  jumpToAyah(key: string): void {
+    const ayah = this.ayahs().find((a) => a.key === key);
+    const first = ayah?.words.map((_, i) => wordId(key, i + 1)).find((id) => this.isTimed(id));
+    this.jump(first ?? null);
   }
 
-  constructor() {
-    // Keep the active unit visible inside the panel without scrolling the page.
-    effect(() => {
-      const [id] = this.activeWords();
-      const box = this.text()?.nativeElement;
-      if (!id || !box) return;
-      const el = box.querySelector<HTMLElement>(`[data-word="${CSS.escape(id)}"]`);
-      if (!el) return;
-      const top = el.offsetTop - box.offsetTop;
-      if (top < box.scrollTop || top + el.offsetHeight > box.scrollTop + box.clientHeight) {
-        box.scrollTo({ top: Math.max(0, top - box.clientHeight / 3), behavior: 'smooth' });
-      }
+  onCanvasClick(event: MouseEvent): void {
+    this.jump(this.idAt(event.offsetX, event.offsetY));
+  }
+
+  onCanvasMove(event: MouseEvent): void {
+    const canvas = event.target as HTMLCanvasElement;
+    canvas.style.cursor = this.isTimed(this.idAt(event.offsetX, event.offsetY))
+      ? 'pointer'
+      : 'default';
+  }
+
+  /** Our id of the printed word at (x, y) CSS px on the canvas, if it is of this surah. */
+  idAt(x: number, y: number): string | null {
+    const number = this.pageNumber();
+    const shown = number === null ? undefined : this.loaded().get(number);
+    if (!shown || number === null) return null;
+    const fit = this.fit(shown, this.size());
+    const word = wordAt(shown.page, (x - fit.x) / fit.scale, (y - fit.y) / fit.scale);
+    return word ? (this.idsByPage().get(number)?.[word.index] ?? null) : null;
+  }
+
+  private isTimed(id: string | null): boolean {
+    return id !== null && this.startByWord().has(id);
+  }
+
+  private fetch(page: number): void {
+    if (this.requested.has(page)) return;
+    this.requested.add(page);
+    this.mushaf.page(page).subscribe({
+      next: (loaded) => this.loaded.update((pages) => new Map(pages).set(page, loaded)),
+      error: () => {
+        this.requested.delete(page);
+        this.pageFailed.set(true);
+      },
     });
+  }
+
+  /** Shows the page word `id` is printed on; fetches the pages its ayah is on, then looks again. */
+  private follow(id: string): void {
+    const list = this.pageList();
+    const holds = (n: number) => this.idsByPage().get(n)?.includes(id) ?? false;
+    const current = this.pageNumber();
+    if (current !== null && holds(current)) return;
+    const found = list.find(holds);
+    if (found !== undefined) {
+      this.pageIndex.set(list.indexOf(found));
+      return;
+    }
+    const [surah, rest] = id.split(':');
+    const order = Number(surah) * 1000 + Number(rest.split('#')[0]);
+    for (const range of this.ranges()) {
+      if (range.first <= order && order <= range.last) this.fetch(range.page);
+    }
+  }
+
+  /**
+   * Scale and offset of the page's ink band on the canvas, and the canvas's size, in CSS px. A
+   * page fills the panel's width (up to `MAX_WIDTH`) but stays within the screen's height, so a
+   * whole page is in view; a short page (the opening ones) gets the full width.
+   */
+  private fit({ page, top, bottom }: MushafPage, screen: { width: number; height: number }) {
+    const byWidth = Math.max(0, Math.min(screen.width, MAX_WIDTH) - 2 * PAD) / page.width;
+    const tallest = Math.max(screen.height - SCREEN_ROOM, MIN_HEIGHT) - 2 * PAD;
+    const scale = Math.min(byWidth, tallest / (bottom - top));
+    const width = Math.ceil(page.width * scale + 2 * PAD);
+    return {
+      scale,
+      x: PAD,
+      y: PAD - top * scale,
+      width,
+      height: Math.ceil((bottom - top) * scale + 2 * PAD),
+    };
+  }
+
+  private draw(
+    canvas: HTMLCanvasElement | undefined,
+    number: number | null,
+    active: readonly string[],
+    size: { width: number; height: number; dpr: number }
+  ): void {
+    const shown = number === null ? undefined : this.loaded().get(number);
+    if (!canvas || !shown || number === null || size.width <= 0) return;
+    const page = shown.page;
+    const fit = this.fit(shown, size);
+    canvas.style.width = `${fit.width}px`;
+    canvas.style.height = `${fit.height}px`;
+    canvas.width = Math.round(fit.width * size.dpr);
+    canvas.height = Math.round(fit.height * size.dpr);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const css = getComputedStyle(this.host.nativeElement);
+    const colour = (name: string) => css.getPropertyValue(name).trim();
+    const options = { scale: fit.scale * size.dpr, x: fit.x * size.dpr, y: fit.y * size.dpr };
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Bands under the words being recited.
+    const ids = this.idsByPage().get(number) ?? [];
+    const wanted = new Set(active);
+    ctx.save();
+    ctx.setTransform(options.scale, 0, 0, options.scale, options.x, options.y);
+    ctx.fillStyle = colour('--follow-band');
+    page.words.forEach((word, i) => {
+      const id = ids[i];
+      if (!id || !wanted.has(id)) return;
+      const [x0, y0, x1, y1] = word.box;
+      ctx.beginPath();
+      ctx.roundRect(x0 - 1.5, y0 - 1.5, x1 - x0 + 3, y1 - y0 + 3, 3);
+      ctx.fill();
+    });
+    ctx.restore();
+
+    page.drawWords(
+      ctx,
+      page.words.map((w) => w.index),
+      { ...options, ink: colour('--follow-ink') }
+    );
+    page.drawDecorations(ctx, { ...options, ink: colour('--follow-ornament') });
   }
 }

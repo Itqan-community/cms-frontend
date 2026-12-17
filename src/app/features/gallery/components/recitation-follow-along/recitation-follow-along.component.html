@@ -1,14 +1,38 @@
 <div class="follow-along">
-  @if (levelOptions().length > 1) {
-    <nz-segmented
-      class="follow-along__levels"
-      nzSize="small"
-      [attr.aria-label]="'GALLERY.FOLLOW_ALONG.LEVEL' | translate"
-      [nzOptions]="levelOptions()"
-      [ngModel]="level()"
-      (ngModelChange)="level.set($event)"
-    ></nz-segmented>
-  }
+  <div class="follow-along__bar">
+    @if (levelOptions().length > 1) {
+      <nz-segmented
+        nzSize="small"
+        [attr.aria-label]="'GALLERY.FOLLOW_ALONG.LEVEL' | translate"
+        [nzOptions]="levelOptions()"
+        [ngModel]="level()"
+        (ngModelChange)="level.set($event)"
+      ></nz-segmented>
+    }
+    @if (pageList().length > 1) {
+      <div class="follow-along__turn">
+        <button
+          type="button"
+          class="follow-along__turn-button"
+          [disabled]="pageIndex() === 0"
+          [attr.aria-label]="'GALLERY.FOLLOW_ALONG.PREVIOUS_PAGE' | translate"
+          (click)="turn(-1)"
+        >
+          ‹
+        </button>
+        <span class="follow-along__page-number">{{ pageLabel() }}</span>
+        <button
+          type="button"
+          class="follow-along__turn-button"
+          [disabled]="pageIndex() === pageList().length - 1"
+          [attr.aria-label]="'GALLERY.FOLLOW_ALONG.NEXT_PAGE' | translate"
+          (click)="turn(1)"
+        >
+          ›
+        </button>
+      </div>
+    }
+  </div>
 
   @switch (load().state) {
     @case ('loading') {
@@ -20,53 +44,42 @@
       </p>
     }
     @default {
-      <div #text class="follow-along__page" dir="rtl" lang="ar">
-        @if (surahName()) {
-          <h4 class="follow-along__surah">سُورَةُ {{ surahName() }}</h4>
-        }
-        @if (basmala(); as basmala) {
-          <p class="follow-along__basmala">{{ basmala }}</p>
-        }
-        <p class="follow-along__text">
-          @for (ayah of ayahs(); track ayah.key) {
-            <span class="follow-along__ayah">
-              @for (token of ayah.tokens; track $index; let i = $index) {
-                @if (token.id) {
-                  <span
-                    class="follow-along__word"
-                    [attr.data-word]="token.id"
-                    [class.is-active]="activeWords().has(token.id)"
-                    [class.is-timed]="isTimed(token.id)"
-                    role="button"
-                    tabindex="-1"
-                    (click)="jump(token.id)"
-                    (keydown.enter)="jump(token.id)"
-                    >{{ token.text }}</span
-                  >
-                } @else {
-                  <span>{{ token.text }}</span>
-                }
-                <span class="follow-along__gap" [class.is-active]="joinsActive(ayah, i)">{{
-                  gapAfter(ayah, i)
-                }}</span>
-              }
-              <span
-                class="follow-along__number"
-                role="button"
-                tabindex="0"
-                [title]="'GALLERY.FOLLOW_ALONG.JUMP' | translate"
-                [attr.aria-label]="
-                  'GALLERY.FOLLOW_ALONG.JUMP_AYAH' | translate: { number: ayah.number }
-                "
-                (click)="jumpToAyah(ayah)"
-                (keydown.enter)="jumpToAyah(ayah)"
-                (keydown.space)="$event.preventDefault(); jumpToAyah(ayah)"
-                >{{ ayah.marker }}</span
-              >{{ ' ' }}
-            </span>
-          }
+      @if (pages().state === 'error' || pageFailed()) {
+        <p class="follow-along__status follow-along__status--error" role="alert">
+          {{ 'GALLERY.FOLLOW_ALONG.PAGE_ERROR' | translate }}
         </p>
-      </div>
+      } @else {
+        <div class="follow-along__sheet">
+          @if (!pageShown()) {
+            <div class="follow-along__status"><nz-spin nzSimple nzSize="small" /></div>
+          }
+          <!-- Pointer users click words on the page; keyboard users have the ayah buttons below. -->
+          <canvas
+            #canvas
+            class="follow-along__canvas"
+            role="img"
+            [attr.aria-label]="
+              'GALLERY.FOLLOW_ALONG.PAGE_LABEL'
+                | translate: { page: pageLabel(), surah: surahName() }
+            "
+            (click)="onCanvasClick($event)"
+            (mousemove)="onCanvasMove($event)"
+          ></canvas>
+        </div>
+        <div class="follow-along__ayahs sr-only">
+          @for (ayah of ayahButtons(); track ayah.key) {
+            <button
+              type="button"
+              [attr.aria-label]="
+                'GALLERY.FOLLOW_ALONG.JUMP_AYAH' | translate: { number: ayah.label }
+              "
+              (click)="jumpToAyah(ayah.key)"
+            >
+              {{ ayah.label }}
+            </button>
+          }
+        </div>
+      }
     }
   }
 </div>
