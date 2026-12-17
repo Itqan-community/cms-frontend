@@ -13,6 +13,7 @@ import { IssueFormComponent } from './issue-form.component';
 
 describe('IssueFormComponent', () => {
   const isStaff = signal(false);
+  const currentUser = signal<{ id: string } | null>({ id: '1' });
   let permissions: string[];
   let getAssets: jasmine.Spy;
   let create: jasmine.Spy;
@@ -20,6 +21,7 @@ describe('IssueFormComponent', () => {
 
   beforeEach(() => {
     isStaff.set(false);
+    currentUser.set({ id: '1' });
     permissions = [];
     getAssets = jasmine.createSpy('getAssets').and.returnValue(of({ results: [] }));
     create = jasmine.createSpy('create').and.returnValue(of({ id: 5 }));
@@ -37,7 +39,11 @@ describe('IssueFormComponent', () => {
         { provide: NzMessageService, useValue: message },
         {
           provide: AdminAuthService,
-          useValue: { isStaff, hasPermission: (code: string) => permissions.includes(code) },
+          useValue: {
+            isStaff,
+            currentUser,
+            hasPermission: (code: string) => permissions.includes(code),
+          },
         },
       ],
     });
@@ -207,16 +213,31 @@ describe('IssueFormComponent', () => {
     expect(message.error).toHaveBeenCalledOnceWith('Page must be a positive number.');
   }));
 
-  function editForm(context: object | null, asset: { category?: string; template?: string } = {}) {
+  /**
+   * The edit form on report 9. By default the user filed it, it is pending, and they may edit the
+   * asset, so they may change its text, location and status alike.
+   */
+  function editForm(
+    context: object | null,
+    asset: { category?: string; template?: string } = {},
+    report: { reporterId?: number; status?: string; mayEditAsset?: boolean } = {}
+  ) {
+    if (report.mayEditAsset ?? true) {
+      permissions.push(
+        PORTAL_PERMISSIONS.PORTAL_UPDATE_MUSHAF,
+        PORTAL_PERMISSIONS.PORTAL_UPDATE_TEXT_ASSET
+      );
+    }
     const patch = jasmine.createSpy('patch').and.returnValue(of({ id: 9 }));
     const issue = {
       id: 9,
+      reporter: { id: report.reporterId ?? 1, name: 'Reporter', email: null },
       asset_id: 11,
       asset_name: 'Mushaf',
       asset_category: asset.category ?? 'mushaf',
       asset_template: asset.template ?? null,
       description: 'An existing description.',
-      status: 'pending',
+      status: report.status ?? 'pending',
       context,
     };
     TestBed.overrideProvider(ActivatedRoute, {
@@ -336,6 +357,63 @@ describe('IssueFormComponent', () => {
       jasmine.objectContaining({ context: { surah: 1, ayah: 1, word: 2 } })
     );
   }));
+
+  describe('what an edit may change', () => {
+    it("lets a triager change only the status of someone else's report", fakeAsync(() => {
+      // Arrange
+      permissions = [PORTAL_PERMISSIONS.PORTAL_VIEW_ISSUE_REPORTS];
+      const { component, patch } = editForm({ page: 4 }, {}, { reporterId: 2, status: 'resolved' });
+
+      // Act
+      component.form.patchValue({ status: 'under_review' });
+      component.onSubmit();
+
+      // Assert
+      expect(component.canEditText()).toBeFalse();
+      expect(component.form.controls.description.disabled).toBeTrue();
+      expect(component.contextForm.disabled).toBeTrue();
+      expect(component.form.controls.status.enabled).toBeTrue();
+      expect(patch).toHaveBeenCalledWith(9, { status: 'under_review' });
+    }));
+
+    it('lets a reporter who may not edit the asset change only the text', fakeAsync(() => {
+      // Arrange
+      const { component, patch } = editForm({ page: 4 }, {}, { mayEditAsset: false });
+
+      // Act
+      component.form.patchValue({ description: 'A clearer description now.' });
+      component.onSubmit();
+
+      // Assert
+      expect(component.canChangeStatus()).toBeFalse();
+      expect(component.form.controls.status.disabled).toBeTrue();
+      expect(patch).toHaveBeenCalledWith(9, {
+        description: 'A clearer description now.',
+        context: { page: 4 },
+      });
+    }));
+
+    it('lets staff change everything', fakeAsync(() => {
+      // Arrange
+      isStaff.set(true);
+      const { component, patch } = editForm(
+        { page: 4 },
+        {},
+        { reporterId: 2, status: 'resolved', mayEditAsset: false }
+      );
+
+      // Act
+      component.form.patchValue({ status: 'dismissed' });
+      component.onSubmit();
+
+      // Assert
+      expect(patch).toHaveBeenCalledWith(9, {
+        description: 'An existing description.',
+        status: 'dismissed',
+        context: { page: 4 },
+      });
+    }));
+  });
 
   describe('links to the issues list', () => {
     function listLinks(): number {

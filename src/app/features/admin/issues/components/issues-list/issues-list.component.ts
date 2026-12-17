@@ -12,6 +12,7 @@ import { NzTableModule } from 'ng-zorro-antd/table';
 import { NzTagModule } from 'ng-zorro-antd/tag';
 import { NzToolTipModule } from 'ng-zorro-antd/tooltip';
 import { PORTAL_PERMISSIONS } from '../../../constants/portal-permission.constants';
+import { AdminAuthService } from '../../../services/admin-auth.service';
 import { AdminListBase } from '../../../utils/admin-list-base';
 import {
   IssueFiltersComponent,
@@ -25,6 +26,7 @@ import {
 } from '../../models/issues.models';
 import { IssuesService } from '../../services/issues.service';
 import { formatIssueContext } from '../../utils/issue-context.util';
+import { canEditIssue } from '../../utils/issue-permissions.util';
 import { reporterLabel } from '../../utils/issue-reporter.util';
 
 @Component({
@@ -59,11 +61,12 @@ export class IssuesListComponent extends AdminListBase<IssueReportOut, IssueRepo
     return true;
   });
 
-  readonly canUpdateIssue = computed(() => {
-    void PORTAL_PERMISSIONS.PORTAL_UPDATE_ISSUE_REPORT;
-    // TODO(backend-permissions): inject AdminAuthService and check PORTAL_UPDATE_ISSUE_REPORT
-    return true;
-  });
+  private readonly adminAuth = inject(AdminAuthService);
+
+  /** The row's edit link, where the form has something the user may change (as on its page). */
+  canUpdateIssue(row: IssueReportOut): boolean {
+    return canEditIssue(row, this.adminAuth);
+  }
 
   readonly loadFailed = signal(false);
 
