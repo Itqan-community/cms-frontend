@@ -58,6 +58,12 @@ describe('headless-api-path.util', () => {
     expect(isPublicAnonymousCmsRead(`${api}/assets/?page=1`, 'GET')).toBe(true);
     expect(isPublicAnonymousCmsRead(`${api}/assets/42/`, 'GET')).toBe(true);
     expect(isPublicAnonymousCmsRead(`${api}/publishers/7/`, 'GET')).toBe(true);
+    expect(isPublicAnonymousCmsRead(`${api}/assets/42/recitation-preview/`, 'GET')).toBe(true);
+    expect(
+      isPublicAnonymousCmsRead(`${api}/assets/42/recitation-preview/surahs/67/timings/`, 'GET')
+    ).toBe(true);
+    expect(isPublicAnonymousCmsRead(`${api}/assets/42/font-preview/?text=x`, 'GET')).toBe(true);
+    expect(isPublicAnonymousCmsRead(`${api}/assets/42/recitation-preview/x/`, 'GET')).toBe(false);
     expect(isPublicAnonymousCmsRead(`${api}/assets/42/download/`, 'GET')).toBe(false);
     expect(isPublicAnonymousCmsRead(`${api}/assets/`, 'POST')).toBe(false);
     expect(isPublicAnonymousCmsRead(`${api}/auth/profile/`, 'GET')).toBe(false);
