@@ -66,13 +66,12 @@ export class IssueDetailComponent implements OnInit {
   });
 
   /**
-   * Whether the issues list is open to the viewer (staff, or PORTAL_VIEW_ISSUE_REPORTS). A reporter
+   * Whether the issues list is open to the viewer: PORTAL_VIEW_ISSUE_REPORTS, exactly as the list
+   * route guard checks it (staff get no bypass there either). A reporter
    * without it reaches only their own reports, so the page offers no way back to the list.
    */
-  readonly canViewList = computed(
-    () =>
-      this.adminAuth.isStaff() ||
-      this.adminAuth.hasPermission(PORTAL_PERMISSIONS.PORTAL_VIEW_ISSUE_REPORTS)
+  readonly canViewList = computed(() =>
+    this.adminAuth.hasPermission(PORTAL_PERMISSIONS.PORTAL_VIEW_ISSUE_REPORTS)
   );
 
   /**
