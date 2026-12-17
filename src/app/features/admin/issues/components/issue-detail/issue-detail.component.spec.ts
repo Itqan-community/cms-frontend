@@ -1,10 +1,11 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalService } from 'ng-zorro-antd/modal';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { IssueReportOut } from '../../models/issues.models';
 import { PORTAL_PERMISSIONS } from '../../../constants/portal-permission.constants';
 import { AdminAuthService } from '../../../services/admin-auth.service';
@@ -24,7 +25,7 @@ describe('IssueDetailComponent', () => {
     context_label: '',
     created_at: '2026-01-01T00:00:00Z',
   } as unknown as IssueReportOut;
-  let current: IssueReportOut;
+  let current: IssueReportOut | null;
   let permissions: string[];
   let staff: boolean;
   const currentUser = signal<{ id: string } | null>({ id: '99' });
@@ -41,7 +42,11 @@ describe('IssueDetailComponent', () => {
         { provide: ActivatedRoute, useValue: { snapshot: { params: { id: '42' } } } },
         {
           provide: IssuesService,
-          useValue: { get: () => of(current), listComments: () => of([]) },
+          useValue: {
+            get: () => (current ? of(current) : throwError(() => new Error('not found'))),
+            listComments: () => of([]),
+            delete: () => of(void 0),
+          },
         },
         {
           provide: AdminAuthService,
@@ -190,6 +195,72 @@ describe('IssueDetailComponent', () => {
 
       // Act & Assert
       expect(canComment()).toBeTrue();
+    });
+  });
+
+  describe('links to the issues list', () => {
+    function listLinks(): number {
+      const fixture = TestBed.createComponent(IssueDetailComponent);
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).querySelectorAll('a[href="/admin/issues"]')
+        .length;
+    }
+
+    it('shows the breadcrumb and back link to a member who may view reports', () => {
+      // Arrange
+      permissions = [PORTAL_PERMISSIONS.PORTAL_VIEW_ISSUE_REPORTS];
+
+      // Act & Assert
+      expect(listLinks()).toBe(2);
+    });
+
+    it('hides them from a reporter on their own report without the view right', () => {
+      // Arrange
+      permissions = [];
+      currentUser.set({ id: '1' });
+
+      // Act & Assert
+      expect(listLinks()).toBe(0);
+    });
+
+    it('keeps them for staff', () => {
+      // Arrange
+      permissions = [];
+      staff = true;
+
+      // Act & Assert
+      expect(listLinks()).toBe(2);
+    });
+
+    it('hides them on the not-found page without the view right', () => {
+      // Arrange
+      permissions = [];
+      current = null;
+
+      // Act & Assert
+      expect(listLinks()).toBe(0);
+    });
+
+    it('leaves a deleted report for the issues list, or home without the view right', () => {
+      // Arrange
+      TestBed.overrideProvider(NzModalService, {
+        useValue: { confirm: (options: { nzOnOk: () => void }) => options.nzOnOk() },
+      });
+      TestBed.overrideProvider(NzMessageService, { useValue: { success: () => void 0 } });
+      const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+      const deleteAs = (granted: string[]) => {
+        permissions = granted;
+        const fixture = TestBed.createComponent(IssueDetailComponent);
+        fixture.detectChanges();
+        fixture.componentInstance.onDelete();
+      };
+
+      // Act
+      deleteAs([PORTAL_PERMISSIONS.PORTAL_VIEW_ISSUE_REPORTS]);
+      deleteAs([]);
+
+      // Assert
+      expect(navigate.calls.allArgs()).toEqual([[['/admin/issues']], [['/admin']]]);
     });
   });
 });
