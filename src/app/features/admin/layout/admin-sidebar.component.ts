@@ -138,8 +138,9 @@ export function buildAuthorizedAdminTabs(
   if (adminAuth.hasPermission(PORTAL_PERMISSIONS.PORTAL_READ_RECITER)) {
     tabs.push(TAB_RECITERS);
   }
-  // TODO(backend-permissions): gate with PORTAL_PERMISSIONS.PORTAL_READ_ISSUE_REPORT once seeded
-  tabs.push(TAB_ISSUES);
+  if (adminAuth.hasPermission(PORTAL_PERMISSIONS.PORTAL_VIEW_ISSUE_REPORTS)) {
+    tabs.push(TAB_ISSUES);
+  }
   if (adminAuth.hasPermission(PORTAL_PERMISSIONS.PORTAL_VIEW_PUBLISHER_MEMBERS)) {
     tabs.push(TAB_MEMBERS);
   }

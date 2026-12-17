@@ -41,8 +41,11 @@ export const PORTAL_PERMISSIONS = {
   PORTAL_UPDATE_PUBLISHER: 'portal_update_publisher',
   PORTAL_DELETE_PUBLISHER: 'portal_delete_publisher',
 
-  /** Issue reports (portal) — pending backend `PermissionChoice` seeds. */
-  PORTAL_READ_ISSUE_REPORT: 'portal_read_issue_report',
+  /** Reading the selected publisher's issue reports; a reporter always reads their own. */
+  PORTAL_VIEW_ISSUE_REPORTS: 'portal_view_issue_reports',
+  /** Commenting on other people's issue reports (implies view); a reporter always answers their own. */
+  PORTAL_REPLY_ISSUE_REPORTS: 'portal_reply_issue_reports',
+  /** Issue report create/update/delete — placeholders: the backend leaves these to the reporter. */
   PORTAL_CREATE_ISSUE_REPORT: 'portal_create_issue_report',
   PORTAL_UPDATE_ISSUE_REPORT: 'portal_update_issue_report',
   PORTAL_DELETE_ISSUE_REPORT: 'portal_delete_issue_report',
