@@ -106,11 +106,22 @@ export class AssetsService {
       );
   }
 
-  /** One preview surah's timings at one level, to highlight what is recited. The caller shows errors inline. */
-  getRecitationPreviewTimings(id: number | string, surah: number, level: TimingLevel) {
+  /**
+   * One preview surah's timings at one level, to highlight what is recited. `track` (the preview
+   * track's `track_id`) asks for the recording being played, even if the default changed since.
+   * The caller shows errors inline.
+   */
+  getRecitationPreviewTimings(
+    id: number | string,
+    surah: number,
+    level: TimingLevel,
+    track?: number
+  ) {
+    let params = new HttpParams().set('level', level);
+    if (track !== undefined) params = params.set('track', track);
     return this.http.get<RecitationPreviewTimings>(
       `${this.BASE_URL}/assets/${id}/recitation-preview/surahs/${surah}/timings/`,
-      { params: new HttpParams().set('level', level), context: callerShowsErrors() }
+      { params, context: callerShowsErrors() }
     );
   }
 
