@@ -65,15 +65,16 @@ export function authErrorInterceptor(
     return sentToken !== null && current !== null && current !== sentToken;
   };
 
+  // Only a public read is sent again under the newer session: another request was the
+  // previous account's action, which the newer one did not ask for, so it fails as it came.
   const retryUnderCurrentSession = (err: HttpErrorResponse): Observable<HttpEvent<unknown>> => {
+    if (!isPublicAnonymousCmsRead(req.url, req.method)) {
+      return throwError(() => err);
+    }
     const current = tokenStore.getSessionToken();
-    if (current) {
-      return retryWithSessionToken(req, next, current);
-    }
-    if (isPublicAnonymousCmsRead(req.url, req.method)) {
-      return retryWithoutSessionToken(req, next);
-    }
-    return throwError(() => err);
+    return current
+      ? retryWithSessionToken(req, next, current)
+      : retryWithoutSessionToken(req, next);
   };
 
   const clearStaleAndMaybeRetry = (err: HttpErrorResponse): Observable<HttpEvent<unknown>> => {
