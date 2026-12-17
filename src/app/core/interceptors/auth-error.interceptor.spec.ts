@@ -175,6 +175,7 @@ describe('authErrorInterceptor', () => {
         expect(authMock.sessionRecheckAfter401).toHaveBeenCalled();
         expect(authMock.invalidateClientAuthAndGoLogin).toHaveBeenCalledWith({
           sessionExpired: true,
+          wasSignedIn: true,
         });
         expect(authMock.clearStaleClientSession).not.toHaveBeenCalled();
         done();
