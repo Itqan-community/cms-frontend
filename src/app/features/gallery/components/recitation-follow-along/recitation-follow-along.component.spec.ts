@@ -2,6 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { provideIcons } from '@ng-icons/core';
+import { lucideChevronLeft, lucideChevronRight } from '@ng-icons/lucide';
 import { TranslateModule } from '@ngx-translate/core';
 import type { QvpLitePage, QvpLiteWord } from '@quran.ws/engine/lite';
 import { Observable, of, throwError } from 'rxjs';
@@ -139,6 +141,7 @@ describe('RecitationFollowAlongComponent', () => {
     await TestBed.configureTestingModule({
       imports: [RecitationFollowAlongComponent, TranslateModule.forRoot()],
       providers: [
+        provideIcons({ lucideChevronLeft, lucideChevronRight }),
         provideHttpClient(),
         provideHttpClientTesting(),
         provideNoopAnimations(),
