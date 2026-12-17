@@ -223,6 +223,14 @@ export class RecitationFollowAlongComponent {
     computation: () => 0,
   });
   readonly pageNumber = computed(() => this.pageList()[this.pageIndex()] ?? null);
+  /**
+   * Whether the page follows the recitation. Turning by hand stops it, so the reader can look
+   * ahead; clicking a word, or the recitation reaching the page shown, starts it again.
+   */
+  private readonly following = linkedSignal(() => {
+    this.surahNumber();
+    return true;
+  });
   readonly pageLabel = computed(() => {
     const page = this.pageNumber();
     return page === null ? '' : toArabicDigits(page);
@@ -382,13 +390,19 @@ export class RecitationFollowAlongComponent {
 
   turn(step: number): void {
     const next = this.pageIndex() + step;
-    if (next >= 0 && next < this.pageList().length) this.pageIndex.set(next);
+    if (next >= 0 && next < this.pageList().length) {
+      this.pageIndex.set(next);
+      this.following.set(false);
+    }
   }
 
   /** Plays from where word `id` is first recited; nothing for an untimed word. */
   jump(id: string | null): void {
     const start = id === null ? undefined : this.startByWord().get(id);
-    if (start !== undefined) this.seek.emit(start);
+    if (start !== undefined) {
+      this.following.set(true);
+      this.seek.emit(start);
+    }
   }
 
   /** Plays an ayah from its first timed word (keyboard access). */
@@ -440,7 +454,11 @@ export class RecitationFollowAlongComponent {
     const list = this.pageList();
     const holds = (n: number) => this.idsByPage().get(n)?.includes(id) ?? false;
     const current = this.pageNumber();
-    if (current !== null && holds(current)) return;
+    if (current !== null && holds(current)) {
+      this.following.set(true);
+      return;
+    }
+    if (!this.following()) return;
     const found = list.find(holds);
     if (found !== undefined) {
       this.pageIndex.set(list.indexOf(found));
