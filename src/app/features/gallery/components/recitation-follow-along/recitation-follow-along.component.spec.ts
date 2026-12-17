@@ -3,16 +3,55 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { TranslateModule } from '@ngx-translate/core';
+import type { QvpLitePage, QvpLiteWord } from '@quran.ws/engine/lite';
+import { Observable, of, throwError } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import type { TimingLevel } from '../../../../shared/components/timing-level-badge/timing-level-badge.component';
 import type { RecitationPreviewTimings, TimingEntry } from '../../models/assets.model';
-import { RecitationFollowAlongComponent, activeEntry } from './recitation-follow-along.component';
+import {
+  MushafPagesService,
+  type MushafPage,
+  type MushafPageRange,
+} from '../../services/mushaf-pages.service';
+import {
+  RecitationFollowAlongComponent,
+  activeEntry,
+  wordAt,
+} from './recitation-follow-along.component';
 
 const URL = `${environment.API_BASE_URL}/assets/9/recitation-preview/surahs/1/timings/`;
 const AYAHS = [
-  { ayah_key: '1:1', text: 'بسم الله' },
-  { ayah_key: '1:2', text: 'الحمد لله' },
+  { ayah_key: '1:1', text: 'بِسۡمِ ٱللَّهِ' },
+  { ayah_key: '1:2', text: 'ٱلۡحَمۡدُ لِلَّهِ' },
 ];
+
+/**
+ * A printed page holding the given `[surah, ayah, word, text]`, each word 20 units wide on one
+ * line, with its ink from 100 units down (as on the opening pages).
+ */
+function page(number: number, words: [number, number, number, string][]): MushafPage {
+  const records: QvpLiteWord[] = words.map(([surah, ayah, word, text], index) => ({
+    index,
+    surah,
+    ayah,
+    word,
+    text,
+    lineIndex: 0,
+    box: [300 - 20 * (index + 1), 110, 300 - 20 * index, 130],
+  }));
+  const page = {
+    width: 345,
+    height: 550,
+    number,
+    words: records,
+    draw: () => undefined,
+    drawWords: jasmine.createSpy('drawWords'),
+    drawDecorations: () => undefined,
+    hitTest: (x: number, y: number) =>
+      records.find(({ box: [x0, y0, x1, y1] }) => x >= x0 && x <= x1 && y >= y0 && y <= y1) ?? null,
+  } as unknown as QvpLitePage;
+  return { page, top: 100, bottom: 200 };
+}
 
 describe('activeEntry', () => {
   const entries: TimingEntry[] = [
@@ -30,13 +69,44 @@ describe('activeEntry', () => {
   });
 });
 
+describe('wordAt', () => {
+  // Words 20 units wide from x=300 leftwards, on a line from y=110 to 130.
+  const { page: printed } = page(1, [
+    [1, 1, 1, 'بِسْمِ'],
+    [1, 1, 2, 'ٱللَّهِ'],
+  ]);
+
+  it('finds the word under the point, or the nearest on its line when the point is just beside one', () => {
+    // Arrange / Act / Assert
+    expect(wordAt(printed, 290, 120)?.word).toBe(1);
+    expect(wordAt(printed, 304, 120)?.word).toBe(1);
+    expect(wordAt(printed, 255, 120)?.word).toBe(2);
+  });
+
+  it('finds nothing far from any word or off the line', () => {
+    // Arrange / Act / Assert
+    expect(wordAt(printed, 200, 120)).toBeNull();
+    expect(wordAt(printed, 290, 140)).toBeNull();
+  });
+});
+
 describe('RecitationFollowAlongComponent', () => {
   let httpMock: HttpTestingController;
+  let ranges: Observable<MushafPageRange[]>;
+  let pages: Record<number, MushafPage>;
+
+  const PAGE_1 = page(1, [
+    [1, 1, 1, 'بِسْمِ'],
+    [1, 1, 2, 'ٱللَّهِ'],
+    [1, 2, 1, 'ٱلْحَمْدُ'],
+  ]);
+  const PAGE_2 = page(2, [[1, 2, 2, 'لِلَّهِ']]);
 
   function render(levels: TimingLevel[], positionMs = 0) {
     const fixture = TestBed.createComponent(RecitationFollowAlongComponent);
     fixture.componentRef.setInput('assetId', 9);
     fixture.componentRef.setInput('surahNumber', 1);
+    fixture.componentRef.setInput('surahName', 'الفاتحة');
     fixture.componentRef.setInput('levels', levels);
     fixture.componentRef.setInput('positionMs', positionMs);
     fixture.detectChanges();
@@ -57,23 +127,30 @@ describe('RecitationFollowAlongComponent', () => {
   }
 
   beforeEach(async () => {
+    ranges = of([
+      { page: 1, first: 1001, last: 1002 },
+      { page: 2, first: 1002, last: 1002 },
+    ]);
+    pages = { 1: PAGE_1, 2: PAGE_2 };
+    const service: Partial<MushafPagesService> = {
+      surahPages: () => ranges,
+      page: (n: number) => (pages[n] ? of(pages[n]) : throwError(() => new Error('404'))),
+    };
     await TestBed.configureTestingModule({
       imports: [RecitationFollowAlongComponent, TranslateModule.forRoot()],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideNoopAnimations()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAnimations(),
+        { provide: MushafPagesService, useValue: service },
+      ],
     }).compileComponents();
     httpMock = TestBed.inject(HttpTestingController);
   });
 
   afterEach(() => httpMock.verify());
 
-  /** Ids of the highlighted words, in reading order. */
-  function activeWords(fixture: { nativeElement: unknown }): (string | null)[] {
-    return Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('.follow-along__word.is-active')
-    ).map((el) => el.getAttribute('data-word'));
-  }
-
-  it('starts on the finest level and highlights the written words a timed segment covers', () => {
+  it('starts on the finest level and follows the words a timed segment covers, repetitions included', () => {
     // Arrange: 1:1's two words, the second recited again (a restart), then 1:2 as one segment
     const fixture = render(['ayah', 'word'], 1300);
     const word = (
@@ -84,13 +161,10 @@ describe('RecitationFollowAlongComponent', () => {
       end_ms: number
     ) => ({
       ayah_key: ayah,
-      order: 1,
       position,
       end_position: end,
-      text: '',
       start_ms,
       end_ms,
-      repetition_type: null,
     });
 
     // Act
@@ -104,35 +178,14 @@ describe('RecitationFollowAlongComponent', () => {
     });
     fixture.detectChanges();
 
-    // Assert: the repetition lights the word where it is written
-    expect(activeWords(fixture)).toEqual(['1:1#2']);
+    // Assert
+    expect(fixture.componentInstance.activeWords()).toEqual(['1:1#2']);
     fixture.componentRef.setInput('positionMs', 2500);
     fixture.detectChanges();
-    expect(activeWords(fixture)).toEqual(['1:2#1', '1:2#2']);
-    const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelectorAll('.follow-along__gap.is-active').length).toBe(1);
-    expect(element.textContent).toContain('الحمد');
+    expect(fixture.componentInstance.activeWords()).toEqual(['1:2#1', '1:2#2']);
   });
 
-  it('highlights the whole ayah at ayah level', () => {
-    // Arrange
-    const fixture = render(['ayah'], 1500);
-
-    // Act
-    flush('ayah', {
-      levels: ['ayah'],
-      entries: [
-        { ayah_key: '1:1', start_ms: 0, end_ms: 1000 },
-        { ayah_key: '1:2', start_ms: 1000, end_ms: 2000 },
-      ],
-    });
-    fixture.detectChanges();
-
-    // Assert
-    expect(activeWords(fixture)).toEqual(['1:2#1', '1:2#2']);
-  });
-
-  it('highlights a sentence across ayahs from its first word to its last', () => {
+  it('follows the whole ayah at ayah level and a sentence across ayahs at sentence level', () => {
     // Arrange
     const fixture = render(['ayah', 'sentence'], 100);
 
@@ -152,48 +205,63 @@ describe('RecitationFollowAlongComponent', () => {
       ],
     });
     fixture.detectChanges();
-
-    // Assert
-    expect(activeWords(fixture)).toEqual(['1:1#2', '1:2#1']);
-  });
-
-  it('highlights nothing while an entry that could not be placed is recited', () => {
-    // Arrange
-    const fixture = render(['word'], 100);
-
-    // Act
-    flush('word', {
-      levels: ['word'],
-      entries: [{ ayah_key: '1:1', position: null, end_position: null, start_ms: 0, end_ms: 500 }],
+    const sentence = fixture.componentInstance.activeWords();
+    fixture.componentInstance.level.set('ayah');
+    fixture.detectChanges();
+    flush('ayah', {
+      levels: ['ayah', 'sentence'],
+      entries: [{ ayah_key: '1:2', start_ms: 0, end_ms: 900 }],
     });
     fixture.detectChanges();
 
     // Assert
-    expect(activeWords(fixture)).toEqual([]);
+    expect(sentence).toEqual(['1:1#2', '1:2#1']);
+    expect(fixture.componentInstance.activeWords()).toEqual(['1:2#1', '1:2#2']);
   });
 
-  it("shows the backend's message when the timings cannot be loaded", () => {
-    // Arrange
-    const fixture = render(['ayah']);
+  it('matches each printed word of the surah to our text and turns to the page being recited', () => {
+    // Arrange: 1:2's second word is on page 2
+    const fixture = render(['word'], 0);
+    flush('word', {
+      levels: ['word'],
+      entries: [
+        { ayah_key: '1:1', position: 1, end_position: 1, start_ms: 0, end_ms: 500 },
+        { ayah_key: '1:2', position: 2, end_position: 2, start_ms: 2000, end_ms: 2500 },
+      ],
+    });
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
 
     // Act
-    httpMock
-      .expectOne((req) => req.url === URL)
-      .flush(
-        {
-          error_name: 'timing_level_not_found',
-          message: 'This surah has no timings at this level (ayah).',
-        },
-        { status: 404, statusText: 'Not Found' }
-      );
+    fixture.componentRef.setInput('positionMs', 2200);
+    fixture.detectChanges();
     fixture.detectChanges();
 
     // Assert
-    const alert = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
-    expect(alert?.textContent).toContain('This surah has no timings at this level (ayah).');
+    expect(component.idsByPage().get(1)).toEqual(['1:1#1', '1:1#2', '1:2#1']);
+    expect(component.pageNumber()).toBe(2);
+    expect(component.idsByPage().get(2)).toEqual(['1:2#2']);
   });
 
-  it('asks the player to jump to where a clicked word or an ayah number is first recited', () => {
+  it('turns pages by hand within the surah', () => {
+    // Arrange
+    const fixture = render(['word']);
+    flush('word', { levels: ['word'] });
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    // Act
+    component.turn(1);
+    component.turn(1);
+    const last = component.pageNumber();
+    component.turn(-1);
+
+    // Assert
+    expect(last).toBe(2);
+    expect(component.pageNumber()).toBe(1);
+  });
+
+  it('asks the player to jump to where a clicked word or a keyboard ayah button is first recited', async () => {
     // Arrange: 1:1's first word is timed twice (a restart); 1:2 is untimed
     const fixture = render(['word']);
     flush('word', {
@@ -205,32 +273,63 @@ describe('RecitationFollowAlongComponent', () => {
       ],
     });
     fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve, 50)); // the canvas learns its width
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
     const seeks: number[] = [];
-    fixture.componentInstance.seek.subscribe((ms) => seeks.push(ms));
-    const element = fixture.nativeElement as HTMLElement;
-    const numbers = element.querySelectorAll<HTMLElement>('.follow-along__number');
+    component.seek.subscribe((ms) => seeks.push(ms));
+    // The page fills the panel up to 720 px, within the screen's height; its ink band is 100 units.
+    const host = (fixture.nativeElement as HTMLElement).getBoundingClientRect().width;
+    const scale = Math.min(
+      (Math.min(host, 720) - 24) / 345,
+      (Math.max(window.innerHeight - 160, 360) - 24) / 100
+    );
+    const at = (word: number) => 12 + (300 - 20 * word - 10) * scale; // a word's centre, in CSS px
+    const y = 12 + 20 * scale;
 
     // Act
-    element.querySelector<HTMLElement>('[data-word="1:1#2"]')!.click();
-    element.querySelector<HTMLElement>('[data-word="1:1#1"]')!.click();
-    element.querySelector<HTMLElement>('[data-word="1:2#1"]')!.click();
-    numbers[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-    numbers[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    component.jump(component.idAt(at(1), y)); // 1:1 word 2
+    component.jump(component.idAt(at(0), y)); // 1:1 word 1
+    component.jump(component.idAt(at(2), y)); // 1:2, untimed
+    const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+      '.follow-along__ayahs button'
+    );
+    buttons[0].click();
+    buttons[1].click();
 
-    // Assert: untimed 1:2 asks for nothing
+    // Assert
     expect(seeks).toEqual([800, 400, 400]);
   });
 
-  it('keeps each ayah-end marker on the line of its last word', () => {
+  it("shows the backend's message when the timings cannot be loaded", () => {
     // Arrange
     const fixture = render(['ayah']);
 
     // Act
-    flush('ayah', { levels: ['ayah'], entries: [] });
+    httpMock
+      .expectOne((req) => req.url === URL)
+      .flush(
+        { error_name: 'timing_level_not_found', message: 'No timings at this level.' },
+        { status: 404, statusText: 'Not Found' }
+      );
     fixture.detectChanges();
 
     // Assert
-    const number = (fixture.nativeElement as HTMLElement).querySelector('.follow-along__number')!;
-    expect(number.previousElementSibling?.textContent).toBe('\u00a0');
+    const alert = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain('No timings at this level.');
+  });
+
+  it('says so when the mushaf page cannot be loaded', () => {
+    // Arrange
+    pages = {};
+    const fixture = render(['ayah']);
+
+    // Act
+    flush('ayah', { levels: ['ayah'] });
+    fixture.detectChanges();
+
+    // Assert
+    const alert = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain('GALLERY.FOLLOW_ALONG.PAGE_ERROR');
   });
 });
