@@ -7,9 +7,10 @@ import {
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ALLAUTH_REAUTHENTICATE_URL } from '../auth/headless/allauth-auth.hooks';
+import { AllauthAuthChangeBus } from '../auth/headless/allauth-auth-change.bus';
 import { HeadlessAppTokenService } from '../auth/headless/headless-app-token.service';
 import { AuthService } from '../auth/services/auth.service';
 import { authErrorInterceptor } from './auth-error.interceptor';
@@ -182,6 +183,80 @@ describe('authErrorInterceptor', () => {
 
     const r1 = httpMock.expectOne(profileUrl);
     r1.flush({ message: 'unauth' }, { status: 401, statusText: 'Unauthorized' });
+  });
+
+  it('on 401 to public assets whose session was replaced during the recheck, keeps the new sign-in', (done) => {
+    authMock.canActivateAsLoggedIn.and.returnValue(true);
+    const tokens = TestBed.inject(HeadlessAppTokenService);
+    tokens.setSessionToken('old-token');
+    const recheck = new Subject<boolean>();
+    authMock.sessionRecheckAfter401.and.returnValue(recheck);
+
+    http.get(assetsUrl).subscribe({
+      next: (body: unknown) => {
+        expect(body).toEqual({ results: [] });
+        expect(authMock.clearStaleClientSession).not.toHaveBeenCalled();
+        expect(tokens.getSessionToken()).toBe('new-token');
+        done();
+      },
+    });
+    httpMock
+      .expectOne(assetsUrl)
+      .flush({ message: 'unauth' }, { status: 401, statusText: 'Unauthorized' });
+    tokens.setSessionToken('new-token');
+    recheck.next(false);
+    recheck.complete();
+
+    const retry = httpMock.expectOne(assetsUrl);
+    expect(retry.request.headers.get('X-Session-Token')).toBe('new-token');
+    retry.flush({ results: [] });
+  });
+
+  it('on 401 to API profile whose session was replaced during the recheck, retries with the new one', (done) => {
+    authMock.canActivateAsLoggedIn.and.returnValue(true);
+    const tokens = TestBed.inject(HeadlessAppTokenService);
+    tokens.setSessionToken('old-token');
+    const recheck = new Subject<boolean>();
+    authMock.sessionRecheckAfter401.and.returnValue(recheck);
+
+    http.get(profileUrl).subscribe({
+      next: (body: unknown) => {
+        expect(body).toEqual({ ok: true });
+        expect(authMock.invalidateClientAuthAndGoLogin).not.toHaveBeenCalled();
+        done();
+      },
+    });
+    httpMock
+      .expectOne(profileUrl)
+      .flush({ message: 'unauth' }, { status: 401, statusText: 'Unauthorized' });
+    tokens.setSessionToken('new-token');
+    recheck.next(false);
+    recheck.complete();
+
+    const retry = httpMock.expectOne(profileUrl);
+    expect(retry.request.headers.get('X-Session-Token')).toBe('new-token');
+    retry.flush({ ok: true });
+  });
+
+  it('on an app session answer about a session replaced meanwhile, publishes nothing', (done) => {
+    const tokens = TestBed.inject(HeadlessAppTokenService);
+    const bus = TestBed.inject(AllauthAuthChangeBus);
+    const published = spyOn(bus, 'emit');
+    tokens.setSessionToken('old-token');
+
+    http.get(appSessionUrl).subscribe({
+      error: () => {
+        expect(published).not.toHaveBeenCalled();
+        expect(tokens.getSessionToken()).toBe('new-token');
+        done();
+      },
+    });
+    const probe = httpMock.expectOne(appSessionUrl);
+    tokens.setSessionToken('new-token');
+    probe.flush(
+      { status: 401, data: { flows: [] }, meta: { is_authenticated: false } },
+      { status: 401, statusText: 'Unauthorized' }
+    );
   });
 
   it('on 401 reauthentication body for account webauthn URL, does not navigate away', (done) => {
