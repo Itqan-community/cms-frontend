@@ -27,50 +27,6 @@
   gap: 8px;
 }
 
-.follow-along__turn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.follow-along__turn-button {
-  inline-size: 32px;
-  block-size: 32px;
-  border: 1px solid var(--color-primary-300);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--color-primary-700);
-  font-size: 1.25rem;
-  line-height: 1;
-  cursor: pointer;
-
-  // ‹ and › point the way pages turn in the interface's direction.
-  :host-context([dir='rtl']) & {
-    transform: scaleX(-1);
-  }
-
-  &:hover:not(:disabled) {
-    background: var(--color-primary-50);
-  }
-
-  &:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--color-primary-500);
-    outline-offset: 2px;
-  }
-}
-
-.follow-along__page-number {
-  min-inline-size: 2.5em;
-  text-align: center;
-  color: var(--color-text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-
 .follow-along__status {
   margin: 0;
   padding-block: 8px;
@@ -81,12 +37,57 @@
   }
 }
 
+// The page between its turn buttons, laid out left to right in any interface language.
+.follow-along__stage {
+  direction: ltr;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 8px;
+}
+
+// Tall buttons along the page's sides, like reaching for a page's edge.
+.follow-along__turn {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 44px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-primary-700);
+  font-size: 1.5rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: var(--color-primary-50);
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary-500);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 480px) {
+    inline-size: 32px;
+  }
+}
+
 // The sheet the printed page sits on.
 .follow-along__sheet {
   position: relative;
+  margin: 0;
   inline-size: fit-content;
+  min-inline-size: 0;
   max-inline-size: 100%;
-  margin-inline: auto;
   min-inline-size: 200px;
   min-block-size: 120px;
   border: 1px solid var(--color-border);
@@ -104,6 +105,14 @@
 
 .follow-along__canvas {
   display: block;
+}
+
+// The page number under the page, as a printed mushaf has it.
+.follow-along__page-number {
+  padding-block-end: 8px;
+  text-align: center;
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
 }
 
 // The keyboard's ayah buttons stay hidden until one has focus.

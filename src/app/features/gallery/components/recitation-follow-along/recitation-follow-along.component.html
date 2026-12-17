@@ -9,29 +9,6 @@
         (ngModelChange)="level.set($event)"
       ></nz-segmented>
     }
-    @if (pageList().length > 1) {
-      <div class="follow-along__turn">
-        <button
-          type="button"
-          class="follow-along__turn-button"
-          [disabled]="pageIndex() === 0"
-          [attr.aria-label]="'GALLERY.FOLLOW_ALONG.PREVIOUS_PAGE' | translate"
-          (click)="turn(-1)"
-        >
-          ‹
-        </button>
-        <span class="follow-along__page-number">{{ pageLabel() }}</span>
-        <button
-          type="button"
-          class="follow-along__turn-button"
-          [disabled]="pageIndex() === pageList().length - 1"
-          [attr.aria-label]="'GALLERY.FOLLOW_ALONG.NEXT_PAGE' | translate"
-          (click)="turn(1)"
-        >
-          ›
-        </button>
-      </div>
-    }
   </div>
 
   @switch (load().state) {
@@ -49,22 +26,55 @@
           {{ 'GALLERY.FOLLOW_ALONG.PAGE_ERROR' | translate }}
         </p>
       } @else {
-        <div class="follow-along__sheet">
-          @if (!pageShown()) {
-            <div class="follow-along__status"><nz-spin nzSimple nzSize="small" /></div>
+        <!--
+          A mushaf turns the same way in any interface language: the next page is on the left.
+          The stage is laid out left to right so the buttons keep those sides.
+        -->
+        <div class="follow-along__stage" [class.has-pages]="pageList().length > 1">
+          @if (pageList().length > 1) {
+            <button
+              type="button"
+              class="follow-along__turn follow-along__turn--next"
+              [disabled]="pageIndex() === pageList().length - 1"
+              [attr.aria-label]="'GALLERY.FOLLOW_ALONG.NEXT_PAGE' | translate"
+              (click)="turn(1)"
+            >
+              <ng-icon name="lucideChevronLeft" />
+            </button>
           }
-          <!-- Pointer users click words on the page; keyboard users have the ayah buttons below. -->
-          <canvas
-            #canvas
-            class="follow-along__canvas"
-            role="img"
-            [attr.aria-label]="
-              'GALLERY.FOLLOW_ALONG.PAGE_LABEL'
-                | translate: { page: pageLabel(), surah: surahName() }
-            "
-            (click)="onCanvasClick($event)"
-            (mousemove)="onCanvasMove($event)"
-          ></canvas>
+          <figure class="follow-along__sheet">
+            @if (!pageShown()) {
+              <div class="follow-along__status"><nz-spin nzSimple nzSize="small" /></div>
+            }
+            <!-- Pointer users click words on the page; keyboard users have the ayah buttons below. -->
+            <canvas
+              #canvas
+              class="follow-along__canvas"
+              role="img"
+              [attr.aria-label]="
+                'GALLERY.FOLLOW_ALONG.PAGE_LABEL'
+                  | translate: { page: pageLabel(), surah: surahName() }
+              "
+              (click)="onCanvasClick($event)"
+              (mousemove)="onCanvasMove($event)"
+            ></canvas>
+            @if (pageLabel()) {
+              <figcaption class="follow-along__page-number" aria-hidden="true">
+                {{ pageLabel() }}
+              </figcaption>
+            }
+          </figure>
+          @if (pageList().length > 1) {
+            <button
+              type="button"
+              class="follow-along__turn follow-along__turn--previous"
+              [disabled]="pageIndex() === 0"
+              [attr.aria-label]="'GALLERY.FOLLOW_ALONG.PREVIOUS_PAGE' | translate"
+              (click)="turn(-1)"
+            >
+              <ng-icon name="lucideChevronRight" />
+            </button>
+          }
         </div>
         <div class="follow-along__ayahs sr-only">
           @for (ayah of ayahButtons(); track ayah.key) {

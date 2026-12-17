@@ -15,6 +15,7 @@ import {
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { NgIcon } from '@ng-icons/core';
 import type { QvpLitePage, QvpLiteWord } from '@quran.ws/engine/lite';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NzSegmentedModule, type NzSegmentedOption } from 'ng-zorro-antd/segmented';
@@ -109,7 +110,12 @@ const PAD = 12;
 /** The widest a page is drawn, in CSS px. */
 const MAX_WIDTH = 720;
 /** Screen height kept free around a page (the level switch, a little of the player), in CSS px. */
-const SCREEN_ROOM = 160;
+const SCREEN_ROOM = 120;
+/** Width of a turn button and its gap beside the page, in CSS px (narrower on phones). */
+const TURN_ROOM = 44 + 8;
+const TURN_ROOM_NARROW = 32 + 8;
+/** Where the turn buttons narrow; the same breakpoint as the stylesheet. */
+const NARROW = '(max-width: 480px)';
 /** The smallest a page's height is fitted to, in CSS px, on a short screen. */
 const MIN_HEIGHT = 360;
 
@@ -124,7 +130,7 @@ const MIN_HEIGHT = 360;
 @Component({
   selector: 'app-recitation-follow-along',
   standalone: true,
-  imports: [FormsModule, NzSegmentedModule, NzSpinModule, TranslateModule],
+  imports: [FormsModule, NgIcon, NzSegmentedModule, NzSpinModule, TranslateModule],
   templateUrl: './recitation-follow-along.component.html',
   styleUrl: './recitation-follow-along.component.less',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -331,7 +337,7 @@ export class RecitationFollowAlongComponent {
     this.ayahs().map((a) => ({ key: a.key, label: toArabicDigits(a.number) }))
   );
 
-  private readonly size = signal({ width: 0, height: 0, dpr: 1 });
+  private readonly size = signal({ width: 0, height: 0, narrow: false, dpr: 1 });
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -361,6 +367,7 @@ export class RecitationFollowAlongComponent {
         this.size.set({
           width: Math.floor(this.host.nativeElement.getBoundingClientRect().width),
           height: window.innerHeight,
+          narrow: window.matchMedia(NARROW).matches,
           dpr: window.devicePixelRatio || 1,
         });
       const observer = new ResizeObserver(measure);
@@ -451,8 +458,13 @@ export class RecitationFollowAlongComponent {
    * page fills the panel's width (up to `MAX_WIDTH`) but stays within the screen's height, so a
    * whole page is in view; a short page (the opening ones) gets the full width.
    */
-  private fit({ page, top, bottom }: MushafPage, screen: { width: number; height: number }) {
-    const byWidth = Math.max(0, Math.min(screen.width, MAX_WIDTH) - 2 * PAD) / page.width;
+  private fit(
+    { page, top, bottom }: MushafPage,
+    screen: { width: number; height: number; narrow: boolean }
+  ) {
+    const sides =
+      this.pageList().length > 1 ? 2 * (screen.narrow ? TURN_ROOM_NARROW : TURN_ROOM) : 0;
+    const byWidth = Math.max(0, Math.min(screen.width - sides, MAX_WIDTH) - 2 * PAD) / page.width;
     const tallest = Math.max(screen.height - SCREEN_ROOM, MIN_HEIGHT) - 2 * PAD;
     const scale = Math.min(byWidth, tallest / (bottom - top));
     const width = Math.ceil(page.width * scale + 2 * PAD);
@@ -469,7 +481,7 @@ export class RecitationFollowAlongComponent {
     canvas: HTMLCanvasElement | undefined,
     number: number | null,
     active: readonly string[],
-    size: { width: number; height: number; dpr: number }
+    size: { width: number; height: number; narrow: boolean; dpr: number }
   ): void {
     const shown = number === null ? undefined : this.loaded().get(number);
     if (!canvas || !shown || number === null || size.width <= 0) return;
