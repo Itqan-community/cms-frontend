@@ -62,6 +62,16 @@ export class IssueDetailComponent implements OnInit {
   });
 
   /**
+   * Whether the issues list is open to the viewer (staff, or PORTAL_VIEW_ISSUE_REPORTS). A reporter
+   * without it reaches only their own reports, so the page offers no way back to the list.
+   */
+  readonly canViewList = computed(
+    () =>
+      this.adminAuth.isStaff() ||
+      this.adminAuth.hasPermission(PORTAL_PERMISSIONS.PORTAL_VIEW_ISSUE_REPORTS)
+  );
+
+  /**
    * Whether the comment box shows: with PORTAL_REPLY_ISSUE_REPORTS (staff always), or on the
    * viewer's own report, as the backend allows.
    */
@@ -155,7 +165,7 @@ export class IssueDetailComponent implements OnInit {
         this.issuesService.delete(this.issueId).subscribe({
           next: () => {
             this.message.success(this.translate.instant('ADMIN.ISSUES.MESSAGES.DELETE_SUCCESS'));
-            void this.router.navigate(['/admin/issues']);
+            void this.router.navigate([this.canViewList() ? '/admin/issues' : '/admin']);
           },
           error: () => {
             this.message.error(this.translate.instant('ADMIN.ISSUES.MESSAGES.DELETE_ERROR'));
