@@ -434,12 +434,15 @@ describe('IssueFormComponent', () => {
       );
     });
 
-    it('keeps them for staff', () => {
+    it('drops them for staff without the view right, as the list guard turns staff away too', () => {
       // Arrange
       isStaff.set(true);
 
       // Act & Assert
-      expect(listLinks()).toBe(1);
+      expect(listLinks()).toBe(0);
+      expect(TestBed.createComponent(IssueFormComponent).componentInstance.cancelLink()).toBe(
+        '/admin'
+      );
     });
 
     it('drops the back link and cancels a new report to home without the view right', () => {

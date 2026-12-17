@@ -224,13 +224,32 @@ describe('IssueDetailComponent', () => {
       expect(listLinks()).toBe(0);
     });
 
-    it('keeps them for staff', () => {
+    it('hides them from staff without the view right, as the list guard turns staff away too', () => {
       // Arrange
       permissions = [];
       staff = true;
 
       // Act & Assert
-      expect(listLinks()).toBe(2);
+      expect(listLinks()).toBe(0);
+    });
+
+    it('leaves a deleted report for home when staff lack the view right', () => {
+      // Arrange
+      permissions = [];
+      staff = true;
+      TestBed.overrideProvider(NzModalService, {
+        useValue: { confirm: (options: { nzOnOk: () => void }) => options.nzOnOk() },
+      });
+      TestBed.overrideProvider(NzMessageService, { useValue: { success: () => void 0 } });
+      const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+      const fixture = TestBed.createComponent(IssueDetailComponent);
+      fixture.detectChanges();
+
+      // Act
+      fixture.componentInstance.onDelete();
+
+      // Assert
+      expect(navigate).toHaveBeenCalledOnceWith(['/admin']);
     });
 
     it('hides them on the not-found page without the view right', () => {
