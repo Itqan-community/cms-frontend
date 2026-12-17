@@ -337,14 +337,12 @@ describe('RecitationFollowAlongComponent', () => {
     const component = fixture.componentInstance;
     const seeks: number[] = [];
     component.seek.subscribe((ms) => seeks.push(ms));
-    // The page fills the panel up to 720 px, within the screen's height; its ink band is 100 units.
-    const host = (fixture.nativeElement as HTMLElement).getBoundingClientRect().width;
-    const scale = Math.min(
-      (Math.min(host, 720) - 24) / 345,
-      (Math.max(window.innerHeight - 160, 360) - 24) / 100
-    );
+    // Read the scale off the drawn canvas: the page is 345 units wide plus 12 px each side,
+    // and its ink band starts 100 units down.
+    const canvas = (fixture.nativeElement as HTMLElement).querySelector('canvas')!;
+    const scale = (parseFloat(canvas.style.width) - 24) / 345;
     const at = (word: number) => 12 + (300 - 20 * word - 10) * scale; // a word's centre, in CSS px
-    const y = 12 + 20 * scale;
+    const y = 12 + (120 - 100) * scale;
 
     // Act
     component.jump(component.idAt(at(1), y)); // 1:1 word 2
