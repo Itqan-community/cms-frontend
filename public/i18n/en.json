@@ -642,8 +642,11 @@
       "LEVEL_SENTENCE": "Sentence",
       "LEVEL_WORD": "Word",
       "LOAD_ERROR": "The surah's text could not be loaded.",
-      "JUMP": "Play from here",
-      "JUMP_AYAH": "Play ayah {{number}}"
+      "JUMP_AYAH": "Play ayah {{number}}",
+      "PREVIOUS_PAGE": "Previous page",
+      "NEXT_PAGE": "Next page",
+      "PAGE_LABEL": "Page {{page}} of the mushaf, Surah {{surah}}",
+      "PAGE_ERROR": "The mushaf page could not be loaded."
     },
     "FONT_PREVIEW": {
       "TITLE": "Font preview"
