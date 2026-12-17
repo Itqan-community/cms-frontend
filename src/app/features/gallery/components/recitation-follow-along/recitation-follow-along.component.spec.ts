@@ -430,17 +430,25 @@ describe('RecitationFollowAlongComponent', () => {
     expect(alert?.textContent).toContain('No timings at this level.');
   });
 
-  it('says so when the mushaf page cannot be loaded', () => {
+  it('says so when the mushaf page cannot be loaded, keeps the page turns, and tries again', () => {
     // Arrange
     pages = {};
     const fixture = render(['ayah']);
-
-    // Act
+    const element = fixture.nativeElement as HTMLElement;
     flush('ayah', { levels: ['ayah'] });
+    fixture.detectChanges();
+    const alert = element.querySelector('[role="alert"]')?.textContent ?? '';
+    const turns = element.querySelectorAll('.follow-along__turn').length;
+
+    // Act: the page loads on the next try
+    pages = { 1: PAGE_1, 2: PAGE_2 };
+    element.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
     fixture.detectChanges();
 
     // Assert
-    const alert = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
-    expect(alert?.textContent).toContain('GALLERY.FOLLOW_ALONG.PAGE_ERROR');
+    expect(alert).toContain('GALLERY.FOLLOW_ALONG.PAGE_ERROR');
+    expect(turns).toBe(2);
+    expect(element.querySelector('[role="alert"]')).toBeNull();
+    expect(fixture.componentInstance.pageShown()).toBeTrue();
   });
 });
