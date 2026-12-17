@@ -6,8 +6,18 @@ import { TranslateModule } from '@ngx-translate/core';
 import type { GridApi, IGetRowsParams } from 'ag-grid-community';
 
 import { AssetContentGridComponent } from './asset-content-grid.component';
+import { AdminAuthService } from '../../services/admin-auth.service';
 import { LastActiveLanguageService } from '../../services/last-active-language.service';
 import type { ContentDraftVersion } from '../../models/asset-content.models';
+
+/**
+ * No one signed in. The real service restores a user from localStorage, which another spec
+ * may have left signed in with permissions; the grid would then also ask for issue reports.
+ */
+const ANONYMOUS = {
+  provide: AdminAuthService,
+  useValue: { hasPermission: () => false, isStaff: () => false, currentUser: () => null },
+};
 
 /**
  * `versionId` is not a real input on `AssetContentGridComponent` — the draft
@@ -56,7 +66,12 @@ describe('AssetContentGridComponent word datasource', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AssetContentGridComponent, TranslateModule.forRoot()],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideNoopAnimations()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAnimations(),
+        ANONYMOUS,
+      ],
     }).compileComponents();
     httpMock = TestBed.inject(HttpTestingController);
   });
@@ -388,6 +403,7 @@ describe('AssetContentGridComponent opening', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideNoopAnimations(),
+        ANONYMOUS,
         {
           provide: LastActiveLanguageService,
           useValue: { get: () => remembered, set: () => void 0 },
