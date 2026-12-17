@@ -2,7 +2,7 @@
   <header class="ayah-list__head">
     <h2 class="ayah-list__title">{{ 'ADMIN.AUDIO.TIMESTAMPS.AYAH_LIST' | translate }}</h2>
     <span class="ayah-list__filters" role="group">
-      @for (f of filters; track f) {
+      @for (f of filters(); track f) {
         <button
           nz-button
           nzSize="small"

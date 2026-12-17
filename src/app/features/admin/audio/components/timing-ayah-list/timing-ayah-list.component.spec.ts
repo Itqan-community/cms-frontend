@@ -69,6 +69,21 @@ describe('TimingAyahListComponent', () => {
     expect(fixture.componentInstance.visibleRows().map((r) => r.ayah.ayahKey)).toEqual(['2:2']);
   });
 
+  it('offers the reports filter only when reports are shown', async () => {
+    const filterLabels = () =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.ayah-list__filters button')
+      ).map((b) => b.textContent?.trim());
+    await render([row(1)]);
+    expect(filterLabels()).toContain('ADMIN.AUDIO.TIMESTAMPS.LIST.issues');
+
+    fixture.componentRef.setInput('showReports', false);
+    fixture.detectChanges();
+
+    expect(filterLabels()).not.toContain('ADMIN.AUDIO.TIMESTAMPS.LIST.issues');
+    expect(filterLabels().length).toBe(4);
+  });
+
   it('a row with open reports shows how many', async () => {
     await render([row(1), { ...row(2), openIssues: 2 }]);
 
