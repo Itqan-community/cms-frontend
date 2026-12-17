@@ -140,6 +140,47 @@ describe('AssetRecitationPreviewComponent', () => {
     expect(fixture.componentInstance.positionMs()).toBe(2500);
   });
 
+  it('drops a jump still waiting to load when another player starts', () => {
+    // Arrange: a jump on the first player, still loading, then the reader starts the second
+    const fixture = render();
+    httpMock.expectOne(url).flush(PREVIEW);
+    fixture.detectChanges();
+    flushTimings();
+    const [first, second] = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('audio')
+    );
+    spyOn(first, 'load');
+    spyOn(first, 'play').and.returnValue(Promise.resolve());
+    fixture.componentInstance.seekTo(first, 2500);
+
+    // Act
+    second.dispatchEvent(new Event('play'));
+    first.dispatchEvent(new Event('loadedmetadata'));
+
+    // Assert
+    expect(first.play).not.toHaveBeenCalled();
+  });
+
+  it('drops a jump still waiting to load when a newer jump replaces it', () => {
+    // Arrange
+    const fixture = render();
+    httpMock.expectOne(url).flush(PREVIEW);
+    fixture.detectChanges();
+    flushTimings();
+    const audio = (fixture.nativeElement as HTMLElement).querySelector('audio')!;
+    spyOn(audio, 'load');
+    const play = spyOn(audio, 'play').and.returnValue(Promise.resolve());
+    fixture.componentInstance.seekTo(audio, 2500);
+
+    // Act
+    fixture.componentInstance.seekTo(audio, 4000);
+    audio.dispatchEvent(new Event('loadedmetadata'));
+
+    // Assert: played once, from the newer position
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.positionMs()).toBe(4000);
+  });
+
   it('jumps at once when the audio is already loaded', () => {
     // Arrange
     const fixture = render();
