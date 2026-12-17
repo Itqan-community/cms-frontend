@@ -103,12 +103,47 @@ export interface AssetFileStructure {
 /** A recitation's first tracks, to play on its gallery page. */
 export interface RecitationPreview {
   tracks: {
+    /** The recording, sent back to ask for its timings (absent from older backends). */
+    track_id?: number;
     surah_number: number;
     surah_name: string;
     surah_name_en: string;
     audio_url: string;
     duration_ms: number;
+    /** Timing levels this surah has, coarsest first; empty without timings. */
+    timing_levels: TimingLevel[];
   }[];
+}
+
+/** One timed unit of a preview surah. Word entries carry `ayah_key` + `position` (the word's
+ *  place in the ayah's text) and `repetition_type` when recited again; sentence entries carry
+ *  their ayah range. All are in play order. */
+export interface TimingEntry {
+  start_ms: number;
+  end_ms: number;
+  ayah_key?: string;
+  order?: number;
+  /** Word: first written word covered (1-based in the ayah); null when it could not be placed. */
+  position?: number | null;
+  /** Word: last written word covered. Sentence: its last word, in `end_ayah_key`. */
+  end_position?: number | null;
+  /** Fanar's Quran text of what the entry covers. */
+  text?: string;
+  repetition_type?: string | null;
+  index?: number;
+  start_ayah_key?: string;
+  /** Sentence: its first word, in `start_ayah_key`. */
+  start_position?: number | null;
+  end_ayah_key?: string;
+}
+
+/** A preview surah's timings at one level, with its ayahs' text. */
+export interface RecitationPreviewTimings {
+  surah_number: number;
+  level: TimingLevel;
+  levels: TimingLevel[];
+  entries: TimingEntry[];
+  ayahs: { ayah_key: string; text: string }[];
 }
 
 /** A font's file and Al-Fatiha's ayahs, to render in it on its gallery page. */

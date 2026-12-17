@@ -636,6 +636,19 @@
     "RECITATION_PREVIEW": {
       "TITLE": "Listen to a sample"
     },
+    "FOLLOW_ALONG": {
+      "LEVEL": "Highlight by",
+      "LEVEL_AYAH": "Ayah",
+      "LEVEL_SENTENCE": "Sentence",
+      "LEVEL_WORD": "Word",
+      "LOAD_ERROR": "The surah's text could not be loaded.",
+      "PREVIOUS_PAGE": "Previous page",
+      "NEXT_PAGE": "Next page",
+      "PAGE_LABEL": "Page {{page}} of the mushaf, Surah {{surah}}",
+      "PAGE_ERROR": "The mushaf page could not be loaded.",
+      "KEYS": "Use the arrow keys to move word by word, and Enter to play from a word.",
+      "WORD_FOCUS": "{{word}}, ayah {{ayah}}"
+    },
     "FONT_PREVIEW": {
       "TITLE": "Font preview"
     },
@@ -4114,6 +4127,10 @@
         "F7": {
           "H": "Ayah timings",
           "D": "Recitations with a timing for every ayah and several quality levels."
+        },
+        "FOLLOW_ALONG": {
+          "H": "Follow along, word by word",
+          "D": "Each word, sentence or ayah lights up as it is recited, in the gallery and through the API; tap one to play from there."
         },
         "TIMING_REVIEW": {
           "H": "Review ayah timings",

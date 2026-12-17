@@ -1,0 +1,128 @@
+// Colours the canvas reads (CSS variables, so the theme sets them).
+:host {
+  --follow-ink: var(--color-text-strong);
+  --follow-ornament: var(--color-primary-700);
+  --follow-band: var(--color-primary-300);
+  --follow-focus: var(--color-primary-700);
+
+  display: block;
+}
+
+// On the dark page the band needs a step more light to show under the pale ink.
+:host-context(html[data-theme='dark']) {
+  --follow-band: var(--color-primary-400);
+}
+
+.follow-along {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-block: 12px 4px;
+}
+
+.follow-along__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.follow-along__status {
+  margin: 0;
+  padding-block: 8px;
+  color: var(--admin-text-500);
+
+  &--error {
+    color: var(--color-red-600);
+  }
+}
+
+// The page between its turn buttons, laid out left to right in any interface language.
+.follow-along__stage {
+  direction: ltr;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 8px;
+}
+
+// Tall buttons along the page's sides, like reaching for a page's edge.
+.follow-along__turn {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 44px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-primary-700);
+  font-size: 1.5rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: var(--color-primary-50);
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary-500);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 480px) {
+    inline-size: 32px;
+  }
+}
+
+// The sheet the printed page sits on.
+.follow-along__sheet {
+  position: relative;
+  margin: 0;
+  inline-size: fit-content;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-inline-size: 200px;
+  min-block-size: 120px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+
+  .follow-along__status {
+    position: absolute;
+    inset-block-start: 16px;
+    inset-inline: 0;
+    text-align: center;
+
+    p {
+      margin: 0 0 8px;
+    }
+  }
+}
+
+.follow-along__canvas {
+  display: block;
+  border-radius: var(--radius-md);
+
+  // The ring is drawn on the page around the focused word; the canvas itself gets an outline.
+  &:focus-visible {
+    outline: 2px solid var(--color-primary-500);
+    outline-offset: 2px;
+  }
+}
+
+// The page number under the page, as a printed mushaf has it.
+.follow-along__page-number {
+  padding-block-end: 8px;
+  text-align: center;
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+}
