@@ -320,7 +320,7 @@ describe('RecitationFollowAlongComponent', () => {
     expect(component.pageNumber()).toBe(1);
   });
 
-  it('asks the player to jump to where a clicked word or a keyboard ayah button is first recited', async () => {
+  it('asks the player to jump to where a clicked word is first recited', async () => {
     // Arrange: 1:1's first word is timed twice (a restart); 1:2 is untimed
     const fixture = render(['word']);
     flush('word', {
@@ -348,14 +348,68 @@ describe('RecitationFollowAlongComponent', () => {
     component.jump(component.idAt(at(1), y)); // 1:1 word 2
     component.jump(component.idAt(at(0), y)); // 1:1 word 1
     component.jump(component.idAt(at(2), y)); // 1:2, untimed
-    const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
-      '.follow-along__ayahs button'
-    );
-    buttons[0].click();
-    buttons[1].click();
 
     // Assert
-    expect(seeks).toEqual([800, 400, 400]);
+    expect(seeks).toEqual([800, 400]);
+  });
+
+  it('lets the keyboard move word by word in reading order, play from a word and turn the page at its end', () => {
+    // Arrange: page 1 holds 1:1 (two words) and 1:2's first word; page 2 holds 1:2's second
+    const fixture = render(['word']);
+    flush('word', {
+      levels: ['word'],
+      entries: [
+        { ayah_key: '1:1', position: 1, end_position: 1, start_ms: 400, end_ms: 800 },
+        { ayah_key: '1:1', position: 2, end_position: 2, start_ms: 800, end_ms: 1200 },
+        { ayah_key: '1:2', position: 2, end_position: 2, start_ms: 2000, end_ms: 2500 },
+      ],
+    });
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const canvas = (fixture.nativeElement as HTMLElement).querySelector('canvas')!;
+    const seeks: number[] = [];
+    component.seek.subscribe((ms) => seeks.push(ms));
+    const press = (key: string) => {
+      canvas.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }));
+      fixture.detectChanges();
+    };
+
+    // Act
+    canvas.dispatchEvent(new FocusEvent('focus'));
+    fixture.detectChanges();
+    const first = component.focusedWord();
+    press('ArrowLeft'); // forward, in right-to-left reading
+    const second = component.focusedWord();
+    press('Enter');
+    press('End');
+    press('ArrowDown'); // past the page's last word
+    const turned = [component.pageNumber(), component.focusedWord()];
+    press('ArrowRight'); // back onto page 1's last word
+    const back = [component.pageNumber(), component.focusedWord()];
+
+    // Assert
+    expect([first, second]).toEqual(['1:1#1', '1:1#2']);
+    expect(seeks).toEqual([800]);
+    expect(turned).toEqual([2, '1:2#2']);
+    expect(back).toEqual([1, '1:2#1']);
+    expect(canvas.getAttribute('tabindex')).toBe('0');
+  });
+
+  it('announces the focused word and its ayah to screen readers', () => {
+    // Arrange
+    const fixture = render(['word']);
+    flush('word', { levels: ['word'] });
+    fixture.detectChanges();
+    const canvas = (fixture.nativeElement as HTMLElement).querySelector('canvas')!;
+
+    // Act
+    canvas.dispatchEvent(new FocusEvent('focus'));
+    fixture.detectChanges();
+
+    // Assert
+    const live = (fixture.nativeElement as HTMLElement).querySelector('[aria-live="polite"]');
+    expect(fixture.componentInstance.focusedLabel()).toBe('GALLERY.FOLLOW_ALONG.WORD_FOCUS');
+    expect(live?.textContent?.trim()).toBe('GALLERY.FOLLOW_ALONG.WORD_FOCUS');
   });
 
   it("shows the backend's message when the timings cannot be loaded", () => {
