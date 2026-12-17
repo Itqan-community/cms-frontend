@@ -55,12 +55,15 @@ export function authErrorInterceptor(
   const authBus = inject(AllauthAuthChangeBus);
   const hadSessionToken = !!tokenStore.getSessionToken();
   const wasLoggedIn = authService.canActivateAsLoggedIn();
-  // The session this request was sent with (set by appSessionTokenInterceptor). If the stored
-  // one differs when the answer comes, a sign-in or sign-out happened meanwhile (perhaps in
-  // another tab): the answer is about a session that is gone and must not change the new one.
+  // The session this request was sent with (set by appSessionTokenInterceptor). If another
+  // session is stored when the answer comes, a sign-in happened meanwhile (perhaps in another
+  // tab): the answer is about a session that is gone and must not change the new one. No
+  // session stored is not a replacement: a recheck that found this one ended cleared it.
   const sentToken = req.headers.get('X-Session-Token');
-  const sessionReplaced = (): boolean =>
-    sentToken !== null && tokenStore.getSessionToken() !== sentToken;
+  const sessionReplaced = (): boolean => {
+    const current = tokenStore.getSessionToken();
+    return sentToken !== null && current !== null && current !== sentToken;
+  };
 
   const retryUnderCurrentSession = (err: HttpErrorResponse): Observable<HttpEvent<unknown>> => {
     const current = tokenStore.getSessionToken();

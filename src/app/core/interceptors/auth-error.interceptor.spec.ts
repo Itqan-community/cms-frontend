@@ -239,6 +239,31 @@ describe('authErrorInterceptor', () => {
     retry.flush({ ok: true });
   });
 
+  it('on 401 to API profile after a recheck that ended and cleared the session, goes to login', (done) => {
+    authMock.canActivateAsLoggedIn.and.returnValue(true);
+    const tokens = TestBed.inject(HeadlessAppTokenService);
+    tokens.setSessionToken('session-x');
+    const recheck = new Subject<boolean>();
+    authMock.sessionRecheckAfter401.and.returnValue(recheck);
+
+    http.get(profileUrl).subscribe({
+      error: (err: HttpErrorResponse) => {
+        expect(err.status).toBe(401);
+        expect(authMock.invalidateClientAuthAndGoLogin).toHaveBeenCalledWith({
+          sessionExpired: true,
+          wasSignedIn: true,
+        });
+        done();
+      },
+    });
+    httpMock
+      .expectOne(profileUrl)
+      .flush({ message: 'unauth' }, { status: 401, statusText: 'Unauthorized' });
+    tokens.blockSessionCookieFallback();
+    recheck.next(false);
+    recheck.complete();
+  });
+
   it('on an app session answer about a session replaced meanwhile, publishes nothing', (done) => {
     const tokens = TestBed.inject(HeadlessAppTokenService);
     const bus = TestBed.inject(AllauthAuthChangeBus);
