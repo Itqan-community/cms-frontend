@@ -239,6 +239,25 @@ describe('authErrorInterceptor', () => {
     retry.flush({ ok: true });
   });
 
+  it('on 410 to app session about a session replaced meanwhile, clears nothing', (done) => {
+    authMock.canActivateAsLoggedIn.and.returnValue(true);
+    const tokens = TestBed.inject(HeadlessAppTokenService);
+    tokens.setSessionToken('old-token');
+
+    http.get(appSessionUrl).subscribe({
+      error: (err: HttpErrorResponse) => {
+        expect(err.status).toBe(410);
+        expect(authMock.invalidateClientAuthAndGoLogin).not.toHaveBeenCalled();
+        expect(authMock.clearStaleClientSession).not.toHaveBeenCalled();
+        expect(tokens.getSessionToken()).toBe('new-token');
+        done();
+      },
+    });
+    const probe = httpMock.expectOne(appSessionUrl);
+    tokens.setSessionToken('new-token');
+    probe.flush({ status: 410 }, { status: 410, statusText: 'Gone' });
+  });
+
   it('on 401 to API profile after a recheck that ended and cleared the session, goes to login', (done) => {
     authMock.canActivateAsLoggedIn.and.returnValue(true);
     const tokens = TestBed.inject(HeadlessAppTokenService);
