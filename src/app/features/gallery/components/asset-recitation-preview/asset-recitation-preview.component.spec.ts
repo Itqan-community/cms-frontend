@@ -107,19 +107,42 @@ describe('AssetRecitationPreviewComponent', () => {
     expect(element.querySelector('app-recitation-follow-along')).not.toBeNull();
   });
 
-  it('jumps the audio to the time the follow-along asks for', () => {
+  it('waits for the audio to load before jumping when it has not been played yet', () => {
+    // Arrange: nothing loaded (preload="none")
+    const fixture = render();
+    httpMock.expectOne(url).flush(PREVIEW);
+    fixture.detectChanges();
+    const audio = (fixture.nativeElement as HTMLElement).querySelector('audio')!;
+    spyOn(audio, 'load');
+    spyOn(audio, 'play').and.returnValue(Promise.resolve());
+
+    // Act
+    fixture.componentInstance.seekTo(audio, 2500);
+    const playedBeforeLoad = (audio.play as jasmine.Spy).calls.count();
+    audio.dispatchEvent(new Event('loadedmetadata'));
+
+    // Assert
+    expect(audio.load).toHaveBeenCalled();
+    expect(playedBeforeLoad).toBe(0);
+    expect(audio.play).toHaveBeenCalled();
+    expect(fixture.componentInstance.positionMs()).toBe(2500);
+  });
+
+  it('jumps at once when the audio is already loaded', () => {
     // Arrange
     const fixture = render();
     httpMock.expectOne(url).flush(PREVIEW);
     fixture.detectChanges();
     const audio = (fixture.nativeElement as HTMLElement).querySelector('audio')!;
+    Object.defineProperty(audio, 'readyState', { get: () => HTMLMediaElement.HAVE_METADATA });
+    spyOn(audio, 'load');
     spyOn(audio, 'play').and.returnValue(Promise.resolve());
 
     // Act
     fixture.componentInstance.seekTo(audio, 2500);
 
     // Assert
+    expect(audio.load).not.toHaveBeenCalled();
     expect(audio.play).toHaveBeenCalled();
-    expect(fixture.componentInstance.positionMs()).toBe(2500);
   });
 });
