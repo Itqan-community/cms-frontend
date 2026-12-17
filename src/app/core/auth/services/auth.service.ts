@@ -394,7 +394,9 @@ export class AuthService {
   /**
    * CMS API recovery after a 401/403: is the session still signed in? Requests that fail while
    * one recheck runs share it. It runs to the end even if every request waiting on it is
-   * cancelled, so no later request waits on a recheck no one finishes.
+   * cancelled, so no later request waits on a recheck no one finishes. A recheck whose session
+   * was replaced meanwhile (a sign-in in another tab) applies nothing and answers false; the
+   * interceptor then sees the new session and retries with it.
    */
   sessionRecheckAfter401(): Observable<boolean> {
     if (this.recheck) {
@@ -426,6 +428,9 @@ export class AuthService {
 
     return this.headless.getSession().pipe(
       map((res) => {
+        if (this.tokenStore.getSessionToken() !== probedToken) {
+          return false;
+        }
         const info = authInfo(res);
         if (!info.isAuthenticated || res.status !== 200 || !info.user) {
           return false;
