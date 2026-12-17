@@ -109,6 +109,32 @@ describe('HeadlessAuthApiService', () => {
     expect(published).toHaveBeenCalled();
   });
 
+  it('refreshToken writes nothing back after a sign-out while it was on its way', () => {
+    const tokens = TestBed.inject(HeadlessAppTokenService);
+    localStorage.setItem('headless_refresh_token', 'old-refresh');
+    service.refreshToken({ refresh_token: 'old-refresh' }).subscribe();
+    const r = httpMock.expectOne(`${api}/auth/${HEADLESS_CLIENT_APP}/v1/tokens/refresh`);
+
+    tokens.clear();
+    r.flush({ status: 200, data: { access_token: 'a2', refresh_token: 'r2' } });
+
+    expect(tokens.getRefreshToken()).toBeNull();
+    expect(tokens.getAccessToken()).toBeNull();
+  });
+
+  it('refreshToken stores the new tokens of the session still signed in', () => {
+    const tokens = TestBed.inject(HeadlessAppTokenService);
+    localStorage.setItem('headless_refresh_token', 'old-refresh');
+    service.refreshToken({ refresh_token: 'old-refresh' }).subscribe();
+
+    httpMock
+      .expectOne(`${api}/auth/${HEADLESS_CLIENT_APP}/v1/tokens/refresh`)
+      .flush({ status: 200, data: { access_token: 'a2', refresh_token: 'r2' } });
+
+    expect(tokens.getRefreshToken()).toBe('r2');
+    expect(tokens.getAccessToken()).toBe('a2');
+  });
+
   it('getBrowserSession GETs browser client /auth/session', (done) => {
     if (!api) {
       pending('API_BASE_URL');
