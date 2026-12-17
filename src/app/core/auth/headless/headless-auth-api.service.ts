@@ -634,9 +634,17 @@ export class HeadlessAuthApiService {
       .post<AppTokenRefreshResponse>(`${this.base()}${ALLAUTH_URLS.TOKEN_REFRESH}`, body, {
         headers: this.jsonHeaders(),
       })
-      .pipe(
-        tap((res) => {
-          this.tokens.applyTokenRefreshResponse(res);
+      .pipe((source) =>
+        defer(() => {
+          const sentWith = this.tokens.getRefreshToken();
+          return source.pipe(
+            tap((res) => {
+              // Signed out or refreshed elsewhere meanwhile: don't write the old tokens back.
+              if (this.tokens.getRefreshToken() === sentWith) {
+                this.tokens.applyTokenRefreshResponse(res);
+              }
+            })
+          );
         })
       );
   }
