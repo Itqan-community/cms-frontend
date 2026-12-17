@@ -426,7 +426,11 @@ export class AuthService {
     const refreshToken = this.tokenStore.getRefreshToken();
     if (refreshToken) {
       return this.headless.refreshToken({ refresh_token: refreshToken }).pipe(
-        map(() => true),
+        // Signed in again only if the refresh was stored: one that came back after a sign-out
+        // or another refresh is discarded (see HeadlessAuthApiService.refreshToken).
+        map(
+          (res) => this.tokenStore.getRefreshToken() === (res.data?.refresh_token ?? refreshToken)
+        ),
         catchError(() => of(false))
       );
     }
