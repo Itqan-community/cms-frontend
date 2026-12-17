@@ -213,17 +213,19 @@ describe('authErrorInterceptor', () => {
     retry.flush({ results: [] });
   });
 
-  it('on 401 to API profile whose session was replaced during the recheck, retries with the new one', (done) => {
+  it('on 401 to API profile whose session was replaced during the recheck, does not send it as the new account', (done) => {
     authMock.canActivateAsLoggedIn.and.returnValue(true);
     const tokens = TestBed.inject(HeadlessAppTokenService);
     tokens.setSessionToken('old-token');
     const recheck = new Subject<boolean>();
     authMock.sessionRecheckAfter401.and.returnValue(recheck);
 
-    http.get(profileUrl).subscribe({
-      next: (body: unknown) => {
-        expect(body).toEqual({ ok: true });
+    http.put(profileUrl, { name: 'old account' }).subscribe({
+      error: (err: HttpErrorResponse) => {
+        expect(err.status).toBe(401);
         expect(authMock.invalidateClientAuthAndGoLogin).not.toHaveBeenCalled();
+        expect(authMock.clearStaleClientSession).not.toHaveBeenCalled();
+        expect(tokens.getSessionToken()).toBe('new-token');
         done();
       },
     });
@@ -233,10 +235,6 @@ describe('authErrorInterceptor', () => {
     tokens.setSessionToken('new-token');
     recheck.next(false);
     recheck.complete();
-
-    const retry = httpMock.expectOne(profileUrl);
-    expect(retry.request.headers.get('X-Session-Token')).toBe('new-token');
-    retry.flush({ ok: true });
   });
 
   it('on 410 to app session about a session replaced meanwhile, clears nothing', (done) => {
