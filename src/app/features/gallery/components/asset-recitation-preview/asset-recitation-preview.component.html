@@ -8,43 +8,47 @@
     </div>
     <ul class="recitation-preview__tracks">
       @for (track of p.tracks; track track.surah_number) {
-        <li class="recitation-preview__track">
-          <span class="recitation-preview__surah">
-            {{ track.surah_number }}. {{ surahName(track) }}
-          </span>
+        <li
+          class="recitation-preview__track"
+          [class.is-shown]="shownSurah()?.surah_number === track.surah_number"
+        >
+          @if (track.timing_levels.length) {
+            <button
+              type="button"
+              class="recitation-preview__surah recitation-preview__surah--button"
+              [attr.aria-pressed]="shownSurah()?.surah_number === track.surah_number"
+              (click)="show(track, audio)"
+            >
+              {{ track.surah_number }}. {{ surahName(track) }}
+            </button>
+          } @else {
+            <span class="recitation-preview__surah">
+              {{ track.surah_number }}. {{ surahName(track) }}
+            </span>
+          }
           <audio
             #audio
             controls
             preload="none"
             [src]="track.audio_url"
             [attr.aria-label]="surahName(track)"
+            (play)="show(track, audio)"
             (timeupdate)="onTimeUpdate(track, audio)"
             (seeked)="onTimeUpdate(track, audio)"
           ></audio>
-          @if (track.timing_levels.length) {
-            <button
-              type="button"
-              class="recitation-preview__follow"
-              [class.is-open]="followedSurah() === track.surah_number"
-              [attr.aria-expanded]="followedSurah() === track.surah_number"
-              (click)="toggleFollow(track); onTimeUpdate(track, audio)"
-            >
-              <ng-icon name="lucideBookOpen" />
-              {{ 'GALLERY.FOLLOW_ALONG.TOGGLE' | translate }}
-            </button>
-          }
-          @if (followedSurah() === track.surah_number) {
-            <app-recitation-follow-along
-              class="recitation-preview__follow-along"
-              [assetId]="assetId()"
-              [surahNumber]="track.surah_number"
-              [levels]="track.timing_levels"
-              [positionMs]="positionMs()"
-              (seek)="seekTo(audio, $event)"
-            />
-          }
         </li>
       }
     </ul>
+    @if (shownSurah(); as shown) {
+      <app-recitation-follow-along
+        class="recitation-preview__follow-along"
+        [assetId]="assetId()"
+        [surahNumber]="shown.surah_number"
+        [surahName]="shown.surah_name"
+        [levels]="shown.timing_levels"
+        [positionMs]="positionMs()"
+        (seek)="seekShown($event)"
+      />
+    }
   </section>
 }

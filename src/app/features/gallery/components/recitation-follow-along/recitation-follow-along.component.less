@@ -19,15 +19,55 @@
   }
 }
 
-.follow-along__text {
-  max-block-size: 280px;
+@font-face {
+  font-family: 'KFGQPC HAFS Uthmanic Script';
+  src: url('/assets/fonts/quran/kfgqpc-hafs-uthmanic.woff2') format('woff2');
+  font-display: swap;
+}
+
+// A page of the Madinah mushaf: framed, the surah's name in a header band, the basmala
+// centred, the text justified in the KFGQPC Hafs font with the ayah-end markers.
+.follow-along__page {
+  max-block-size: 520px;
   overflow-y: auto;
-  padding: 12px 16px;
-  border-radius: var(--radius-2xl);
+  padding: 20px 24px;
+  border: 3px double var(--color-primary-300);
+  border-radius: var(--radius-md);
+  outline: 1px solid var(--color-primary-200);
+  outline-offset: -9px;
+  background: var(--color-surface);
+  color: var(--color-text-strong);
+  font-family: 'KFGQPC HAFS Uthmanic Script', serif;
+}
+
+.follow-along__surah {
+  margin: 0 auto 8px;
+  max-inline-size: 360px;
+  padding: 4px 24px;
+  border: 1px solid var(--color-primary-300);
+  border-radius: 999px;
   background: var(--color-primary-50);
-  font-size: 1.375rem;
+  color: var(--color-primary-800);
+  font-family: inherit;
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 1.8;
+  text-align: center;
+}
+
+.follow-along__basmala {
+  margin: 0 0 4px;
+  font-size: 1.6rem;
   line-height: 2.2;
-  text-align: start;
+  text-align: center;
+}
+
+.follow-along__text {
+  margin: 0;
+  font-size: 1.75rem;
+  line-height: 2.3;
+  text-align: justify;
+  text-align-last: center;
 }
 
 .follow-along__word,
@@ -65,18 +105,11 @@
   }
 }
 
+// The font draws the ayah-end ornament around Arabic-Indic digits.
 .follow-along__number {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-inline-size: 1.6em;
-  margin-inline: 4px;
-  font-size: 0.75rem;
-  line-height: 1.6;
-  border: 1px solid var(--color-primary-300);
+  margin-inline: 2px;
   border-radius: 999px;
   color: var(--color-primary-700);
-  vertical-align: middle;
   cursor: pointer;
 
   &:hover {
