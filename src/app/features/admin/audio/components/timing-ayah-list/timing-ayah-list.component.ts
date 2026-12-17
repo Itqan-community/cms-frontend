@@ -21,6 +21,14 @@ import { normalizeArabic } from '../../utils/timing-levels.util';
 export const AYAH_ROW_HEIGHT_PX = 56;
 const PREVIEW_CHARS = 48;
 
+const ALL_FILTERS: readonly AyahListFilter[] = [
+  'all',
+  'suspects',
+  'unreviewed',
+  'flagged',
+  'issues',
+];
+
 /** Every ayah of the surah in a virtual list, filterable to the ones that still need work. */
 @Component({
   selector: 'app-timing-ayah-list',
@@ -36,13 +44,17 @@ export class TimingAyahListComponent {
   /** The playing ayah, kept in view while it is set. */
   readonly followKey = input<string | null>(null);
   readonly filter = input<AyahListFilter>('all');
+  /** False for a user who may not view issue reports: the reports filter is left out. */
+  readonly showReports = input(true);
 
   readonly ayahSelected = output<AyahReviewRow>();
   readonly playAyah = output<AyahReviewRow>();
   readonly filterChange = output<AyahListFilter>();
 
   readonly itemSize = AYAH_ROW_HEIGHT_PX;
-  readonly filters: AyahListFilter[] = ['all', 'suspects', 'unreviewed', 'flagged', 'issues'];
+  readonly filters = computed<readonly AyahListFilter[]>(() =>
+    this.showReports() ? ALL_FILTERS : ALL_FILTERS.filter((f) => f !== 'issues')
+  );
 
   private readonly viewport = viewChild(CdkVirtualScrollViewport);
 

@@ -375,6 +375,16 @@ export class TimestampEditorComponent implements OnInit {
     this.adminAuth.hasPermission(PORTAL_PERMISSIONS.PORTAL_UPLOAD_TIMING)
   );
 
+  /**
+   * Staff, or a member who may view the publisher's issue reports. Without it the editor loads and
+   * shows no reports at all (the backend returns none either).
+   */
+  readonly canViewReports = computed(
+    () =>
+      this.adminAuth.isStaff() ||
+      this.adminAuth.hasPermission(PORTAL_PERMISSIONS.PORTAL_VIEW_ISSUE_REPORTS)
+  );
+
   /** Open issue reports on the surah, by ayah key (B39). */
   readonly reportsByAyah = signal<ReadonlyMap<string, readonly TrackIssue[]>>(new Map());
   /** Reports whose status change is in flight. */
@@ -820,7 +830,11 @@ export class TimestampEditorComponent implements OnInit {
     }
 
     const show = this.route.snapshot.queryParamMap.get('show');
-    if (show && (LIST_FILTERS as readonly string[]).includes(show)) {
+    if (
+      show &&
+      (LIST_FILTERS as readonly string[]).includes(show) &&
+      (show !== 'issues' || this.canViewReports())
+    ) {
       this.listFilter.set(show as AyahListFilter);
     }
     this.playback.setRate(
@@ -853,6 +867,7 @@ export class TimestampEditorComponent implements OnInit {
 
   /** Open reports are a side panel: failing to load them costs the markers, not the editor. */
   private async loadReports(trackId: number): Promise<void> {
+    if (!this.canViewReports()) return;
     try {
       this.reportsByAyah.set(await firstValueFrom(this.timestamps.listIssues(trackId)));
     } catch (error) {

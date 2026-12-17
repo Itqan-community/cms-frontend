@@ -2344,6 +2344,42 @@ describe('TimestampEditorComponent', () => {
       expect(component.canChangeReportStatus()).toBeTrue();
     });
 
+    it('without the view permission loads no reports', async () => {
+      await setup(
+        { recitation: 'sample-recitation' },
+        {
+          timings: THREE,
+          issues: ISSUES(),
+          staff: false,
+          denied: ['portal_view_issue_reports'],
+        }
+      );
+
+      expect(timestamps.listIssues).not.toHaveBeenCalled();
+      expect(component.canViewReports()).toBeFalse();
+      expect(component.reviewRows().map((r) => r.openIssues)).toEqual([0, 0, 0]);
+      expect(component.reportRows()).toEqual([]);
+    });
+
+    it('staff see the reports without the view permission', async () => {
+      await setup(
+        { recitation: 'sample-recitation' },
+        { timings: THREE, issues: ISSUES(), staff: true, denied: ['portal_view_issue_reports'] }
+      );
+
+      expect(timestamps.listIssues).toHaveBeenCalledWith(12);
+      expect(component.reportRows().length).toBe(2);
+    });
+
+    it('a show=issues link opens on every ayah without the view permission', async () => {
+      await setup(
+        { recitation: 'sample-recitation', show: 'issues' },
+        { timings: THREE, staff: false, denied: ['portal_view_issue_reports'] }
+      );
+
+      expect(component.listFilter()).toBe('all');
+    });
+
     it('reports that fail to load leave the timings usable', async () => {
       await setup({ recitation: 'sample-recitation' }, { timings: THREE, failIssues: true });
 
