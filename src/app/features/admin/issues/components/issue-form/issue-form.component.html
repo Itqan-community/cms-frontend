@@ -14,12 +14,14 @@
         }}
       </p>
     </div>
-    <a routerLink="/admin/issues">
-      <button nz-button nzType="default">
-        <ng-icon name="lucideArrowRight" />
-        {{ 'ADMIN.ISSUES.FORM.BACK_LIST' | translate }}
-      </button>
-    </a>
+    @if (canViewList()) {
+      <a routerLink="/admin/issues">
+        <button nz-button nzType="default">
+          <ng-icon name="lucideArrowRight" />
+          {{ 'ADMIN.ISSUES.FORM.BACK_LIST' | translate }}
+        </button>
+      </a>
+    }
   </div>
 
   @if (loadingDetail()) {
@@ -110,7 +112,7 @@
       </div>
 
       <div class="issue-form__actions">
-        <button nz-button nzType="default" type="button" routerLink="/admin/issues">
+        <button nz-button nzType="default" type="button" [routerLink]="cancelLink()">
           {{ 'ADMIN.COMMON.CANCEL' | translate }}
         </button>
         <button nz-button nzType="primary" type="submit" [nzLoading]="submitting()">

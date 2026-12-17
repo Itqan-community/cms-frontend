@@ -12,6 +12,8 @@ import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzSkeletonModule } from 'ng-zorro-antd/skeleton';
 import { Subject, debounceTime, distinctUntilChanged, finalize, switchMap } from 'rxjs';
 import { resolveApiErrorMessage } from '../../../../../shared/utils/api-error-resolver.util';
+import { PORTAL_PERMISSIONS } from '../../../constants/portal-permission.constants';
+import { AdminAuthService } from '../../../services/admin-auth.service';
 import { IssueReportAsset, IssueReportStatus } from '../../models/issues.models';
 import { IssuesService } from '../../services/issues.service';
 import {
@@ -51,6 +53,7 @@ export class IssueFormComponent implements OnInit {
   private readonly message = inject(NzMessageService);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly adminAuth = inject(AdminAuthService);
 
   private readonly assetSearch = new Subject<string>();
 
@@ -97,12 +100,28 @@ export class IssueFormComponent implements OnInit {
 
   private editId: number | null = null;
 
+  /**
+   * Whether the issues list is open to the viewer (staff, or PORTAL_VIEW_ISSUE_REPORTS). A reporter
+   * without it reaches only their own reports, so the form offers no way to the list.
+   */
+  readonly canViewList = computed(
+    () =>
+      this.adminAuth.isStaff() ||
+      this.adminAuth.hasPermission(PORTAL_PERMISSIONS.PORTAL_VIEW_ISSUE_REPORTS)
+  );
+
+  /** Where Cancel goes: the list, or without it the report being edited, or the portal home. */
+  readonly cancelLink = computed<string | (string | number)[]>(() => {
+    if (this.canViewList()) return '/admin/issues';
+    return this.isEditMode() && this.editId != null ? ['/admin/issues', this.editId] : '/admin';
+  });
+
   ngOnInit(): void {
     const idParam = this.route.snapshot.paramMap.get('id');
     const isEdit = this.route.snapshot.routeConfig?.path === ':id/edit';
     if (isEdit && idParam != null) {
-      this.isEditMode.set(true);
       this.editId = Number(idParam);
+      this.isEditMode.set(true);
       this.form.get('asset_id')?.disable();
       this.form.get('status')?.setValidators([Validators.required]);
       this.loadForEdit();
