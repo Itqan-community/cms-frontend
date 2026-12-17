@@ -12,6 +12,7 @@ import { AssetRecitationPreviewComponent } from './asset-recitation-preview.comp
 const PREVIEW: RecitationPreview = {
   tracks: [
     {
+      track_id: 41,
       surah_number: 1,
       surah_name: 'الفاتحة',
       surah_name_en: 'Al-Fatihah',
@@ -59,10 +60,10 @@ describe('AssetRecitationPreviewComponent', () => {
 
   const timingsUrl = `${environment.API_BASE_URL}/assets/9/recitation-preview/surahs/1/timings/`;
 
-  /** Answers the shown surah's timings request (the text is always shown). */
+  /** Answers the shown surah's timings request (the text is always shown), for the track played. */
   function flushTimings() {
     httpMock
-      .expectOne((req) => req.url === timingsUrl)
+      .expectOne((req) => req.url === timingsUrl && req.params.get('track') === '41')
       .flush({ surah_number: 1, level: 'word', levels: ['ayah', 'word'], entries: [], ayahs: [] });
   }
 

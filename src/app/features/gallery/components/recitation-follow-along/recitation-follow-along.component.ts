@@ -145,6 +145,8 @@ const MIN_HEIGHT = 360;
 })
 export class RecitationFollowAlongComponent {
   readonly assetId = input.required<number>();
+  /** The recording being played (the preview track's `track_id`), so its own timings are shown. */
+  readonly trackId = input<number | undefined>(undefined);
   readonly surahNumber = input.required<number>();
   /** The surah's Arabic name, for the page's label. */
   readonly surahName = input('');
@@ -176,12 +178,13 @@ export class RecitationFollowAlongComponent {
     id: this.assetId(),
     surah: this.surahNumber(),
     level: this.level(),
+    track: this.trackId(),
   }));
 
   readonly load = toSignal(
     toObservable(this.request).pipe(
-      switchMap(({ id, surah, level }) =>
-        this.assetsService.getRecitationPreviewTimings(id, surah, level).pipe(
+      switchMap(({ id, surah, level, track }) =>
+        this.assetsService.getRecitationPreviewTimings(id, surah, level, track).pipe(
           map((data): Load => ({ state: 'ready', data })),
           catchError((err) =>
             of<Load>({
