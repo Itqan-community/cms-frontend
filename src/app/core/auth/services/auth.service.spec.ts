@@ -588,6 +588,28 @@ describe('AuthService (app / headless)', () => {
     probe.error(new Error('401'));
   });
 
+  it('a sign-in adopted while a recheck runs still navigates', () => {
+    const internals = service as unknown as {
+      redirectPrimed: boolean;
+      prevAuthForRedirect: unknown;
+    };
+    internals.redirectPrimed = true;
+    internals.prevAuthForRedirect = {
+      status: 401,
+      data: { flows: [] },
+      meta: { is_authenticated: false },
+    };
+    tokenStore.setSessionToken('expired-token');
+    const probe = new Subject<AuthenticatedResponse>();
+    headless.getSession.and.returnValue(probe);
+    service.sessionRecheckAfter401().subscribe();
+
+    TestBed.inject(AllauthAuthChangeBus).emit(authedResponse());
+
+    expect(routerMock.navigateByUrl).toHaveBeenCalled();
+    probe.error(new Error('401'));
+  });
+
   it('sessionRecheckAfter401 answers false when its refresh was discarded', () => {
     localStorage.setItem('headless_refresh_token', 'old-refresh');
     const refresh = new Subject<{
