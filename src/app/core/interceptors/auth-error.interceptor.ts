@@ -105,7 +105,7 @@ export function authErrorInterceptor(
         if (isPublicAnonymousCmsRead(req.url, req.method)) {
           return clearStaleAndMaybeRetry(err);
         }
-        authService.invalidateClientAuthAndGoLogin({ sessionExpired: true });
+        authService.invalidateClientAuthAndGoLogin({ sessionExpired: true, wasSignedIn: true });
         return throwError(() => err);
       })
     );

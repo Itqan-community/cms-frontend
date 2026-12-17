@@ -10,6 +10,7 @@ import {
   ALLAUTH_SESSION_TOKEN_STORAGE_KEY,
   HeadlessAppTokenService,
 } from '../headless/headless-app-token.service';
+import { AllauthAuthChangeBus } from '../headless/allauth-auth-change.bus';
 import { HeadlessAuthApiService } from '../headless/headless-auth-api.service';
 import { AuthService } from './auth.service';
 
@@ -539,6 +540,34 @@ describe('AuthService (app / headless)', () => {
     expect(answer).toBe(false);
     expect(tokenStore.getSessionToken()).toBe('new-token');
     expect(service.isAuthenticated()).toBe(false);
+  });
+
+  it('a recheck probe that finds the session ended leaves navigation to the recheck', () => {
+    const internals = service as unknown as {
+      redirectPrimed: boolean;
+      prevAuthForRedirect: unknown;
+    };
+    internals.redirectPrimed = true;
+    internals.prevAuthForRedirect = authedResponse();
+    tokenStore.setSessionToken('expired-token');
+    const probe = new Subject<AuthenticatedResponse>();
+    headless.getSession.and.returnValue(probe);
+    service.sessionRecheckAfter401().subscribe();
+
+    TestBed.inject(AllauthAuthChangeBus).emit({
+      status: 401,
+      data: { flows: [] },
+      meta: { is_authenticated: false },
+    });
+
+    expect(routerMock.navigateByUrl).not.toHaveBeenCalled();
+    probe.error(new Error('401'));
+  });
+
+  it('invalidateClientAuthAndGoLogin goes to login for a caller that knew someone was signed in', () => {
+    service.invalidateClientAuthAndGoLogin({ sessionExpired: true, wasSignedIn: true });
+
+    expect(routerMock.navigate).toHaveBeenCalledWith([ALLAUTH_LOGIN_URL]);
   });
 
   it('logout clears client auth before server session delete', async () => {
