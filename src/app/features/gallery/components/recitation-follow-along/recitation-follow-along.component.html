@@ -46,18 +46,27 @@
             @if (!pageShown()) {
               <div class="follow-along__status"><nz-spin nzSimple nzSize="small" /></div>
             }
-            <!-- Pointer users click words on the page; keyboard users have the ayah buttons below. -->
+            <!-- Pointer users click words; keyboard users move word by word (onPageKeydown). -->
             <canvas
               #canvas
               class="follow-along__canvas"
-              role="img"
+              tabindex="0"
+              role="application"
               [attr.aria-label]="
                 'GALLERY.FOLLOW_ALONG.PAGE_LABEL'
                   | translate: { page: pageLabel(), surah: surahName() }
               "
+              aria-describedby="follow-along-keys"
               (click)="onCanvasClick($event)"
               (mousemove)="onCanvasMove($event)"
+              (focus)="onPageFocus()"
+              (blur)="pageFocused.set(false)"
+              (keydown)="onPageKeydown($event)"
             ></canvas>
+            <span id="follow-along-keys" class="sr-only">{{
+              'GALLERY.FOLLOW_ALONG.KEYS' | translate
+            }}</span>
+            <span class="sr-only" aria-live="polite">{{ focusedLabel() }}</span>
             @if (pageLabel()) {
               <figcaption class="follow-along__page-number" aria-hidden="true">
                 {{ pageLabel() }}
@@ -73,19 +82,6 @@
               (click)="turn(-1)"
             >
               <ng-icon name="lucideChevronRight" />
-            </button>
-          }
-        </div>
-        <div class="follow-along__ayahs sr-only">
-          @for (ayah of ayahButtons(); track ayah.key) {
-            <button
-              type="button"
-              [attr.aria-label]="
-                'GALLERY.FOLLOW_ALONG.JUMP_AYAH' | translate: { number: ayah.label }
-              "
-              (click)="jumpToAyah(ayah.key)"
-            >
-              {{ ayah.label }}
             </button>
           }
         </div>
