@@ -491,6 +491,37 @@ describe('AuthService (app / headless)', () => {
     });
   });
 
+  it('sessionRecheckAfter401 finishes a recheck whose waiters all cancelled, so the next one runs', () => {
+    tokenStore.setSessionToken('recheck-token');
+    const probe = new Subject<AuthenticatedResponse>();
+    headless.getSession.and.returnValue(probe);
+    service.sessionRecheckAfter401().subscribe().unsubscribe();
+
+    probe.next(authedResponse());
+    probe.complete();
+    headless.getSession.and.returnValue(of(authedResponse()));
+    let answer: boolean | undefined;
+    service.sessionRecheckAfter401().subscribe((ok) => (answer = ok));
+
+    expect(headless.getSession).toHaveBeenCalledTimes(2);
+    expect(answer).toBe(true);
+  });
+
+  it('sessionRecheckAfter401 shares one probe among the requests that wait on it', () => {
+    tokenStore.setSessionToken('recheck-token');
+    const probe = new Subject<AuthenticatedResponse>();
+    headless.getSession.and.returnValue(probe);
+    const answers: boolean[] = [];
+    service.sessionRecheckAfter401().subscribe((ok) => answers.push(ok));
+    service.sessionRecheckAfter401().subscribe((ok) => answers.push(ok));
+
+    probe.next(authedResponse());
+    probe.complete();
+
+    expect(headless.getSession).toHaveBeenCalledTimes(1);
+    expect(answers).toEqual([true, true]);
+  });
+
   it('logout clears client auth before server session delete', async () => {
     tokenStore.setSessionToken('stale');
     spyOnProperty(document, 'cookie', 'get').and.returnValue('sessionid=stale-cookie; Path=/');
