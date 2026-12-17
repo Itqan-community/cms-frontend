@@ -32,6 +32,14 @@ function retryWithoutSessionToken(
   return next(retryReq);
 }
 
+function retryWithSessionToken(
+  req: HttpRequest<unknown>,
+  next: HttpHandlerFn,
+  token: string
+): Observable<HttpEvent<unknown>> {
+  return next(req.clone({ setHeaders: { 'X-Session-Token': token } }));
+}
+
 /**
  * App-mode headless: sync envelope side-effects from JSON bodies.
  * CMS APIs: session recheck when user was logged in; anonymous/stale tokens clear without login redirect.
@@ -47,8 +55,28 @@ export function authErrorInterceptor(
   const authBus = inject(AllauthAuthChangeBus);
   const hadSessionToken = !!tokenStore.getSessionToken();
   const wasLoggedIn = authService.canActivateAsLoggedIn();
+  // The session this request was sent with (set by appSessionTokenInterceptor). If the stored
+  // one differs when the answer comes, a sign-in or sign-out happened meanwhile (perhaps in
+  // another tab): the answer is about a session that is gone and must not change the new one.
+  const sentToken = req.headers.get('X-Session-Token');
+  const sessionReplaced = (): boolean =>
+    sentToken !== null && tokenStore.getSessionToken() !== sentToken;
+
+  const retryUnderCurrentSession = (err: HttpErrorResponse): Observable<HttpEvent<unknown>> => {
+    const current = tokenStore.getSessionToken();
+    if (current) {
+      return retryWithSessionToken(req, next, current);
+    }
+    if (isPublicAnonymousCmsRead(req.url, req.method)) {
+      return retryWithoutSessionToken(req, next);
+    }
+    return throwError(() => err);
+  };
 
   const clearStaleAndMaybeRetry = (err: HttpErrorResponse): Observable<HttpEvent<unknown>> => {
+    if (sessionReplaced()) {
+      return retryUnderCurrentSession(err);
+    }
     authService.clearStaleClientSession();
     if (isPublicAnonymousCmsRead(req.url, req.method)) {
       return retryWithoutSessionToken(req, next);
@@ -68,6 +96,9 @@ export function authErrorInterceptor(
 
     return authService.sessionRecheckAfter401().pipe(
       switchMap((stillAuthenticated) => {
+        if (sessionReplaced()) {
+          return retryUnderCurrentSession(err);
+        }
         if (stillAuthenticated) {
           return next(req);
         }
@@ -82,7 +113,12 @@ export function authErrorInterceptor(
 
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
-      if (error.error && typeof error.error === 'object' && isHeadlessAppAuthUrl(req.url)) {
+      if (
+        error.error &&
+        typeof error.error === 'object' &&
+        isHeadlessAppAuthUrl(req.url) &&
+        !sessionReplaced()
+      ) {
         applyAllauthEnvelopeSideEffects(error.error, tokenStore, authBus);
       }
 
