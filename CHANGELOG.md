@@ -1031,7 +1031,8 @@ Release 2.12.0.
 - fix(recitations): name the mp3 extension without a leading dot in the Arabic hint
 - feat(recitations): generated qualities follow their source's visibility in the portal
 - fix(recitations): keep file names left-to-right in the Arabic upload panel
-- feat(recitations): generate lower qualities for a quality's uploaded tracks from the recitation page
+- feat(recitations): generate lower qualities for a quality's uploaded tracks from the recitation
+  page
 - test(recitations): stub the upload duration probe's audio element in the orchestrator spec
 - fix(recitations): show the backend message on a failed upload row
 - feat(recitations): show generated qualities and copy status on the recitation page
