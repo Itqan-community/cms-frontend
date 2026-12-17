@@ -125,8 +125,9 @@ export class AuthService {
   private redirectPrimed = false;
   private prevAuthForRedirect: unknown = undefined;
 
-  /** The session recheck in flight, shared by every request that waits on it. */
+  /** The session recheck in flight, shared by the requests of the session it probes. */
   private recheck: Observable<boolean> | null = null;
+  private recheckToken: string | null = null;
   /** Suppresses auth-bus redirect side-effects while an explicit logout is in flight. */
   private loggingOut = false;
 
@@ -401,14 +402,20 @@ export class AuthService {
    * interceptor then sees the new session and retries with it.
    */
   sessionRecheckAfter401(): Observable<boolean> {
-    if (this.recheck) {
+    const token = this.tokenStore.getSessionToken();
+    // A recheck of an older session says nothing about this one.
+    if (this.recheck && this.recheckToken === token) {
       return this.recheck;
     }
     const result = new AsyncSubject<boolean>();
     const recheck = result.asObservable();
     this.recheck = recheck;
-    this.runSessionRecheck(this.tokenStore.getSessionToken()).subscribe((ok) => {
-      this.recheck = null;
+    this.recheckToken = token;
+    this.runSessionRecheck(token).subscribe((ok) => {
+      if (this.recheck === recheck) {
+        this.recheck = null;
+        this.recheckToken = null;
+      }
       result.next(ok);
       result.complete();
     });
