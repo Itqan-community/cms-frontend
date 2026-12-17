@@ -19,6 +19,7 @@ import { catchError, map, of, startWith, switchMap } from 'rxjs';
 import type { TimingLevel } from '../../../../shared/components/timing-level-badge/timing-level-badge.component';
 import { resolveApiErrorMessage } from '../../../../shared/utils/api-error-resolver.util';
 import type { RecitationPreviewTimings, TimingEntry } from '../../models/assets.model';
+import { toArabicDigits } from '../../../mushaf/utils/arabic-digits.util';
 import { AssetsService } from '../../services/assets.service';
 
 /** One token of an ayah's text: a written word (with its 1-based place) or a lone mark such as ۞. */
@@ -31,8 +32,13 @@ interface Token {
 interface AyahText {
   key: string;
   number: string;
+  /** The number as shown at the ayah's end, in Arabic-Indic digits. */
+  marker: string;
   tokens: Token[];
 }
+
+/** Shown under the surah header, except in Al-Fatiha (where it is the first ayah) and At-Tawbah. */
+const BASMALA = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
 
 type Load =
   | { state: 'loading' }
@@ -75,7 +81,8 @@ function ayahNumber(key: string): string {
 
 /**
  * Shows a preview surah's text and highlights the ayah, sentence or word being recited
- * (A14). The text is always Fanar's ayah text; each timing entry says which of its words it
+ * (A14), laid out like a page of the Madinah mushaf (KFGQPC Hafs font, surah header, basmala,
+ * ayah-end markers). The text is always Fanar's ayah text; each timing entry says which of its words it
  * covers. The parent passes the audio's position; the level switch lists only the levels the
  * surah has, finest first selected. Clicking a word plays from where it is first recited at
  * the chosen level; an ayah's number does the same from the keyboard.
@@ -91,6 +98,8 @@ function ayahNumber(key: string): string {
 export class RecitationFollowAlongComponent {
   readonly assetId = input.required<number>();
   readonly surahNumber = input.required<number>();
+  /** The surah's Arabic name, for its header. */
+  readonly surahName = input('');
   /** Levels the surah has, coarsest first (`ayah`, `sentence`, `word`). */
   readonly levels = input.required<TimingLevel[]>();
   /** Where the audio is, in milliseconds. */
@@ -158,7 +167,8 @@ export class RecitationFollowAlongComponent {
           text,
           id: HAS_LETTER.test(text) ? wordId(ayah.ayah_key, ++position) : null,
         }));
-      return { key: ayah.ayah_key, number: ayahNumber(ayah.ayah_key), tokens };
+      const number = ayahNumber(ayah.ayah_key);
+      return { key: ayah.ayah_key, number, marker: toArabicDigits(Number(number)), tokens };
     });
   });
 
@@ -196,6 +206,10 @@ export class RecitationFollowAlongComponent {
     });
   });
 
+  readonly basmala = computed(() =>
+    this.surahNumber() === 1 || this.surahNumber() === 9 ? null : BASMALA
+  );
+
   /** Words being recited now; empty in a gap or before the start. */
   readonly activeWords = computed<ReadonlySet<string>>(() => {
     const data = this.data();
@@ -226,6 +240,14 @@ export class RecitationFollowAlongComponent {
     const here = ayah.tokens[i]?.id;
     const next = ayah.tokens[i + 1]?.id;
     return !!here && !!next && active.has(here) && active.has(next);
+  }
+
+  /**
+   * The space after token `i`: non-breaking after the last one, so the ayah-end marker never
+   * wraps to a line of its own.
+   */
+  gapAfter(ayah: AyahText, i: number): string {
+    return i === ayah.tokens.length - 1 ? '\u00a0' : ' ';
   }
 
   /** Plays from where word `id` is first recited; nothing for an untimed word. */

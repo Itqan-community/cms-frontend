@@ -220,4 +220,17 @@ describe('RecitationFollowAlongComponent', () => {
     // Assert: untimed 1:2 asks for nothing
     expect(seeks).toEqual([800, 400, 400]);
   });
+
+  it('keeps each ayah-end marker on the line of its last word', () => {
+    // Arrange
+    const fixture = render(['ayah']);
+
+    // Act
+    flush('ayah', { levels: ['ayah'], entries: [] });
+    fixture.detectChanges();
+
+    // Assert
+    const number = (fixture.nativeElement as HTMLElement).querySelector('.follow-along__number')!;
+    expect(number.previousElementSibling?.textContent).toBe('\u00a0');
+  });
 });
