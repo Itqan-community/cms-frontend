@@ -376,6 +376,46 @@ describe('IssueFormComponent', () => {
       expect(patch).toHaveBeenCalledWith(9, { status: 'under_review' });
     }));
 
+    it("keeps a triager's location fields read-only once the form renders", () => {
+      // Arrange
+      permissions = [
+        PORTAL_PERMISSIONS.PORTAL_VIEW_ISSUE_REPORTS,
+        PORTAL_PERMISSIONS.PORTAL_UPDATE_RECITATION,
+      ];
+      TestBed.overrideProvider(ActivatedRoute, {
+        useValue: {
+          snapshot: { paramMap: new Map([['id', '9']]), routeConfig: { path: ':id/edit' } },
+        },
+      });
+      TestBed.overrideProvider(IssuesService, {
+        useValue: {
+          get: () =>
+            of({
+              id: 9,
+              reporter: { id: 2, name: 'Someone else', email: null },
+              asset_id: 11,
+              asset_name: 'Recitation',
+              asset_category: 'recitation',
+              description: 'An existing description.',
+              status: 'pending',
+              context: { surah: 2, ayah: 255 },
+            }),
+          searchAssets: getAssets,
+        },
+      });
+      const fixture = TestBed.createComponent(IssueFormComponent);
+
+      // Act
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      // Assert
+      const { surah, ayah } = fixture.componentInstance.contextForm.controls;
+      expect(fixture.nativeElement.querySelector('app-issue-context-fields')).not.toBeNull();
+      expect(surah.disabled).toBeTrue();
+      expect(ayah.disabled).toBeTrue();
+    });
+
     it('lets a reporter who may not edit the asset change only the text', fakeAsync(() => {
       // Arrange
       const { component, patch } = editForm({ page: 4 }, {}, { mayEditAsset: false });
