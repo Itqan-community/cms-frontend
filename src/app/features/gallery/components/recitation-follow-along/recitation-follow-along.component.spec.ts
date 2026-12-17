@@ -485,4 +485,22 @@ describe('RecitationFollowAlongComponent', () => {
     expect(element.querySelector('[role="alert"]')).toBeNull();
     expect(fixture.componentInstance.pageShown()).toBeTrue();
   });
+
+  it('clears the sheet when the page turned to cannot be loaded', () => {
+    // Arrange: page 1 is drawn, page 2 fails
+    pages = { 1: PAGE_1 };
+    const fixture = render(['ayah']);
+    flush('ayah', { levels: ['ayah'] });
+    fixture.detectChanges();
+    const canvas = (fixture.nativeElement as HTMLElement).querySelector('canvas')!;
+    const clear = spyOn(canvas.getContext('2d')!, 'clearRect').and.callThrough();
+
+    // Act
+    fixture.componentInstance.turn(1);
+    fixture.detectChanges();
+
+    // Assert
+    expect(fixture.componentInstance.pageFailed()).toBeTrue();
+    expect(clear).toHaveBeenCalledWith(0, 0, canvas.width, canvas.height);
+  });
 });
