@@ -353,8 +353,6 @@ export class RecitationFollowAlongComponent {
     return result;
   });
 
-  /** Ayahs, for the keyboard's play buttons. */
-
   private readonly size = signal({ width: 0, height: 0, narrow: false, dpr: 1 });
 
   constructor() {
@@ -373,12 +371,20 @@ export class RecitationFollowAlongComponent {
       if (first) untracked(() => this.follow(first));
     });
 
-    // A page the keyboard turned to: focus its first or last word once it is drawn.
+    // Keep the keyboard's word on the page shown: its first or last word on a page the
+    // keyboard turned to; else, once the page's words are known (or the recitation turned
+    // the page), the word being recited there or its first word.
     effect(() => {
       const words = this.pageWords();
-      if (!this.landOn || !words.length) return;
-      this.focusedWord.set(this.landOn === 'first' ? words[0] : words[words.length - 1]);
-      this.landOn = null;
+      if (!words.length) return;
+      untracked(() => {
+        if (this.landOn) {
+          this.focusedWord.set(this.landOn === 'first' ? words[0] : words[words.length - 1]);
+          this.landOn = null;
+        } else if (this.pageFocused()) {
+          this.placeFocus(words);
+        }
+      });
     });
 
     // Draw whenever the page, the highlight, the focus, the size or the theme changes.
@@ -454,7 +460,11 @@ export class RecitationFollowAlongComponent {
 
   onPageFocus(): void {
     this.pageFocused.set(true);
-    const words = this.pageWords();
+    this.placeFocus(this.pageWords());
+  }
+
+  /** Puts the keyboard's word on `words` (the page shown) if it is not there already. */
+  private placeFocus(words: string[]): void {
     const current = this.focusedWord();
     if (current && words.includes(current)) return;
     const active = this.activeWords().find((id) => words.includes(id));
