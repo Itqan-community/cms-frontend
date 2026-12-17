@@ -80,6 +80,7 @@ describe('AuthService (app / headless)', () => {
       'deleteBrowserSession',
       'verifyEmail',
       'redirectToProvider',
+      'refreshToken',
     ]);
     const mockConfig: ConfigurationResponse = {
       status: 200,
@@ -585,6 +586,36 @@ describe('AuthService (app / headless)', () => {
 
     expect(routerMock.navigateByUrl).not.toHaveBeenCalled();
     probe.error(new Error('401'));
+  });
+
+  it('sessionRecheckAfter401 answers false when its refresh was discarded', () => {
+    localStorage.setItem('headless_refresh_token', 'old-refresh');
+    const refresh = new Subject<{
+      status: 200;
+      data: { access_token: string; refresh_token?: string };
+    }>();
+    headless.refreshToken.and.returnValue(refresh);
+    let answer: boolean | undefined;
+    service.sessionRecheckAfter401().subscribe((ok) => (answer = ok));
+
+    tokenStore.clear();
+    refresh.next({ status: 200, data: { access_token: 'a2', refresh_token: 'r2' } });
+    refresh.complete();
+
+    expect(answer).toBe(false);
+  });
+
+  it('sessionRecheckAfter401 answers true when its refresh was stored', () => {
+    localStorage.setItem('headless_refresh_token', 'old-refresh');
+    headless.refreshToken.and.callFake(() => {
+      localStorage.setItem('headless_refresh_token', 'r2');
+      return of({ status: 200 as const, data: { access_token: 'a2', refresh_token: 'r2' } });
+    });
+    let answer: boolean | undefined;
+
+    service.sessionRecheckAfter401().subscribe((ok) => (answer = ok));
+
+    expect(answer).toBe(true);
   });
 
   it('invalidateClientAuthAndGoLogin goes to login for a caller that knew someone was signed in', () => {
