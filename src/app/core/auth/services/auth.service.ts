@@ -136,7 +136,9 @@ export class AuthService {
       const prev = this.prevAuthForRedirect;
       this.authSnapshot.set(msg);
       this.syncUserFromSnapshot(msg);
-      if (this.redirectPrimed && prev !== undefined && !this.loggingOut) {
+      // A recheck's own probe saying the session ended is the recheck's to act on: its
+      // callers retry public reads anonymously and send other requests to sign in.
+      if (this.redirectPrimed && prev !== undefined && !this.loggingOut && !this.recheck) {
         const evt = determineAuthChangeEvent(prev, msg);
         if (evt) {
           void this.handleAuthChangeEvent(evt as AuthChangeEventType, msg);
@@ -445,9 +447,19 @@ export class AuthService {
     );
   }
 
-  invalidateClientAuthAndGoLogin(options?: { sessionExpired?: boolean }): void {
+  /**
+   * Ends the client's sign-in and goes to the login page, if anyone was signed in. `wasSignedIn`
+   * says so for a caller that knew it before a session recheck cleared the signed-in state.
+   */
+  invalidateClientAuthAndGoLogin(options?: {
+    sessionExpired?: boolean;
+    wasSignedIn?: boolean;
+  }): void {
     const shouldRedirect =
-      this.isLoggedIn() || this.hasProvisionalSession() || !!this.currentUser();
+      !!options?.wasSignedIn ||
+      this.isLoggedIn() ||
+      this.hasProvisionalSession() ||
+      !!this.currentUser();
     if (!shouldRedirect) {
       this.clearStaleClientSession();
       return;
