@@ -57,11 +57,23 @@ export class AssetRecitationPreviewComponent {
     }
   }
 
-  /** Jumps the surah's audio to `ms` and plays from there. */
+  /**
+   * Plays `audio` from `ms`. The player loads nothing until played (`preload="none"`), and a
+   * position set before the file's metadata is known is dropped, so wait for it first.
+   */
   seekTo(audio: HTMLAudioElement, ms: number): void {
-    audio.currentTime = ms / 1000;
     this.positionMs.set(ms);
-    void audio.play().catch(() => undefined);
+    const play = () => {
+      audio.currentTime = ms / 1000;
+      void audio.play().catch(() => undefined);
+    };
+    if (audio.readyState >= HTMLMediaElement.HAVE_METADATA) {
+      play();
+      return;
+    }
+    audio.addEventListener('loadedmetadata', play, { once: true });
+    audio.preload = 'metadata';
+    audio.load();
   }
 
   surahName(track: PreviewTrack): string {
