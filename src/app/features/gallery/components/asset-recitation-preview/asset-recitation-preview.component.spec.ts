@@ -3,8 +3,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { TranslateModule } from '@ngx-translate/core';
+import { NEVER } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import type { RecitationPreview } from '../../models/assets.model';
+import { MushafPagesService } from '../../services/mushaf-pages.service';
 import { AssetRecitationPreviewComponent } from './asset-recitation-preview.component';
 
 const PREVIEW: RecitationPreview = {
@@ -42,7 +44,13 @@ describe('AssetRecitationPreviewComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AssetRecitationPreviewComponent, TranslateModule.forRoot()],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideNoopAnimations()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAnimations(),
+        // The printed pages come from the mushaf CDN; these specs are about the player.
+        { provide: MushafPagesService, useValue: { surahPages: () => NEVER, page: () => NEVER } },
+      ],
     }).compileComponents();
     httpMock = TestBed.inject(HttpTestingController);
   });
