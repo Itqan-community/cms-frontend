@@ -20,44 +20,52 @@
       </p>
     }
     @default {
-      <div #text class="follow-along__text" dir="rtl" lang="ar">
-        @for (ayah of ayahs(); track ayah.key) {
-          <span class="follow-along__ayah">
-            @for (token of ayah.tokens; track $index; let i = $index) {
-              @if (token.id) {
-                <span
-                  class="follow-along__word"
-                  [attr.data-word]="token.id"
-                  [class.is-active]="activeWords().has(token.id)"
-                  [class.is-timed]="isTimed(token.id)"
-                  role="button"
-                  tabindex="-1"
-                  (click)="jump(token.id)"
-                  (keydown.enter)="jump(token.id)"
-                  >{{ token.text }}</span
-                >
-              } @else {
-                <span>{{ token.text }}</span>
-              }
-              <span class="follow-along__gap" [class.is-active]="joinsActive(ayah, i)">{{
-                ' '
-              }}</span>
-            }
-            <span
-              class="follow-along__number"
-              role="button"
-              tabindex="0"
-              [title]="'GALLERY.FOLLOW_ALONG.JUMP' | translate"
-              [attr.aria-label]="
-                'GALLERY.FOLLOW_ALONG.JUMP_AYAH' | translate: { number: ayah.number }
-              "
-              (click)="jumpToAyah(ayah)"
-              (keydown.enter)="jumpToAyah(ayah)"
-              (keydown.space)="$event.preventDefault(); jumpToAyah(ayah)"
-              >{{ ayah.number }}</span
-            >{{ ' ' }}
-          </span>
+      <div #text class="follow-along__page" dir="rtl" lang="ar">
+        @if (surahName()) {
+          <h4 class="follow-along__surah">سُورَةُ {{ surahName() }}</h4>
         }
+        @if (basmala(); as basmala) {
+          <p class="follow-along__basmala">{{ basmala }}</p>
+        }
+        <p class="follow-along__text">
+          @for (ayah of ayahs(); track ayah.key) {
+            <span class="follow-along__ayah">
+              @for (token of ayah.tokens; track $index; let i = $index) {
+                @if (token.id) {
+                  <span
+                    class="follow-along__word"
+                    [attr.data-word]="token.id"
+                    [class.is-active]="activeWords().has(token.id)"
+                    [class.is-timed]="isTimed(token.id)"
+                    role="button"
+                    tabindex="-1"
+                    (click)="jump(token.id)"
+                    (keydown.enter)="jump(token.id)"
+                    >{{ token.text }}</span
+                  >
+                } @else {
+                  <span>{{ token.text }}</span>
+                }
+                <span class="follow-along__gap" [class.is-active]="joinsActive(ayah, i)">{{
+                  gapAfter(ayah, i)
+                }}</span>
+              }
+              <span
+                class="follow-along__number"
+                role="button"
+                tabindex="0"
+                [title]="'GALLERY.FOLLOW_ALONG.JUMP' | translate"
+                [attr.aria-label]="
+                  'GALLERY.FOLLOW_ALONG.JUMP_AYAH' | translate: { number: ayah.number }
+                "
+                (click)="jumpToAyah(ayah)"
+                (keydown.enter)="jumpToAyah(ayah)"
+                (keydown.space)="$event.preventDefault(); jumpToAyah(ayah)"
+                >{{ ayah.marker }}</span
+              >{{ ' ' }}
+            </span>
+          }
+        </p>
       </div>
     }
   }

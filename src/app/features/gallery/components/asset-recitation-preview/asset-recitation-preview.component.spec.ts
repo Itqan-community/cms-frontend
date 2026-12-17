@@ -49,6 +49,15 @@ describe('AssetRecitationPreviewComponent', () => {
 
   afterEach(() => httpMock.verify());
 
+  const timingsUrl = `${environment.API_BASE_URL}/assets/9/recitation-preview/surahs/1/timings/`;
+
+  /** Answers the shown surah's timings request (the text is always shown). */
+  function flushTimings() {
+    httpMock
+      .expectOne((req) => req.url === timingsUrl)
+      .flush({ surah_number: 1, level: 'word', levels: ['ayah', 'word'], entries: [], ayahs: [] });
+  }
+
   it('shows a player per sample track', () => {
     // Arrange
     const fixture = render();
@@ -56,6 +65,7 @@ describe('AssetRecitationPreviewComponent', () => {
     // Act
     httpMock.expectOne(url).flush(PREVIEW);
     fixture.detectChanges();
+    flushTimings();
 
     // Assert
     const element = fixture.nativeElement as HTMLElement;
@@ -83,28 +93,21 @@ describe('AssetRecitationPreviewComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('section')).toBeNull();
   });
 
-  it('offers "Follow along" only on timed surahs and opens the text of the one clicked', () => {
+  it("shows the first timed surah's text without being asked, and lets only timed surahs be picked", () => {
     // Arrange
     const fixture = render();
-    httpMock.expectOne(url).flush(PREVIEW);
-    fixture.detectChanges();
-    const element = fixture.nativeElement as HTMLElement;
-    const buttons = element.querySelectorAll<HTMLButtonElement>('.recitation-preview__follow');
 
     // Act
-    buttons[0].click();
+    httpMock.expectOne(url).flush(PREVIEW);
     fixture.detectChanges();
+    flushTimings();
 
     // Assert
-    expect(buttons.length).toBe(1);
-    expect(buttons[0].getAttribute('aria-expanded')).toBe('true');
-    httpMock
-      .expectOne(
-        (req) =>
-          req.url === `${environment.API_BASE_URL}/assets/9/recitation-preview/surahs/1/timings/`
-      )
-      .flush({ surah_number: 1, level: 'word', levels: ['ayah', 'word'], entries: [], ayahs: [] });
+    const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('app-recitation-follow-along')).not.toBeNull();
+    const picks = element.querySelectorAll('.recitation-preview__surah--button');
+    expect(picks.length).toBe(1);
+    expect(picks[0].getAttribute('aria-pressed')).toBe('true');
   });
 
   it('waits for the audio to load before jumping when it has not been played yet', () => {
@@ -112,6 +115,7 @@ describe('AssetRecitationPreviewComponent', () => {
     const fixture = render();
     httpMock.expectOne(url).flush(PREVIEW);
     fixture.detectChanges();
+    flushTimings();
     const audio = (fixture.nativeElement as HTMLElement).querySelector('audio')!;
     spyOn(audio, 'load');
     spyOn(audio, 'play').and.returnValue(Promise.resolve());
@@ -133,6 +137,7 @@ describe('AssetRecitationPreviewComponent', () => {
     const fixture = render();
     httpMock.expectOne(url).flush(PREVIEW);
     fixture.detectChanges();
+    flushTimings();
     const audio = (fixture.nativeElement as HTMLElement).querySelector('audio')!;
     Object.defineProperty(audio, 'readyState', { get: () => HTMLMediaElement.HAVE_METADATA });
     spyOn(audio, 'load');

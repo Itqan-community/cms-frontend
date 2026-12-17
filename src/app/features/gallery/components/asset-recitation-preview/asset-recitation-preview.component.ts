@@ -1,4 +1,12 @@
-import { Component, inject, input, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+  viewChildren,
+} from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { NgIcon } from '@ng-icons/core';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -12,7 +20,8 @@ type PreviewTrack = RecitationPreview['tracks'][number];
 /**
  * "Listen" sample for a recitation: its first surahs with an audio player each.
  * Only one plays at a time (app-wide, see `playOneMediaAtATime`). Hidden while loading and when the recitation has none.
- * A timed surah can show its text with what is recited highlighted ("Follow along", A14), one surah at a time.
+ * The text of a timed surah is always shown below, mushaf style, with what is recited highlighted
+ * ("Follow along", A14): the first timed surah, or the one last played or picked.
  */
 @Component({
   selector: 'app-asset-recitation-preview',
@@ -40,21 +49,34 @@ export class AssetRecitationPreviewComponent {
     { initialValue: null }
   );
 
-  /** The surah whose text is shown, if any. */
-  readonly followedSurah = signal<number | null>(null);
-  /** Position of the followed surah's audio, in milliseconds. */
+  /** The surah whose text is shown: the first timed one, until another is played or picked. */
+  readonly shownSurah = linkedSignal<PreviewTrack | null>(
+    () => this.preview()?.tracks.find((track) => track.timing_levels.length) ?? null
+  );
+  /** Position of the shown surah's audio, in milliseconds. */
   readonly positionMs = signal(0);
 
-  toggleFollow(track: PreviewTrack): void {
-    const open = this.followedSurah() === track.surah_number;
-    this.followedSurah.set(open ? null : track.surah_number);
-    this.positionMs.set(0);
+  private readonly audios = viewChildren<ElementRef<HTMLAudioElement>>('audio');
+
+  /** Shows `track`'s text, following its audio from where it is. */
+  show(track: PreviewTrack, audio: HTMLAudioElement): void {
+    if (!track.timing_levels.length) return;
+    if (this.shownSurah()?.surah_number !== track.surah_number) this.shownSurah.set(track);
+    this.positionMs.set(Math.round(audio.currentTime * 1000));
   }
 
   onTimeUpdate(track: PreviewTrack, audio: HTMLAudioElement): void {
-    if (this.followedSurah() === track.surah_number) {
+    if (this.shownSurah()?.surah_number === track.surah_number) {
       this.positionMs.set(Math.round(audio.currentTime * 1000));
     }
+  }
+
+  /** Plays the shown surah from `ms` (a word or ayah was clicked). */
+  seekShown(ms: number): void {
+    const tracks = this.preview()?.tracks ?? [];
+    const index = tracks.findIndex((t) => t.surah_number === this.shownSurah()?.surah_number);
+    const audio = this.audios()[index]?.nativeElement;
+    if (audio) this.seekTo(audio, ms);
   }
 
   /**
