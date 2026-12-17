@@ -137,11 +137,13 @@ export class AuthService {
       const prev = this.prevAuthForRedirect;
       this.authSnapshot.set(msg);
       this.syncUserFromSnapshot(msg);
-      // A recheck's own probe saying the session ended is the recheck's to act on: its
-      // callers retry public reads anonymously and send other requests to sign in.
-      if (this.redirectPrimed && prev !== undefined && !this.loggingOut && !this.recheck) {
+      if (this.redirectPrimed && prev !== undefined && !this.loggingOut) {
         const evt = determineAuthChangeEvent(prev, msg);
-        if (evt) {
+        // A recheck's probe saying the session ended is the recheck's to act on: its callers
+        // retry public reads anonymously and send other requests to sign in. Other events
+        // meanwhile (a sign-in adopted from another tab) still navigate.
+        const delegated = evt === AuthChangeEvent.LOGGED_OUT && this.recheck !== null;
+        if (evt && !delegated) {
           void this.handleAuthChangeEvent(evt as AuthChangeEventType, msg);
         }
       }
