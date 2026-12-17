@@ -1,5 +1,6 @@
 import {
   Component,
+  DestroyRef,
   ElementRef,
   inject,
   input,
@@ -57,9 +58,18 @@ export class AssetRecitationPreviewComponent {
   readonly positionMs = signal(0);
 
   private readonly audios = viewChildren<ElementRef<HTMLAudioElement>>('audio');
+  /** A seek waiting for its audio's metadata (see `seekTo`). */
+  private pendingSeek: { audio: HTMLAudioElement; play: () => void } | null = null;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.cancelPendingSeek());
+  }
 
   /** Shows `track`'s text, following its audio from where it is. */
   show(track: PreviewTrack, audio: HTMLAudioElement): void {
+    // Another player started or was picked: a seek still waiting on an earlier one is dropped,
+    // so it can't take playback back.
+    this.cancelPendingSeek(audio);
     if (!track.timing_levels.length) return;
     if (this.shownSurah()?.surah_number !== track.surah_number) this.shownSurah.set(track);
     this.positionMs.set(Math.round(audio.currentTime * 1000));
@@ -84,8 +94,10 @@ export class AssetRecitationPreviewComponent {
    * position set before the file's metadata is known is dropped, so wait for it first.
    */
   seekTo(audio: HTMLAudioElement, ms: number): void {
+    this.cancelPendingSeek();
     this.positionMs.set(ms);
     const play = () => {
+      this.pendingSeek = null;
       audio.currentTime = ms / 1000;
       void audio.play().catch(() => undefined);
     };
@@ -93,9 +105,18 @@ export class AssetRecitationPreviewComponent {
       play();
       return;
     }
+    this.pendingSeek = { audio, play };
     audio.addEventListener('loadedmetadata', play, { once: true });
     audio.preload = 'metadata';
     audio.load();
+  }
+
+  /** Drops the seek waiting for metadata, unless it is `audio`'s. */
+  private cancelPendingSeek(audio?: HTMLAudioElement): void {
+    const pending = this.pendingSeek;
+    if (!pending || pending.audio === audio) return;
+    pending.audio.removeEventListener('loadedmetadata', pending.play);
+    this.pendingSeek = null;
   }
 
   surahName(track: PreviewTrack): string {
