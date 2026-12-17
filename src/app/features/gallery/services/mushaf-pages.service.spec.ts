@@ -1,8 +1,30 @@
-import { TestBed } from '@angular/core/testing';
+import { TestBed, fakeAsync, flushMicrotasks } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import type { QvpGeometry } from '@quran.ws/engine/lite';
-import { MUSHAF_DATA_URL, MushafPagesService, inkBand } from './mushaf-pages.service';
+import type { QvpGeometry, QvpLitePage } from '@quran.ws/engine/lite';
+import {
+  MUSHAF_DATA_URL,
+  MUSHAF_DECODER,
+  type MushafDecoder,
+  type MushafPage,
+  MushafPagesService,
+  inkBand,
+} from './mushaf-pages.service';
+
+/** A decoder that reads any bytes as a page holding one word box, from y 100 to 200. */
+const FAKE_DECODER = {
+  decodeGeometry: (bytes: ArrayBuffer) =>
+    ({
+      width: 345,
+      height: 550,
+      number: bytes.byteLength,
+      words: [{ box: [10, 108, 300, 192] }],
+      decorations: [],
+    }) as unknown as QvpGeometry,
+  QvpLitePage: class {
+    constructor(readonly geometry: QvpGeometry) {}
+  } as unknown as MushafDecoder['QvpLitePage'],
+} as unknown as MushafDecoder;
 
 describe('MushafPagesService', () => {
   let service: MushafPagesService;
@@ -10,7 +32,11 @@ describe('MushafPagesService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: MUSHAF_DECODER, useValue: () => Promise.resolve(FAKE_DECODER) },
+      ],
     });
     service = TestBed.inject(MushafPagesService);
     httpMock = TestBed.inject(HttpTestingController);
@@ -38,16 +64,46 @@ describe('MushafPagesService', () => {
     expect(results).toEqual([[2, 3], [1]]);
   });
 
-  it('asks for a page once, however often it is shown', () => {
-    // Arrange / Act
+  it('decodes a page once, however often and whenever it is shown', fakeAsync(() => {
+    // Arrange
+    const seen: MushafPage[] = [];
+    const show = () => service.page(7).subscribe((page) => seen.push(page));
+
+    // Act: shown twice while loading, then again once loaded
+    show();
+    show();
+    flushMicrotasks();
+    const request = httpMock.expectOne(`${MUSHAF_DATA_URL}/007.qvp`);
+    request.flush(new ArrayBuffer(3));
+    show();
+
+    // Assert: one request, the same decoded page each time, cut to its ink
+    expect(request.request.responseType).toBe('arraybuffer');
+    expect(seen.length).toBe(3);
+    expect(seen[1]).toBe(seen[0]);
+    expect(seen[2]).toBe(seen[0]);
+    expect((seen[0].page as unknown as { geometry: QvpGeometry }).geometry.number).toBe(3);
+    expect(seen[0].page).toEqual(jasmine.any(FAKE_DECODER.QvpLitePage) as unknown as QvpLitePage);
+    expect([seen[0].top, seen[0].bottom]).toEqual([100, 200]);
+  }));
+
+  it('asks again for a page whose load failed', fakeAsync(() => {
+    // Arrange
+    const seen: MushafPage[] = [];
     service.page(7).subscribe({ error: () => undefined });
-    service.page(7).subscribe({ error: () => undefined });
+    flushMicrotasks();
+    httpMock
+      .expectOne(`${MUSHAF_DATA_URL}/007.qvp`)
+      .flush(null, { status: 503, statusText: 'Unavailable' });
+
+    // Act
+    service.page(7).subscribe((page) => seen.push(page));
+    flushMicrotasks();
+    httpMock.expectOne(`${MUSHAF_DATA_URL}/007.qvp`).flush(new ArrayBuffer(3));
 
     // Assert
-    const request = httpMock.expectOne(`${MUSHAF_DATA_URL}/007.qvp`);
-    expect(request.request.responseType).toBe('arraybuffer');
-    request.flush(new ArrayBuffer(0));
-  });
+    expect(seen.length).toBe(1);
+  }));
 });
 
 describe('inkBand', () => {
