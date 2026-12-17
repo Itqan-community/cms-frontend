@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import type { QvpGeometry, QvpLitePage } from '@quran.ws/engine/lite';
-import { Observable, combineLatest, from, map, shareReplay } from 'rxjs';
+import { Observable, combineLatest, defer, map, shareReplay } from 'rxjs';
 import { callerShowsErrors } from '../../../core/interceptors/caller-shows-errors.context';
 
 /**
@@ -98,7 +98,8 @@ export class MushafPagesService {
   page(number: number): Observable<MushafPage> {
     let page$ = this.pages.get(number);
     if (!page$) {
-      this.decoder$ ??= from(this.loadDecoder()).pipe(shareReplay(1));
+      // Deferred, so a page asked for again after a failed download loads the decoder anew.
+      this.decoder$ ??= defer(() => this.loadDecoder()).pipe(shareReplay(1));
       const bytes$ = this.http.get(`${MUSHAF_DATA_URL}/${String(number).padStart(3, '0')}.qvp`, {
         responseType: 'arraybuffer',
         context: callerShowsErrors(),
