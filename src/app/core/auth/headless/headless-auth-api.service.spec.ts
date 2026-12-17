@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { environment } from '../../../../environments/environment';
+import { AllauthAuthChangeBus } from './allauth-auth-change.bus';
 import { HeadlessAppTokenService } from './headless-app-token.service';
 import { HeadlessAuthApiService } from './headless-auth-api.service';
 import { HEADLESS_CLIENT_APP, HEADLESS_CLIENT_BROWSER } from './headless-api.types';
@@ -67,6 +68,71 @@ describe('HeadlessAuthApiService', () => {
       },
       meta: { is_authenticated: true },
     });
+  });
+
+  it('getSession applies nothing from an answer about a session replaced meanwhile', () => {
+    const tokens = TestBed.inject(HeadlessAppTokenService);
+    const published = spyOn(TestBed.inject(AllauthAuthChangeBus), 'emit');
+    tokens.setSessionToken('old-token');
+    service.getSession().subscribe();
+    const r = httpMock.expectOne(`${api}/auth/${HEADLESS_CLIENT_APP}/v1/auth/session`);
+
+    tokens.setSessionToken('new-token');
+    r.flush({
+      status: 200,
+      data: {
+        user: { id: 1, display: 'u', email: 'a@b.co', has_usable_password: true },
+        methods: [],
+      },
+      meta: { is_authenticated: true, session_token: 'old-token' },
+    });
+
+    expect(published).not.toHaveBeenCalled();
+    expect(tokens.getSessionToken()).toBe('new-token');
+  });
+
+  it('getSession applies the answer about the session still stored', () => {
+    const tokens = TestBed.inject(HeadlessAppTokenService);
+    const published = spyOn(TestBed.inject(AllauthAuthChangeBus), 'emit');
+    tokens.setSessionToken('token');
+    service.getSession().subscribe();
+
+    httpMock.expectOne(`${api}/auth/${HEADLESS_CLIENT_APP}/v1/auth/session`).flush({
+      status: 200,
+      data: {
+        user: { id: 1, display: 'u', email: 'a@b.co', has_usable_password: true },
+        methods: [],
+      },
+      meta: { is_authenticated: true },
+    });
+
+    expect(published).toHaveBeenCalled();
+  });
+
+  it('refreshToken writes nothing back after a sign-out while it was on its way', () => {
+    const tokens = TestBed.inject(HeadlessAppTokenService);
+    localStorage.setItem('headless_refresh_token', 'old-refresh');
+    service.refreshToken({ refresh_token: 'old-refresh' }).subscribe();
+    const r = httpMock.expectOne(`${api}/auth/${HEADLESS_CLIENT_APP}/v1/tokens/refresh`);
+
+    tokens.clear();
+    r.flush({ status: 200, data: { access_token: 'a2', refresh_token: 'r2' } });
+
+    expect(tokens.getRefreshToken()).toBeNull();
+    expect(tokens.getAccessToken()).toBeNull();
+  });
+
+  it('refreshToken stores the new tokens of the session still signed in', () => {
+    const tokens = TestBed.inject(HeadlessAppTokenService);
+    localStorage.setItem('headless_refresh_token', 'old-refresh');
+    service.refreshToken({ refresh_token: 'old-refresh' }).subscribe();
+
+    httpMock
+      .expectOne(`${api}/auth/${HEADLESS_CLIENT_APP}/v1/tokens/refresh`)
+      .flush({ status: 200, data: { access_token: 'a2', refresh_token: 'r2' } });
+
+    expect(tokens.getRefreshToken()).toBe('r2');
+    expect(tokens.getAccessToken()).toBe('a2');
   });
 
   it('getBrowserSession GETs browser client /auth/session', (done) => {

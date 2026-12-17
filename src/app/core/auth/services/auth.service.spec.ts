@@ -10,6 +10,7 @@ import {
   ALLAUTH_SESSION_TOKEN_STORAGE_KEY,
   HeadlessAppTokenService,
 } from '../headless/headless-app-token.service';
+import { AllauthAuthChangeBus } from '../headless/allauth-auth-change.bus';
 import { HeadlessAuthApiService } from '../headless/headless-auth-api.service';
 import { AuthService } from './auth.service';
 
@@ -79,6 +80,7 @@ describe('AuthService (app / headless)', () => {
       'deleteBrowserSession',
       'verifyEmail',
       'redirectToProvider',
+      'refreshToken',
     ]);
     const mockConfig: ConfigurationResponse = {
       status: 200,
@@ -489,6 +491,159 @@ describe('AuthService (app / headless)', () => {
       expect(headless.getSession).not.toHaveBeenCalled();
       done();
     });
+  });
+
+  it('sessionRecheckAfter401 finishes a recheck whose waiters all cancelled, so the next one runs', () => {
+    tokenStore.setSessionToken('recheck-token');
+    const probe = new Subject<AuthenticatedResponse>();
+    headless.getSession.and.returnValue(probe);
+    service.sessionRecheckAfter401().subscribe().unsubscribe();
+
+    probe.next(authedResponse());
+    probe.complete();
+    headless.getSession.and.returnValue(of(authedResponse()));
+    let answer: boolean | undefined;
+    service.sessionRecheckAfter401().subscribe((ok) => (answer = ok));
+
+    expect(headless.getSession).toHaveBeenCalledTimes(2);
+    expect(answer).toBe(true);
+  });
+
+  it('sessionRecheckAfter401 shares one probe among the requests that wait on it', () => {
+    tokenStore.setSessionToken('recheck-token');
+    const probe = new Subject<AuthenticatedResponse>();
+    headless.getSession.and.returnValue(probe);
+    const answers: boolean[] = [];
+    service.sessionRecheckAfter401().subscribe((ok) => answers.push(ok));
+    service.sessionRecheckAfter401().subscribe((ok) => answers.push(ok));
+
+    probe.next(authedResponse());
+    probe.complete();
+
+    expect(headless.getSession).toHaveBeenCalledTimes(1);
+    expect(answers).toEqual([true, true]);
+  });
+
+  it('sessionRecheckAfter401 probes a newer session itself instead of joining the old one', () => {
+    tokenStore.setSessionToken('old-token');
+    const oldProbe = new Subject<AuthenticatedResponse>();
+    const newProbe = new Subject<AuthenticatedResponse>();
+    headless.getSession.and.returnValues(oldProbe, newProbe);
+    let oldAnswer: boolean | undefined;
+    service.sessionRecheckAfter401().subscribe((ok) => (oldAnswer = ok));
+    tokenStore.setSessionToken('new-token');
+    let newAnswer: boolean | undefined;
+    service.sessionRecheckAfter401().subscribe((ok) => (newAnswer = ok));
+
+    oldProbe.error(new Error('401'));
+    let joinedAnswer: boolean | undefined;
+    service.sessionRecheckAfter401().subscribe((ok) => (joinedAnswer = ok));
+    newProbe.next(authedResponse());
+    newProbe.complete();
+
+    expect(headless.getSession).toHaveBeenCalledTimes(2);
+    expect(oldAnswer).toBe(false);
+    expect(newAnswer).toBe(true);
+    expect(joinedAnswer).toBe(true);
+  });
+
+  it('sessionRecheckAfter401 applies nothing when another sign-in replaced the session it probed', () => {
+    tokenStore.setSessionToken('old-token');
+    const probe = new Subject<AuthenticatedResponse>();
+    headless.getSession.and.returnValue(probe);
+    let answer: boolean | undefined;
+    service.sessionRecheckAfter401().subscribe((ok) => (answer = ok));
+
+    tokenStore.setSessionToken('new-token');
+    probe.next({
+      ...authedResponse(),
+      meta: { is_authenticated: true, session_token: 'old-token' },
+    });
+    probe.complete();
+
+    expect(answer).toBe(false);
+    expect(tokenStore.getSessionToken()).toBe('new-token');
+    expect(service.isAuthenticated()).toBe(false);
+  });
+
+  it('a recheck probe that finds the session ended leaves navigation to the recheck', () => {
+    const internals = service as unknown as {
+      redirectPrimed: boolean;
+      prevAuthForRedirect: unknown;
+    };
+    internals.redirectPrimed = true;
+    internals.prevAuthForRedirect = authedResponse();
+    tokenStore.setSessionToken('expired-token');
+    const probe = new Subject<AuthenticatedResponse>();
+    headless.getSession.and.returnValue(probe);
+    service.sessionRecheckAfter401().subscribe();
+
+    TestBed.inject(AllauthAuthChangeBus).emit({
+      status: 401,
+      data: { flows: [] },
+      meta: { is_authenticated: false },
+    });
+
+    expect(routerMock.navigateByUrl).not.toHaveBeenCalled();
+    probe.error(new Error('401'));
+  });
+
+  it('a sign-in adopted while a recheck runs still navigates', () => {
+    const internals = service as unknown as {
+      redirectPrimed: boolean;
+      prevAuthForRedirect: unknown;
+    };
+    internals.redirectPrimed = true;
+    internals.prevAuthForRedirect = {
+      status: 401,
+      data: { flows: [] },
+      meta: { is_authenticated: false },
+    };
+    tokenStore.setSessionToken('expired-token');
+    const probe = new Subject<AuthenticatedResponse>();
+    headless.getSession.and.returnValue(probe);
+    service.sessionRecheckAfter401().subscribe();
+
+    TestBed.inject(AllauthAuthChangeBus).emit(authedResponse());
+
+    expect(routerMock.navigateByUrl).toHaveBeenCalled();
+    probe.error(new Error('401'));
+  });
+
+  it('sessionRecheckAfter401 answers false when its refresh was discarded', () => {
+    localStorage.setItem('headless_refresh_token', 'old-refresh');
+    const refresh = new Subject<{
+      status: 200;
+      data: { access_token: string; refresh_token?: string };
+    }>();
+    headless.refreshToken.and.returnValue(refresh);
+    let answer: boolean | undefined;
+    service.sessionRecheckAfter401().subscribe((ok) => (answer = ok));
+
+    tokenStore.clear();
+    refresh.next({ status: 200, data: { access_token: 'a2', refresh_token: 'r2' } });
+    refresh.complete();
+
+    expect(answer).toBe(false);
+  });
+
+  it('sessionRecheckAfter401 answers true when its refresh was stored', () => {
+    localStorage.setItem('headless_refresh_token', 'old-refresh');
+    headless.refreshToken.and.callFake(() => {
+      localStorage.setItem('headless_refresh_token', 'r2');
+      return of({ status: 200 as const, data: { access_token: 'a2', refresh_token: 'r2' } });
+    });
+    let answer: boolean | undefined;
+
+    service.sessionRecheckAfter401().subscribe((ok) => (answer = ok));
+
+    expect(answer).toBe(true);
+  });
+
+  it('invalidateClientAuthAndGoLogin goes to login for a caller that knew someone was signed in', () => {
+    service.invalidateClientAuthAndGoLogin({ sessionExpired: true, wasSignedIn: true });
+
+    expect(routerMock.navigate).toHaveBeenCalledWith([ALLAUTH_LOGIN_URL]);
   });
 
   it('logout clears client auth before server session delete', async () => {

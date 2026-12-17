@@ -74,8 +74,13 @@ User Browser
    authGuard sends signed-out users to login with `next` = the full URL. A pending step (MFA, …)
    reached via tryNavigateForAuth401 or FLOW_UPDATED keeps that `next` (in-app paths only), so the
    user still ends on it (e.g. `/oauth/authorize?…`).
-6. 401 recovery: if was logged in → recheck then SESSION_EXPIRED login; if anonymous/stale →
-   clearStaleClientSession (+ retry public CMS GETs without token). No login redirect for guests.
+6. 401 recovery: if was logged in → one shared recheck per session, which finishes even if every
+   waiting request is cancelled. Still signed in → retry. Otherwise (ended, or the probe or refresh
+   failed) → public CMS GETs clear the session and retry without token, staying on the page; other
+   requests go to login with SESSION_EXPIRED. A newer sign-in meanwhile → public CMS GETs retry with
+   it, other requests fail as they came; answers (incl. 410) about a replaced session change nothing.
+   No session token sent → the error as it came, nothing cleared or retried. A stale token while
+   logged out → clearStaleClientSession (+ retry public CMS GETs without token).
 7. OAuth: OauthCallback runs bootstrapSessionAfterOAuthRedirect (browser session then app session).
 ```
 

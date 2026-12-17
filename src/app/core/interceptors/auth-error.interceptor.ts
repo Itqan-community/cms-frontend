@@ -32,6 +32,14 @@ function retryWithoutSessionToken(
   return next(retryReq);
 }
 
+function retryWithSessionToken(
+  req: HttpRequest<unknown>,
+  next: HttpHandlerFn,
+  token: string
+): Observable<HttpEvent<unknown>> {
+  return next(req.clone({ setHeaders: { 'X-Session-Token': token } }));
+}
+
 /**
  * App-mode headless: sync envelope side-effects from JSON bodies.
  * CMS APIs: session recheck when user was logged in; anonymous/stale tokens clear without login redirect.
@@ -47,8 +55,32 @@ export function authErrorInterceptor(
   const authBus = inject(AllauthAuthChangeBus);
   const hadSessionToken = !!tokenStore.getSessionToken();
   const wasLoggedIn = authService.canActivateAsLoggedIn();
+  // The session this request was sent with (set by appSessionTokenInterceptor). If another
+  // session is stored when the answer comes, a sign-in happened meanwhile (perhaps in another
+  // tab): the answer is about a session that is gone and must not change the new one. No
+  // session stored is not a replacement: a recheck that found this one ended cleared it.
+  const sentToken = req.headers.get('X-Session-Token');
+  const sessionReplaced = (): boolean => {
+    const current = tokenStore.getSessionToken();
+    return sentToken !== null && current !== null && current !== sentToken;
+  };
+
+  // Only a public read is sent again under the newer session: another request was the
+  // previous account's action, which the newer one did not ask for, so it fails as it came.
+  const retryUnderCurrentSession = (err: HttpErrorResponse): Observable<HttpEvent<unknown>> => {
+    if (!isPublicAnonymousCmsRead(req.url, req.method)) {
+      return throwError(() => err);
+    }
+    const current = tokenStore.getSessionToken();
+    return current
+      ? retryWithSessionToken(req, next, current)
+      : retryWithoutSessionToken(req, next);
+  };
 
   const clearStaleAndMaybeRetry = (err: HttpErrorResponse): Observable<HttpEvent<unknown>> => {
+    if (sessionReplaced()) {
+      return retryUnderCurrentSession(err);
+    }
     authService.clearStaleClientSession();
     if (isPublicAnonymousCmsRead(req.url, req.method)) {
       return retryWithoutSessionToken(req, next);
@@ -68,13 +100,16 @@ export function authErrorInterceptor(
 
     return authService.sessionRecheckAfter401().pipe(
       switchMap((stillAuthenticated) => {
+        if (sessionReplaced()) {
+          return retryUnderCurrentSession(err);
+        }
         if (stillAuthenticated) {
           return next(req);
         }
         if (isPublicAnonymousCmsRead(req.url, req.method)) {
           return clearStaleAndMaybeRetry(err);
         }
-        authService.invalidateClientAuthAndGoLogin({ sessionExpired: true });
+        authService.invalidateClientAuthAndGoLogin({ sessionExpired: true, wasSignedIn: true });
         return throwError(() => err);
       })
     );
@@ -82,7 +117,12 @@ export function authErrorInterceptor(
 
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
-      if (error.error && typeof error.error === 'object' && isHeadlessAppAuthUrl(req.url)) {
+      if (
+        error.error &&
+        typeof error.error === 'object' &&
+        isHeadlessAppAuthUrl(req.url) &&
+        !sessionReplaced()
+      ) {
         applyAllauthEnvelopeSideEffects(error.error, tokenStore, authBus);
       }
 
@@ -96,6 +136,10 @@ export function authErrorInterceptor(
       }
 
       if (error.status === 410 && isHeadlessAppAuthUrl(req.url)) {
+        if (sessionReplaced()) {
+          // About the session a newer sign-in replaced: nothing to clear.
+          return throwError(() => error);
+        }
         if (tokenStore.getSessionToken() || wasLoggedIn) {
           if (wasLoggedIn) {
             authService.invalidateClientAuthAndGoLogin({ sessionExpired: true });
