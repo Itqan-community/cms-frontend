@@ -14,7 +14,12 @@ import { Subject, debounceTime, distinctUntilChanged, finalize, switchMap } from
 import { resolveApiErrorMessage } from '../../../../../shared/utils/api-error-resolver.util';
 import { PORTAL_PERMISSIONS } from '../../../constants/portal-permission.constants';
 import { AdminAuthService } from '../../../services/admin-auth.service';
-import { IssueReportAsset, IssueReportStatus } from '../../models/issues.models';
+import {
+  IssueReportAsset,
+  IssueReportOut,
+  IssueReportStatus,
+  IssueReportUpdateIn,
+} from '../../models/issues.models';
 import { IssuesService } from '../../services/issues.service';
 import {
   createIssueContextForm,
@@ -25,6 +30,7 @@ import {
   markIssueContextTouched,
   setIssueContextRequired,
 } from '../../utils/issue-context.util';
+import { canEditIssueText, canTriageIssue } from '../../utils/issue-permissions.util';
 import { IssueContextFieldsComponent } from '../issue-context-fields/issue-context-fields.component';
 
 @Component({
@@ -110,6 +116,25 @@ export class IssueFormComponent implements OnInit {
       this.adminAuth.hasPermission(PORTAL_PERMISSIONS.PORTAL_VIEW_ISSUE_REPORTS)
   );
 
+  /** The report being edited, once loaded. */
+  private readonly editedIssue = signal<IssueReportOut | null>(null);
+
+  /**
+   * Whether the description and location may change, as the backend allows: always for a new
+   * report; when editing, for staff and for the reporter while the report is pending.
+   */
+  readonly canEditText = computed(() => {
+    if (!this.isEditMode()) return true;
+    const issue = this.editedIssue();
+    return issue != null && canEditIssueText(issue, this.adminAuth);
+  });
+
+  /** Whether the status may change: staff, or a member who may edit the asset and view reports. */
+  readonly canChangeStatus = computed(() => {
+    const issue = this.editedIssue();
+    return issue != null && canTriageIssue(issue, this.adminAuth);
+  });
+
   /** Where Cancel goes: the list, or without it the report being edited, or the portal home. */
   readonly cancelLink = computed<string | (string | number)[]>(() => {
     if (this.canViewList()) return '/admin/issues';
@@ -191,7 +216,14 @@ export class IssueFormComponent implements OnInit {
       // An older report without a fitting location keeps the stored one (context omitted) until a
       // location that fits is entered, e.g. the word on a word asset's ayah-only report.
       const keepStored = !this.contextRequired() && !issueContextFits(this.contextKind(), context);
-      const body = keepStored ? { description, status } : { description, status, context };
+      // Only what the user may change is sent: the backend refuses text from a triager and
+      // ignores a status from a reporter.
+      const body: IssueReportUpdateIn = {};
+      if (this.canEditText()) {
+        body.description = description;
+        if (!keepStored) body.context = context;
+      }
+      if (this.canChangeStatus()) body.status = status;
       this.issuesService
         .patch(this.editId, body)
         .pipe(takeUntilDestroyed(this.destroyRef))
@@ -275,6 +307,12 @@ export class IssueFormComponent implements OnInit {
             issue.context && !fits ? formatIssueContext(issue.context, this.translate) : ''
           );
           setIssueContextRequired(this.contextKind(), this.contextForm, this.contextRequired());
+          this.editedIssue.set(issue);
+          if (!this.canEditText()) {
+            this.form.controls.description.disable();
+            this.contextForm.disable();
+          }
+          if (!this.canChangeStatus()) this.form.controls.status.disable();
           this.assetOptions.set([
             {
               id: issue.asset_id,

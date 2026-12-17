@@ -18,6 +18,7 @@ describe('IssueDetailComponent', () => {
     id: 42,
     asset_id: 7,
     asset_name: 'Warsh & Hafs',
+    asset_category: 'recitation',
     reporter: { id: 1, name: 'Amina', email: null },
     status: 'pending',
     description: 'The ayah audio is cut short.',
@@ -261,6 +262,99 @@ describe('IssueDetailComponent', () => {
 
       // Assert
       expect(navigate.calls.allArgs()).toEqual([[['/admin/issues']], [['/admin']]]);
+    });
+  });
+
+  describe('edit and delete', () => {
+    function actions(): { edit: boolean; delete: boolean } {
+      const fixture = TestBed.createComponent(IssueDetailComponent);
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+      return { edit: component.canUpdateIssue(), delete: component.canDeleteIssue() };
+    }
+
+    it("offers neither on someone else's report to a member who may only view", () => {
+      // Arrange
+      permissions = [PORTAL_PERMISSIONS.PORTAL_VIEW_ISSUE_REPORTS];
+
+      // Act & Assert
+      expect(actions()).toEqual({ edit: false, delete: false });
+    });
+
+    it('offers both to the reporter on their own pending report', () => {
+      // Arrange
+      permissions = [];
+      currentUser.set({ id: '1' });
+
+      // Act & Assert
+      expect(actions()).toEqual({ edit: true, delete: true });
+    });
+
+    it('offers neither to the reporter once their report left pending', () => {
+      // Arrange
+      permissions = [];
+      currentUser.set({ id: '1' });
+      current = { ...issue, status: 'under_review' };
+
+      // Act & Assert
+      expect(actions()).toEqual({ edit: false, delete: false });
+    });
+
+    it('offers edit only to a triager who may edit the asset and view reports', () => {
+      // Arrange
+      permissions = [
+        PORTAL_PERMISSIONS.PORTAL_VIEW_ISSUE_REPORTS,
+        PORTAL_PERMISSIONS.PORTAL_UPDATE_RECITATION,
+      ];
+      current = { ...issue, status: 'resolved' };
+
+      // Act & Assert
+      expect(actions()).toEqual({ edit: true, delete: false });
+    });
+
+    it("offers neither when the edit permission is for another category's assets", () => {
+      // Arrange
+      permissions = [
+        PORTAL_PERMISSIONS.PORTAL_VIEW_ISSUE_REPORTS,
+        PORTAL_PERMISSIONS.PORTAL_UPDATE_MUSHAF,
+      ];
+
+      // Act & Assert
+      expect(actions()).toEqual({ edit: false, delete: false });
+    });
+
+    it('offers both to staff', () => {
+      // Arrange
+      permissions = [];
+      staff = true;
+      current = { ...issue, status: 'resolved' };
+
+      // Act & Assert
+      expect(actions()).toEqual({ edit: true, delete: true });
+    });
+
+    it('shows the buttons only when allowed', () => {
+      // Arrange
+      permissions = [PORTAL_PERMISSIONS.PORTAL_VIEW_ISSUE_REPORTS];
+      const fixture = TestBed.createComponent(IssueDetailComponent);
+
+      const buttons = () =>
+        Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).map((b) =>
+          b.textContent?.trim()
+        );
+
+      // Act
+      fixture.detectChanges();
+      const asViewer = buttons();
+      currentUser.set({ id: '1' });
+      fixture.detectChanges();
+      const asReporter = buttons();
+
+      // Assert
+      expect(asViewer).not.toContain('ADMIN.COMMON.EDIT');
+      expect(asViewer).not.toContain('ADMIN.COMMON.DELETE');
+      expect(asReporter).toContain('ADMIN.COMMON.EDIT');
+      expect(asReporter).toContain('ADMIN.COMMON.DELETE');
     });
   });
 });
