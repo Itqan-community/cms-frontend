@@ -246,6 +246,62 @@ describe('RecitationFollowAlongComponent', () => {
     expect(component.idsByPage().get(2)).toEqual(['1:2#2']);
   });
 
+  it('stops following the recitation after a turn by hand, until a word is clicked or the recitation reaches that page', () => {
+    // Arrange: 1:1 on page 1, 1:2's second word on page 2
+    const fixture = render(['word'], 0);
+    flush('word', {
+      levels: ['word'],
+      entries: [
+        { ayah_key: '1:1', position: 1, end_position: 1, start_ms: 0, end_ms: 500 },
+        { ayah_key: '1:1', position: 2, end_position: 2, start_ms: 500, end_ms: 1000 },
+        { ayah_key: '1:2', position: 2, end_position: 2, start_ms: 2000, end_ms: 2500 },
+      ],
+    });
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const at = (ms: number) => {
+      fixture.componentRef.setInput('positionMs', ms);
+      fixture.detectChanges();
+      fixture.detectChanges();
+      return component.pageNumber();
+    };
+    component.turn(1); // read ahead while 1:1 is recited
+
+    // Act
+    const whileReadingAhead = at(700);
+    const reachedIt = at(2200);
+    component.turn(-1);
+    const turnedBack = at(2300);
+    component.jump('1:1#1');
+    const afterClick = at(100);
+
+    // Assert
+    expect(whileReadingAhead).toBe(2);
+    expect(reachedIt).toBe(2);
+    expect(turnedBack).toBe(1);
+    expect(afterClick).toBe(1);
+    expect(at(2200)).toBe(2);
+  });
+
+  it('puts the next page on the left and the previous on the right, in any interface language', () => {
+    // Arrange
+    document.documentElement.setAttribute('dir', 'rtl');
+    const fixture = render(['word']);
+    flush('word', { levels: ['word'] });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    // Act
+    const next = el.querySelector('.follow-along__turn--next')!.getBoundingClientRect();
+    const previous = el.querySelector('.follow-along__turn--previous')!.getBoundingClientRect();
+    const page = el.querySelector('.follow-along__sheet')!.getBoundingClientRect();
+    document.documentElement.removeAttribute('dir');
+
+    // Assert
+    expect(next.right).toBeLessThanOrEqual(page.left);
+    expect(previous.left).toBeGreaterThanOrEqual(page.right);
+  });
+
   it('turns pages by hand within the surah', () => {
     // Arrange
     const fixture = render(['word']);
