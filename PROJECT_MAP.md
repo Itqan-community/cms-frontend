@@ -547,7 +547,9 @@ container owns the API calls and the single picker modal. Quality tab menu suppo
   word or every word of a whole-ayah report, or the asset's own page; group rows match by range,
   word groups on the reported word or any word of the ayah); clicking lists the issues (status,
   date, description, link to `/admin/issues/{id}` in a new tab). A toolbar switch "Show reported
-  issues (N)" hides them, remembered per user (`content-grid:show-issues:<user id>`). Users with
+  issues (N)" hides them, remembered per user (`content-grid:show-issues:<user id>`). Without
+  `portal_view_issue_reports` (staff excepted) the grid asks for no issues and shows no markers,
+  counts or issue switches; the backend returns none either. Users with
   `portal_manage_asset_columns` + `portal_access_all_languages` get "+ Add column" and a ⚙ in each
   text column header (`content-column-header.component.ts`, which also marks a filtered column)
   opening `manage-columns-modal/` (add, optional labels en/ar, reorder, delete uncommitted; a label

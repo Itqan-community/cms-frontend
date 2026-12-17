@@ -278,7 +278,10 @@ describe('AssetContentGridComponent column management access', () => {
         { provide: NzModalService, useValue: { confirm: () => void 0, info: () => void 0 } },
         {
           provide: AdminAuthService,
-          useValue: { hasPermission: (code: string) => granted.includes(code) },
+          useValue: {
+            hasPermission: (code: string) => granted.includes(code),
+            isStaff: () => false,
+          },
         },
         { provide: LastActiveLanguageService, useValue: { get: () => null, set: () => void 0 } },
         { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
