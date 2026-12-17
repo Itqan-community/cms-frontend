@@ -103,6 +103,8 @@ export interface AssetFileStructure {
 /** A recitation's first tracks, to play on its gallery page. */
 export interface RecitationPreview {
   tracks: {
+    /** The recording, sent back to ask for its timings (absent from older backends). */
+    track_id?: number;
     surah_number: number;
     surah_name: string;
     surah_name_en: string;
