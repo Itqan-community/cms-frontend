@@ -523,6 +523,29 @@ describe('AuthService (app / headless)', () => {
     expect(answers).toEqual([true, true]);
   });
 
+  it('sessionRecheckAfter401 probes a newer session itself instead of joining the old one', () => {
+    tokenStore.setSessionToken('old-token');
+    const oldProbe = new Subject<AuthenticatedResponse>();
+    const newProbe = new Subject<AuthenticatedResponse>();
+    headless.getSession.and.returnValues(oldProbe, newProbe);
+    let oldAnswer: boolean | undefined;
+    service.sessionRecheckAfter401().subscribe((ok) => (oldAnswer = ok));
+    tokenStore.setSessionToken('new-token');
+    let newAnswer: boolean | undefined;
+    service.sessionRecheckAfter401().subscribe((ok) => (newAnswer = ok));
+
+    oldProbe.error(new Error('401'));
+    let joinedAnswer: boolean | undefined;
+    service.sessionRecheckAfter401().subscribe((ok) => (joinedAnswer = ok));
+    newProbe.next(authedResponse());
+    newProbe.complete();
+
+    expect(headless.getSession).toHaveBeenCalledTimes(2);
+    expect(oldAnswer).toBe(false);
+    expect(newAnswer).toBe(true);
+    expect(joinedAnswer).toBe(true);
+  });
+
   it('sessionRecheckAfter401 applies nothing when another sign-in replaced the session it probed', () => {
     tokenStore.setSessionToken('old-token');
     const probe = new Subject<AuthenticatedResponse>();
