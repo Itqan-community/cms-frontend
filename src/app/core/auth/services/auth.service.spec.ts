@@ -522,6 +522,25 @@ describe('AuthService (app / headless)', () => {
     expect(answers).toEqual([true, true]);
   });
 
+  it('sessionRecheckAfter401 applies nothing when another sign-in replaced the session it probed', () => {
+    tokenStore.setSessionToken('old-token');
+    const probe = new Subject<AuthenticatedResponse>();
+    headless.getSession.and.returnValue(probe);
+    let answer: boolean | undefined;
+    service.sessionRecheckAfter401().subscribe((ok) => (answer = ok));
+
+    tokenStore.setSessionToken('new-token');
+    probe.next({
+      ...authedResponse(),
+      meta: { is_authenticated: true, session_token: 'old-token' },
+    });
+    probe.complete();
+
+    expect(answer).toBe(false);
+    expect(tokenStore.getSessionToken()).toBe('new-token');
+    expect(service.isAuthenticated()).toBe(false);
+  });
+
   it('logout clears client auth before server session delete', async () => {
     tokenStore.setSessionToken('stale');
     spyOnProperty(document, 'cookie', 'get').and.returnValue('sessionid=stale-cookie; Path=/');

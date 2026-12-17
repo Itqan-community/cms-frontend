@@ -1,6 +1,15 @@
 import { HttpClient, HttpErrorResponse, HttpHeaders, HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, map, MonoTypeOperatorFunction, of, tap, throwError } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  defer,
+  map,
+  MonoTypeOperatorFunction,
+  of,
+  tap,
+  throwError,
+} from 'rxjs';
 import { recoverHeadlessJsonOkOnHttpError } from './headless-http-recover.util';
 import { environment } from '../../../../environments/environment';
 import {
@@ -52,11 +61,23 @@ export class HeadlessAuthApiService {
     return `${environment.API_BASE_URL}/auth/${HEADLESS_CLIENT_BROWSER}/v1`;
   }
 
-  /** Mirrors official SPA JSON responses + auth-change dispatch rules. */
+  /**
+   * Mirrors official SPA JSON responses + auth-change dispatch rules. An answer that arrives
+   * after the stored session changed (a sign-in or sign-out meanwhile, perhaps in another tab)
+   * is about a session that is gone, so it changes nothing.
+   */
   private envTap<T>(): MonoTypeOperatorFunction<T> {
-    return tap((body: T) =>
-      applyAllauthEnvelopeSideEffects(body as unknown, this.tokens, this.authBus)
-    );
+    return (source) =>
+      defer(() => {
+        const sentWith = this.tokens.getSessionToken();
+        return source.pipe(
+          tap((body: T) => {
+            if (this.tokens.getSessionToken() === sentWith) {
+              applyAllauthEnvelopeSideEffects(body as unknown, this.tokens, this.authBus);
+            }
+          })
+        );
+      });
   }
 
   private headers(extra?: Record<string, string>): HttpHeaders {
