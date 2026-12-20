@@ -11,6 +11,10 @@
     <div class="account-manage__card">
       <h1 class="account-manage__title">{{ 'AUTH.API_KEYS.TITLE' | translate }}</h1>
       <p class="account-manage__subtitle">{{ 'AUTH.API_KEYS.SUBTITLE' | translate }}</p>
+      <div class="api-keys__note">
+        <p class="api-keys__note-title">{{ 'AUTH.API_KEYS.NOT_SECRET_TITLE' | translate }}</p>
+        <p>{{ 'AUTH.API_KEYS.NOT_SECRET_HINT' | translate }}</p>
+      </div>
       <p class="account-manage__hint">
         <a routerLink="/account/usage">{{ 'USAGE.DEVELOPER.VIEW_USAGE' | translate }}</a>
       </p>
