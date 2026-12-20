@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { ComponentFixture } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
@@ -26,6 +27,7 @@ function summary(overrides: Partial<McpAuthorizationSummary> = {}): McpAuthoriza
     scopes: [MCP_SCOPE_READ, MCP_SCOPE_WRITE],
     publishers: [{ id: 7, name: 'Tafsir Center' }],
     redirect_host: 'claude.ai',
+    is_staff: false,
     ...overrides,
   };
 }
@@ -147,33 +149,116 @@ describe('OAuthAuthorizeComponent', () => {
     expect(q(el, 'oauth-preregistered')!.textContent).toContain('OAUTH.PREREGISTERED');
   });
 
-  it('preselects the only publisher', async () => {
-    const fixture = await create();
+  const SEVERAL = [
+    { id: 7, name: 'Tafsir Center' },
+    { id: 9, name: 'Recitations House' },
+  ];
 
-    expect(fixture.componentInstance.publisherId()).toBe(7);
-    expect(button(fixture.nativeElement, 'oauth-allow').disabled).toBeFalse();
+  function tick(fixture: ComponentFixture<OAuthAuthorizeComponent>, id: number): void {
+    const input = (fixture.nativeElement as HTMLElement).querySelector(
+      `[data-testid="oauth-publisher-${id}"] input`
+    ) as HTMLInputElement;
+    input.click();
+    fixture.detectChanges();
+  }
+
+  it('ticks the only publisher and offers no "all" option', async () => {
+    const fixture = await create();
+    const el: HTMLElement = fixture.nativeElement;
+
+    expect([...fixture.componentInstance.selectedIds()]).toEqual([7]);
+    expect(q(el, 'oauth-all')).toBeNull();
+    expect(button(el, 'oauth-allow').disabled).toBeFalse();
   });
 
-  it('requires a publisher choice when the user has several', async () => {
+  it('requires a tick when the user has several publishers', async () => {
+    service.describeAuthorization.and.returnValue(of(summary({ publishers: SEVERAL })));
+    const fixture = await create();
+    const el: HTMLElement = fixture.nativeElement;
+
+    expect(fixture.componentInstance.selectedIds().size).toBe(0);
+    expect(button(el, 'oauth-allow').disabled).toBeTrue();
+    expect(q(el, 'oauth-all')).not.toBeNull();
+
+    tick(fixture, 9);
+    expect(button(el, 'oauth-allow').disabled).toBeFalse();
+    button(el, 'oauth-allow').click();
+    expect(service.decideAuthorization).toHaveBeenCalledWith(
+      jasmine.objectContaining({ publisher_ids: [9], all_publishers: false })
+    );
+  });
+
+  it('all publishers disables the list, warns and sends all_publishers', async () => {
+    service.describeAuthorization.and.returnValue(of(summary({ publishers: SEVERAL })));
+    const fixture = await create();
+    const el: HTMLElement = fixture.nativeElement;
+    tick(fixture, 7);
+
+    (q(el, 'oauth-all')!.querySelector('input') as HTMLInputElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(q(el, 'oauth-all-warning')!.textContent).toContain('OAUTH.ALL_WARNING');
+    expect(q(el, 'oauth-all-warning')!.textContent).not.toContain('OAUTH.ALL_WARNING_STAFF');
+    expect(q(el, 'oauth-all')!.textContent).toContain('OAUTH.ALL_PUBLISHERS');
+    expect(
+      (q(el, 'oauth-publisher-7')!.querySelector('input') as HTMLInputElement).disabled
+    ).toBeTrue();
+    expect(button(el, 'oauth-allow').disabled).toBeFalse();
+    button(el, 'oauth-allow').click();
+    expect(service.decideAuthorization).toHaveBeenCalledWith(
+      jasmine.objectContaining({ publisher_ids: [], all_publishers: true })
+    );
+  });
+
+  it('uses the staff wording for staff', async () => {
     service.describeAuthorization.and.returnValue(
-      of(
-        summary({
-          publishers: [
-            { id: 7, name: 'Tafsir Center' },
-            { id: 9, name: 'Recitations House' },
-          ],
-        })
-      )
+      of(summary({ publishers: SEVERAL, is_staff: true }))
     );
     const fixture = await create();
     const el: HTMLElement = fixture.nativeElement;
 
-    expect(fixture.componentInstance.publisherId()).toBeNull();
-    expect(button(el, 'oauth-allow').disabled).toBeTrue();
-
-    fixture.componentInstance.publisherId.set(9);
+    expect(q(el, 'oauth-all')!.textContent).toContain('OAUTH.ALL_PUBLISHERS_STAFF');
+    (q(el, 'oauth-all')!.querySelector('input') as HTMLInputElement).click();
     fixture.detectChanges();
-    expect(button(el, 'oauth-allow').disabled).toBeFalse();
+    expect(q(el, 'oauth-all-warning')!.textContent).toContain('OAUTH.ALL_WARNING_STAFF');
+  });
+
+  it('shows search only above 8 publishers and filters by name', async () => {
+    service.describeAuthorization.and.returnValue(of(summary({ publishers: SEVERAL })));
+    expect(q((await create()).nativeElement, 'oauth-publisher-search')).toBeNull();
+
+    const many = Array.from({ length: 9 }, (_, i) => ({ id: i + 1, name: `Pub ${i + 1}` }));
+    many[3] = { id: 4, name: 'دار التفسير' };
+    many[4] = { id: 5, name: 'Recitations HOUSE' };
+    service.describeAuthorization.and.returnValue(of(summary({ publishers: many })));
+    const fixture = await create();
+    const c = fixture.componentInstance;
+    expect(q(fixture.nativeElement, 'oauth-publisher-search')).not.toBeNull();
+
+    c.search.set('house');
+    expect(c.filteredPublishers().map((p) => p.id)).toEqual([5]);
+    c.search.set('التفسير');
+    expect(c.filteredPublishers().map((p) => p.id)).toEqual([4]);
+    c.search.set('');
+    expect(c.filteredPublishers().length).toBe(9);
+  });
+
+  it('keeps ticks that the search hides', async () => {
+    const many = Array.from({ length: 9 }, (_, i) => ({ id: i + 1, name: `Pub ${i + 1}` }));
+    service.describeAuthorization.and.returnValue(of(summary({ publishers: many })));
+    const fixture = await create();
+    const c = fixture.componentInstance;
+
+    c.toggle(2, true);
+    c.search.set('Pub 5');
+    c.toggle(5, true);
+    c.decide(true);
+
+    expect(service.decideAuthorization).toHaveBeenCalledWith(
+      jasmine.objectContaining({ publisher_ids: [2, 5] })
+    );
   });
 
   it('explains and offers only Cancel when the user has no publisher', async () => {
@@ -186,7 +271,12 @@ describe('OAuthAuthorizeComponent', () => {
 
     button(el, 'oauth-cancel').click();
     expect(service.decideAuthorization).toHaveBeenCalledWith(
-      jasmine.objectContaining({ query: QUERY, allow: false })
+      jasmine.objectContaining({
+        query: QUERY,
+        allow: false,
+        publisher_ids: [],
+        all_publishers: false,
+      })
     );
     expect(browser.assign).toHaveBeenCalledWith('https://claude.ai/cb?code=1');
   });
@@ -204,7 +294,8 @@ describe('OAuthAuthorizeComponent', () => {
     button(el, 'oauth-allow').click();
     expect(service.decideAuthorization).toHaveBeenCalledWith({
       query: QUERY,
-      publisher_id: 7,
+      publisher_ids: [7],
+      all_publishers: false,
       scopes: [MCP_SCOPE_READ],
       allow: true,
     });
@@ -241,7 +332,8 @@ describe('OAuthAuthorizeComponent', () => {
 
     expect(service.decideAuthorization).toHaveBeenCalledOnceWith({
       query: QUERY,
-      publisher_id: 7,
+      publisher_ids: [7],
+      all_publishers: false,
       scopes: [MCP_SCOPE_READ],
       allow: true,
     });
@@ -257,7 +349,12 @@ describe('OAuthAuthorizeComponent', () => {
     button(el, 'oauth-cancel').click();
 
     expect(service.decideAuthorization).toHaveBeenCalledOnceWith(
-      jasmine.objectContaining({ query: QUERY, allow: false })
+      jasmine.objectContaining({
+        query: QUERY,
+        allow: false,
+        publisher_ids: [],
+        all_publishers: false,
+      })
     );
     expect(browser.assign).toHaveBeenCalledOnceWith('https://claude.ai/cb?error=access_denied');
   });
@@ -388,7 +485,7 @@ describe('OAuthAuthorizeComponent', () => {
     expect(q(el, 'oauth-framed')!.textContent).toContain('OAUTH.FRAMED');
     expect(service.describeAuthorization).not.toHaveBeenCalled();
     expect(el.querySelector('button[data-testid^="oauth-"]')).toBeNull();
-    expect(q(el, 'oauth-publisher')).toBeNull();
+    expect(q(el, 'oauth-publishers')).toBeNull();
     expect(q(el, 'oauth-scope-read')).toBeNull();
 
     fixture.componentInstance.decide(false);
