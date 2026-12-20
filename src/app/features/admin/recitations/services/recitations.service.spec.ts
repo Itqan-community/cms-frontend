@@ -77,6 +77,19 @@ describe('RecitationsService', () => {
     req.flush({ id: 1 });
   });
 
+  it('getDetail should leave errors to the caller only when asked', () => {
+    service.getDetail('recitation-1').subscribe();
+    service.getDetail('recitation-1', true).subscribe();
+
+    const [plain, quiet] = httpMock.match((r) =>
+      r.url.includes('/portal/recitations/recitation-1/')
+    );
+    expect(plain.request.context.get(CALLER_SHOWS_ERRORS)).toBeFalse();
+    expect(quiet.request.context.get(CALLER_SHOWS_ERRORS)).toBeTrue();
+    plain.flush({ id: 1 });
+    quiet.flush({ id: 1 });
+  });
+
   it('delete should request API delete by slug', (done) => {
     service.delete('recitation-1').subscribe(() => done());
     const req = httpMock.expectOne((r) => r.url.includes('/portal/recitations/recitation-1/'));
