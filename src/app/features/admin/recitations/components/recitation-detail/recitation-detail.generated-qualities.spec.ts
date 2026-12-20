@@ -86,6 +86,7 @@ describe('RecitationDetailComponent generated qualities', () => {
       'recitationTracksGenerateQualities',
       'patchGenerationDefaults',
       'recitationQualityGenerateLower',
+      'recitationQualityTimingsExport',
     ]);
     service.getDetail.and.callFake(() => of(detail as RecitationDetails));
     service.recitationTracksList.and.returnValue(of({ results: [], count: 0 }));
@@ -352,6 +353,54 @@ describe('RecitationDetailComponent generated qualities', () => {
       expect(message.success).toHaveBeenCalledOnceWith(
         'ADMIN.RECITATIONS.GENERATED.EXISTING_QUEUED:{"count":4}'
       );
+    });
+  });
+
+  describe('timing download', () => {
+    it('offers the levels the selected quality holds', () => {
+      setup([makeQuality({ timing_levels: ['ayah', 'word'] })]);
+
+      expect(component.timingExportLevels()).toEqual(['ayah', 'word']);
+    });
+
+    it('offers nothing for a quality without timings', () => {
+      setup([makeQuality({ timing_levels: [] })]);
+
+      expect(component.timingExportLevels()).toEqual([]);
+    });
+
+    it('downloads the zip of the chosen level', () => {
+      setup([makeQuality({ timing_levels: ['ayah', 'sentence'] })]);
+      service.recitationQualityTimingsExport.and.returnValue(of(new Blob(['zip'])));
+      const click = spyOn(HTMLAnchorElement.prototype, 'click');
+
+      component.downloadTimings('sentence');
+
+      expect(service.recitationQualityTimingsExport).toHaveBeenCalledOnceWith(
+        'rec',
+        'default',
+        'sentence'
+      );
+      expect(click).toHaveBeenCalledTimes(1);
+      expect(component.timingsExportLevel()).toBeNull();
+    });
+
+    it('shows the backend message of a failed download', async () => {
+      setup([makeQuality({ timing_levels: ['ayah'] })]);
+      const body = new Blob([
+        JSON.stringify({ error_name: 'timings_not_found', message: 'No timings here.' }),
+      ]);
+      service.recitationQualityTimingsExport.and.returnValue(
+        throwError(() => new HttpErrorResponse({ status: 404, error: body }))
+      );
+
+      component.downloadTimings('ayah');
+      // The error body is a Blob, read asynchronously before the message shows.
+      for (let i = 0; i < 50 && message.error.calls.count() === 0; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+
+      expect(message.error).toHaveBeenCalledOnceWith('No timings here.');
     });
   });
 
