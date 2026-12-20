@@ -721,7 +721,8 @@ picker's first page), and the open tab's dashboard state (`metric`, `split`, `co
 `calendar=hijri` for Hijri axis labels). `range` / `start` / `end` / `granularity` are shared by the
 tabs; switching tabs drops the other keys and a tab shown again writes its view back (dashboard
 `active` input). Every change uses `replaceUrl`. `/account/api-keys` shows and edits each key's
-public app slug (`app_slug`). The global error toast skips `usage_counts_disabled`.
+public app slug (`app_slug`) and tells the user the key is not a secret (free to create, free
+access, revocable). The global error toast skips `usage_counts_disabled`.
 
 ### 6. Error (`src/app/features/error/`)
 
