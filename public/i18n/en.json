@@ -1953,12 +1953,8 @@
         "UNPUBLISH_REASON": "Reason for unpublishing"
       },
       "GENERATED": {
-        "OPTION_LABEL": "Make lower-quality copies on the server",
-        "OPTION_HINT": "After each file uploads, the server makes smaller MP3 copies at the bitrates you pick. Each bitrate becomes its own quality of this recitation. Bitrates at or above the uploaded file's own are skipped.",
         "KBPS": "{{kbps}} kbps",
-        "SAVE_AS_DEFAULT": "Save as this recitation's default",
         "DEFAULTS_SAVED": "Default saved for future uploads.",
-        "DEFAULTS_SAVE_ERROR": "Could not save the default.",
         "QUALITY_TAB_TAG": "Generated",
         "QUALITY_TAB_HINT": "Made by the server from another quality's uploads",
         "QUALITY_ALERT_TITLE": "Generated quality",
@@ -1986,7 +1982,12 @@
         "EXISTING_PICK_BITRATE": "Pick at least one bitrate.",
         "EXISTING_CONFIRM": "Queue {{count}} file(s)",
         "EXISTING_QUEUED": "Queued {{count}} file(s). The copies appear as they are made.",
-        "EXISTING_ERROR": "Could not queue the copies."
+        "EXISTING_ERROR": "Could not queue the copies.",
+        "AUTO_LABEL": "Also make these copies for every new upload",
+        "AUTO_NOTE": "New uploads get lower-quality copies automatically: {{bitrates}} kbps.",
+        "SOURCE_BITRATE_HINT": "The uploaded audio is {{kbps}} kbps, so only lower bitrates are offered.",
+        "NO_LOWER_BITRATE": "The uploaded audio is {{kbps}} kbps, already the lowest bitrate offered: no lower quality can be made.",
+        "EXISTING_NO_TRACKS": "No files are uploaded to this quality yet. Turn on the option above to make the copies as files are uploaded."
       }
     },
     "RECITERS": {
