@@ -66,7 +66,9 @@
 
         @if (hasPublishers()) {
           <div class="oauth-consent__field" data-testid="oauth-publishers">
-            <h2 class="oauth-consent__label">{{ 'OAUTH.PUBLISHERS_LABEL' | translate }}</h2>
+            <h2 id="oauth-publishers-label" class="oauth-consent__label">
+              {{ 'OAUTH.PUBLISHERS_LABEL' | translate }}
+            </h2>
             @if (canPickAll()) {
               <!-- eslint-disable-next-line @angular-eslint/template/label-has-associated-control -->
               <label
@@ -100,12 +102,17 @@
                 type="search"
                 [disabled]="allPublishers() || submitting()"
                 [placeholder]="'OAUTH.SEARCH_PUBLISHERS' | translate"
+                [attr.aria-label]="'OAUTH.SEARCH_PUBLISHERS' | translate"
                 [ngModel]="search()"
                 (ngModelChange)="search.set($event)"
                 data-testid="oauth-publisher-search"
               />
             }
-            <ul class="oauth-consent__publishers">
+            <ul
+              class="oauth-consent__publishers"
+              role="group"
+              aria-labelledby="oauth-publishers-label"
+            >
               @for (p of filteredPublishers(); track p.id) {
                 <li class="oauth-consent__publisher">
                   <!-- eslint-disable-next-line @angular-eslint/template/label-has-associated-control -->
