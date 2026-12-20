@@ -34,7 +34,13 @@ describe('McpConsentService', () => {
   });
 
   it('posts the decision and calls the connection endpoints', () => {
-    const decision = { query: 'a=1', publisher_id: 7, scopes: ['mcp:read'], allow: true };
+    const decision = {
+      query: 'a=1',
+      publisher_ids: [7],
+      all_publishers: false,
+      scopes: ['mcp:read'],
+      allow: true,
+    };
     service.decideAuthorization(decision).subscribe();
     service.listConnections().subscribe();
     service.revokeConnection(3).subscribe();

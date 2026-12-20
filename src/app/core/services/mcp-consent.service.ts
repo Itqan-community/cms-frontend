@@ -27,12 +27,17 @@ export interface McpAuthorizationSummary {
   scopes: string[];
   publishers: McpPublisherChoice[];
   redirect_host: string;
+  /** Staff reach every publisher, so "all" means all of Fanar for them. */
+  is_staff: boolean;
 }
 
 export interface McpAuthorizationDecision {
   /** The authorization request's query string, exactly as the consent page got it. */
   query: string;
-  publisher_id: number;
+  /** Ignored when `all_publishers` is true; empty on a denial. */
+  publisher_ids: number[];
+  /** Live: includes publishers the user joins (or, for staff, that are created) later. */
+  all_publishers: boolean;
   scopes: string[];
   allow: boolean;
 }
@@ -41,7 +46,8 @@ export interface McpConnection {
   id: number;
   client_host: string | null;
   client_name: string;
-  publisher_name: string;
+  publishers: McpPublisherChoice[];
+  all_publishers: boolean;
   scopes: string[];
   created_at: string;
   last_used_at: string | null;
