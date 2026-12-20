@@ -162,13 +162,20 @@ describe('OAuthAuthorizeComponent', () => {
     fixture.detectChanges();
   }
 
-  it('ticks the only publisher and offers no "all" option', async () => {
+  it('ticks the only publisher and still offers "all", which is live', async () => {
     const fixture = await create();
     const el: HTMLElement = fixture.nativeElement;
 
     expect([...fixture.componentInstance.selectedIds()]).toEqual([7]);
-    expect(q(el, 'oauth-all')).toBeNull();
+    expect(q(el, 'oauth-all')).not.toBeNull();
     expect(button(el, 'oauth-allow').disabled).toBeFalse();
+
+    (q(el, 'oauth-all')!.querySelector('input') as HTMLInputElement).click();
+    fixture.detectChanges();
+    button(el, 'oauth-allow').click();
+    expect(service.decideAuthorization).toHaveBeenCalledWith(
+      jasmine.objectContaining({ publisher_ids: [], all_publishers: true })
+    );
   });
 
   it('requires a tick when the user has several publishers', async () => {
