@@ -270,7 +270,6 @@ Trust, Profile (incl. Connected apps: MCP connections list + revoke), CompletePr
 | `/gallery/asset/:id`                    | `AssetDetailsPage`        | —                                        | Detail + access request + "Use this asset" (API / quran-pm CLI) + report issue modal                                                                                    |
 | `/publishers`                           | `PublishersPage`          | `publisherHostGuard`                     | Stub                                                                                                                                                                    |
 | `/publisher/:id`                        | `PublisherDetailsPage`    | `publisherHostGuard`                     | Detail + filtered assets                                                                                                                                                |
-| `/license/:id`                          | `LicenseDetailsPage`      | —                                        | License detail                                                                                                                                                          |
 | `/reciters`                             | `RecitersPage`            | —                                        | Public reciter directory                                                                                                                                                |
 | `/reciters/:slug`                       | `ReciterDetailsPage`      | —                                        | Reciter profile + recitations                                                                                                                                           |
 | `/mushaf`                               | `SurahIndexPage`          | `authGuard`, `publisherHostGuard`        | **Temporarily hidden** — route + `NAV.MUSHAF` commented out; code kept in `features/mushaf/`                                                                            |
@@ -629,14 +628,6 @@ feature routes.
 | `content-standards.page.ts`   | Page     | Documentation content     |
 | `content-standards.page.html` | Template | (view file for content)   |
 | `content-standards.page.less` | Styles   | RTL documentation styling |
-
-### 5. License (`src/app/features/license/`)
-
-**Purpose:** License detail pages (routed at `/license/:id`).
-
-| File                 | Type | Purpose                     |
-| -------------------- | ---- | --------------------------- |
-| `LicenseDetailsPage` | Page | License information display |
 
 ### 5b. Mushaf Reader (`src/app/features/mushaf/`) — TEMPORARILY HIDDEN
 
