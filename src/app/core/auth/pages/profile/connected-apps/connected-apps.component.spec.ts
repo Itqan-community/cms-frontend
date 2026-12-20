@@ -82,6 +82,65 @@ describe('ConnectedAppsComponent', () => {
     return (options.nzOnOk as () => Promise<void>)();
   }
 
+  describe('publishers', () => {
+    function withPublishers(names: string[], all = false): HTMLElement {
+      service.listConnections.and.returnValue(
+        of([
+          {
+            ...CONNECTIONS[0],
+            all_publishers: all,
+            publishers: names.map((name, i) => ({ id: i + 1, name })),
+          },
+        ])
+      );
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('en', {
+        PROFILE: {
+          CONNECTED_APPS: { ALL_PUBLISHERS: 'All publishers', MORE: '+{{count}} more' },
+        },
+      });
+      translate.use('en');
+      return create().nativeElement;
+    }
+
+    function publishersOf(el: HTMLElement): HTMLElement {
+      return el.querySelector('[data-testid="connected-app-publishers"]') as HTMLElement;
+    }
+
+    it('says "All publishers" for an all-publishers connection', () => {
+      const el = withPublishers([], true);
+
+      expect(publishersOf(el).textContent).toContain('All publishers');
+    });
+
+    it('lists two publishers by name', () => {
+      const el = withPublishers(['Tafsir Center', 'Recitations House']);
+
+      expect(publishersOf(el).textContent).toContain('Tafsir Center');
+      expect(publishersOf(el).textContent).toContain('Recitations House');
+      expect(publishersOf(el).textContent).not.toContain('more');
+    });
+
+    it('shows the first three and "+2 more" for five, all names in the tooltip', () => {
+      const names = ['A One', 'B Two', 'C Three', 'D Four', 'E Five'];
+      const el = withPublishers(names);
+      const text = publishersOf(el).textContent!;
+
+      expect(text).toContain('A One');
+      expect(text).toContain('C Three');
+      expect(text).not.toContain('D Four');
+      expect(text).toContain('+2 more');
+      const component = TestBed.createComponent(ConnectedAppsComponent).componentInstance;
+      component.connections.set([
+        { ...CONNECTIONS[0], publishers: names.map((name, i) => ({ id: i, name })) },
+      ]);
+      expect(component.publisherTooltip(component.connections()[0])).toBe(names.join(', '));
+      expect(
+        el.querySelector('[data-testid="connected-app-publishers"][nz-tooltip]')
+      ).not.toBeNull();
+    });
+  });
+
   it('lists connections and revokes one', async () => {
     const fixture = create();
     const el: HTMLElement = fixture.nativeElement;
