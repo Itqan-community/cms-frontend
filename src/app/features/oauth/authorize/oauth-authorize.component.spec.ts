@@ -40,7 +40,7 @@ describe('OAuthAuthorizeComponent', () => {
   let service: jasmine.SpyObj<McpConsentService>;
   let browser: jasmine.SpyObj<BrowserLocation>;
   let auth: {
-    currentUser: ReturnType<typeof signal<{ email: string } | null>>;
+    currentUser: ReturnType<typeof signal<{ id?: string; email: string } | null>>;
     logout: jasmine.Spy;
   };
 
@@ -59,7 +59,10 @@ describe('OAuthAuthorizeComponent', () => {
     browser.query.and.returnValue(QUERY);
     browser.isFramed.and.returnValue(false);
     auth = {
-      currentUser: signal<{ email: string } | null>({ email: 'admin@tafsir.example' }),
+      currentUser: signal<{ id?: string; email: string } | null>({
+        id: 'user-1',
+        email: 'admin@tafsir.example',
+      }),
       logout: jasmine.createSpy('logout').and.returnValue(of(undefined)),
     };
 
@@ -176,6 +179,30 @@ describe('OAuthAuthorizeComponent', () => {
     expect(service.decideAuthorization).toHaveBeenCalledWith(
       jasmine.objectContaining({ publisher_ids: [], all_publishers: true })
     );
+  });
+
+  it('sends nothing and reloads when another tab switched accounts', async () => {
+    service.describeAuthorization.and.returnValue(of(summary({ publishers: SEVERAL })));
+    const fixture = await create();
+    const el: HTMLElement = fixture.nativeElement;
+    (q(el, 'oauth-all')!.querySelector('input') as HTMLInputElement).click();
+    fixture.detectChanges();
+
+    auth.currentUser.set({ id: 'user-2', email: 'staff@itqan.example' });
+    fixture.detectChanges();
+    button(el, 'oauth-allow').click();
+    fixture.detectChanges();
+
+    expect(service.decideAuthorization).not.toHaveBeenCalled();
+    expect(service.describeAuthorization).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance.error()).toBe('OAUTH.ERRORS.ACCOUNT_CHANGED');
+    expect(fixture.componentInstance.allPublishers()).toBeFalse();
+    expect(button(el, 'oauth-allow').disabled).toBeTrue();
+
+    // The reloaded summary is the new account's: allowing now sends it.
+    tick(fixture, 9);
+    button(el, 'oauth-allow').click();
+    expect(service.decideAuthorization).toHaveBeenCalledTimes(1);
   });
 
   it('requires a tick when the user has several publishers', async () => {
