@@ -42,6 +42,13 @@ describe('ApiKeysPage', () => {
     page = fixture.componentInstance;
   });
 
+  it('tells the user the API key is not a secret', () => {
+    fixture.detectChanges();
+    const note: HTMLElement | null = fixture.nativeElement.querySelector('.api-keys__note');
+    expect(note?.textContent).toContain('AUTH.API_KEYS.NOT_SECRET_TITLE');
+    expect(note?.textContent).toContain('AUTH.API_KEYS.NOT_SECRET_HINT');
+  });
+
   it('reload loads keys list', async () => {
     listApiKeys.calls.reset();
     listApiKeys.and.returnValue(of([{ id: 'a', name: 'n', maskedKey: 'mk', isRevoked: false }]));
