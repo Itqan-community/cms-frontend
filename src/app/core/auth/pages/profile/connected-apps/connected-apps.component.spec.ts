@@ -83,6 +83,8 @@ describe('ConnectedAppsComponent', () => {
   }
 
   describe('publishers', () => {
+    let fixtureComponent: ConnectedAppsComponent | undefined;
+
     function withPublishers(names: string[], all = false): HTMLElement {
       service.listConnections.and.returnValue(
         of([
@@ -96,11 +98,17 @@ describe('ConnectedAppsComponent', () => {
       const translate = TestBed.inject(TranslateService);
       translate.setTranslation('en', {
         PROFILE: {
-          CONNECTED_APPS: { ALL_PUBLISHERS: 'All publishers', MORE: '+{{count}} more' },
+          CONNECTED_APPS: {
+            ALL_PUBLISHERS: 'All publishers',
+            MORE: '+{{count}} more',
+            SEPARATOR: ', ',
+          },
         },
       });
       translate.use('en');
-      return create().nativeElement;
+      const fixture = create();
+      fixtureComponent = fixture.componentInstance;
+      return fixture.nativeElement;
     }
 
     function publishersOf(el: HTMLElement): HTMLElement {
@@ -121,6 +129,23 @@ describe('ConnectedAppsComponent', () => {
       expect(publishersOf(el).textContent).not.toContain('more');
     });
 
+    it('has no tooltip for three or fewer publishers, or for all', () => {
+      const component = TestBed.createComponent(ConnectedAppsComponent).componentInstance;
+      const three = ['A', 'B', 'C'].map((name, i) => ({ id: i, name }));
+
+      expect(component.publisherTooltip({ ...CONNECTIONS[0], publishers: three })).toBeNull();
+      expect(
+        component.publisherTooltip({ ...CONNECTIONS[0], publishers: three, all_publishers: true })
+      ).toBeNull();
+      expect(
+        component.publisherTooltip({
+          ...CONNECTIONS[0],
+          all_publishers: true,
+          publishers: [...three, { id: 9, name: 'D' }],
+        })
+      ).toBeNull();
+    });
+
     it('shows the first three and "+2 more" for five, all names in the tooltip', () => {
       const names = ['A One', 'B Two', 'C Three', 'D Four', 'E Five'];
       const el = withPublishers(names);
@@ -130,14 +155,11 @@ describe('ConnectedAppsComponent', () => {
       expect(text).toContain('C Three');
       expect(text).not.toContain('D Four');
       expect(text).toContain('+2 more');
-      const component = TestBed.createComponent(ConnectedAppsComponent).componentInstance;
-      component.connections.set([
-        { ...CONNECTIONS[0], publishers: names.map((name, i) => ({ id: i, name })) },
-      ]);
-      expect(component.publisherTooltip(component.connections()[0])).toBe(names.join(', '));
       expect(
         el.querySelector('[data-testid="connected-app-publishers"][nz-tooltip]')
       ).not.toBeNull();
+      const component = fixtureComponent!;
+      expect(component.publisherTooltip(component.connections()[0])).toBe(names.join(', '));
     });
   });
 

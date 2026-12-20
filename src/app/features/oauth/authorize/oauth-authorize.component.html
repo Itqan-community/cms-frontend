@@ -108,26 +108,24 @@
                 data-testid="oauth-publisher-search"
               />
             }
-            <ul
-              class="oauth-consent__publishers"
-              role="group"
-              aria-labelledby="oauth-publishers-label"
-            >
-              @for (p of filteredPublishers(); track p.id) {
-                <li class="oauth-consent__publisher">
-                  <!-- eslint-disable-next-line @angular-eslint/template/label-has-associated-control -->
-                  <label
-                    nz-checkbox
-                    [nzDisabled]="allPublishers() || submitting()"
-                    [ngModel]="selectedIds().has(p.id)"
-                    (ngModelChange)="toggle(p.id, $event)"
-                    [attr.data-testid]="'oauth-publisher-' + p.id"
-                  >
-                    <bdi>{{ p.name }}</bdi>
-                  </label>
-                </li>
-              }
-            </ul>
+            <div role="group" aria-labelledby="oauth-publishers-label">
+              <ul class="oauth-consent__publishers">
+                @for (p of filteredPublishers(); track p.id) {
+                  <li class="oauth-consent__publisher">
+                    <!-- eslint-disable-next-line @angular-eslint/template/label-has-associated-control -->
+                    <label
+                      nz-checkbox
+                      [nzDisabled]="allPublishers() || submitting()"
+                      [ngModel]="selectedIds().has(p.id)"
+                      (ngModelChange)="toggle(p.id, $event)"
+                      [attr.data-testid]="'oauth-publisher-' + p.id"
+                    >
+                      <bdi>{{ p.name }}</bdi>
+                    </label>
+                  </li>
+                }
+              </ul>
+            </div>
             @if (!allPublishers() && selectedIds().size === 0) {
               <p class="oauth-consent__hint">{{ 'OAUTH.PICK_ONE' | translate }}</p>
             }
