@@ -1088,6 +1088,49 @@ Release 2.13.0.
 
 ---
 
+## [2.14.0] - 2026-12-20
+
+Release 2.14.0.
+
+## Changes
+
+- docs: describe recheck failures, replaced sessions and requests sent without a session
+- fix(auth): don't resend a request as an account that signed in meanwhile
+- fix(auth): don't clear a newer sign-in on a 410 about the session it replaced
+- fix(auth): still navigate on a sign-in adopted while a recheck runs
+- fix(auth): don't count a discarded token refresh as signed in again
+- docs: describe the shared per-session recheck and the public/protected split
+- fix(auth): keep a token refresh from writing tokens back after a sign-out
+- fix(auth): send a protected request to sign in after a recheck cleared its session
+- fix(auth): give a newer session its own recheck instead of the old one's
+- fix(auth): stay on a public page when a session recheck finds the session ended
+- fix(auth): keep a sign-in made while an old session's answer was on its way
+- fix(auth): finish a session recheck even when its requests are cancelled
+- fix(gallery): follow the timings of the recording being played
+- test(content-editor): open the grid as no one signed in, whatever another spec left
+- fix(gallery): play preview tracks from a backend without timing levels
+- fix(gallery): load the page decoder again after a failed download
+- fix(gallery): clear the mushaf sheet while the page turned to is not loaded
+- fix(gallery): keep the keyboard's word on the mushaf page shown
+- fix(gallery): let a mushaf page that failed to load be tried again
+- test(gallery): decode a mushaf page in the page service spec
+- fix(gallery): drop a word jump still loading when another player starts
+- fix(auth): treat the gallery's previews as public reads after a lost session
+- feat(gallery): read the mushaf page word by word from the keyboard
+- test(gallery): read the page scale off the drawn canvas in the click spec
+- fix(gallery): let the reader look ahead while the sample plays
+- fix(gallery): turn mushaf pages from buttons at the page's sides
+- feat(gallery): follow the sample on the printed Madinah mushaf page
+- feat(gallery): show the sample's text as a Madinah mushaf page, always
+- fix(gallery): play from the clicked word even before the sample has loaded
+- style(gallery): join a highlighted run of words into one band
+- feat(landing): add Follow along to the feature showcase
+- feat(gallery): follow along in Fanar's ayah text at every level
+- feat(gallery): jump the sample to a word, sentence or ayah by clicking it
+- feat(gallery): follow along with a recitation sample's ayah, sentence or word timings
+
+---
+
 ## [Unreleased]
 
 ### Added
