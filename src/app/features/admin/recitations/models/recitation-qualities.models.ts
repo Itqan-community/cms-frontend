@@ -1,3 +1,4 @@
+import type { TimingLevel } from '../../../../shared/components/timing-level-badge/timing-level-badge.component';
 import type { TimingCoverage } from './recitations.models';
 
 /** GET /portal/recitations/{slug}/qualities/ — OpenAPI QualityOut (portal qualities router). */
@@ -27,6 +28,8 @@ export interface RecitationQualityOut extends Partial<TimingCoverage> {
    * below it; null for a generated quality or before any file is measured.
    */
   source_bitrate_kbps?: number | null;
+  /** Timing levels the quality's draft tracks hold, coarsest first. */
+  timing_levels?: TimingLevel[];
   /** Source quality: tracks whose lower-bitrate copies are still being made. */
   generating_tracks_count?: number;
   /** Source quality: tracks whose lower-bitrate copies failed. */

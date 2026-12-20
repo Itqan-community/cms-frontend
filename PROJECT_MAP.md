@@ -431,9 +431,13 @@ quality. Source tabs show "Making copies" / "Copies failed" tags from `generatin
 `failed_generation_tracks_count`. For tracks already uploaded, the modal prefills the bitrates from
 the recitation default (minus those not below the source), runs a dry-run count
 (`POST .../qualities/{slug}/generate-lower-qualities/` with `dry_run: true`) on every change, and
-its confirm button queues them; the rows then show the same statuses. A failed upload row shows the
-backend's message (`formatUploadError`). Copies are drafts made from the draft upload and follow
-their source's versions (backend B43 on B40): on a generated quality the versions panel gets
+its confirm button queues them; the rows then show the same statuses. **Timing download:** the
+timings section's "Download timings" menu lists the selected quality's `timing_levels` (ayah,
+sentence, word) and fetches `GET .../qualities/{slug}/timings/export/?level=` as a blob: a zip of
+Munajjam v2 files (one per surah plus `khatmah_manifest.json`) built from the draft, re-uploadable
+as is. A failed download shows the backend message parsed from the blob body. A failed upload row
+shows the backend's message (`formatUploadError`). Copies are drafts made from the draft upload and
+follow their source's versions (backend B43 on B40): on a generated quality the versions panel gets
 `generatedFrom` (the source's label) and no action permissions, so it only lists versions under an
 alert naming the source; on a source, `copies_changed` in the pending changes offers "Create
 version" even with no surah changed (`PENDING_COPIES`), which is how copies made later get
