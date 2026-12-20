@@ -792,11 +792,6 @@
     "TITLE": "Publisher Profile",
     "ID": "Publisher ID"
   },
-  "LICENSE": {
-    "TITLE": "License Details",
-    "ID": "License ID",
-    "VIEW_DOCUMENT": "View License Document"
-  },
   "PUBLISHERS": {
     "DESCRIPTION": "Explore the network of certified publishers and providers on the Fanar platform.",
     "COMING_SOON": "Coming Soon - Publishers list will be displayed here"
