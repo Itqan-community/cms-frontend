@@ -161,19 +161,42 @@
         </h2>
 
         <div class="recitation-detail__timings-panel">
-          @if (timingDownloadUrl()) {
+          @if (timingExportLevels().length) {
             <div class="recitation-detail__timings-row">
-              <a
+              <button
                 nz-button
                 nzType="default"
-                [href]="timingDownloadUrl()!"
-                target="_blank"
-                rel="noopener noreferrer"
-                download
+                type="button"
+                nz-dropdown
+                [nzDropdownMenu]="timingsDownloadMenu"
+                nzTrigger="click"
+                [nzLoading]="!!timingsExportLevel()"
+                data-testid="timings-download"
               >
                 <ng-icon name="lucideDownload" />
-                {{ 'ADMIN.RECITATIONS.DETAIL.DOWNLOAD_AYAH_TIMING' | translate }}
-              </a>
+                {{ 'ADMIN.RECITATIONS.TIMINGS.DOWNLOAD' | translate }}
+                <ng-icon name="lucideChevronDown" />
+              </button>
+              <nz-dropdown-menu #timingsDownloadMenu="nzDropdownMenu">
+                <ul nz-menu>
+                  @for (level of timingExportLevels(); track level) {
+                    <li
+                      nz-menu-item
+                      tabindex="0"
+                      (click)="downloadTimings(level)"
+                      (keyup.enter)="downloadTimings(level)"
+                    >
+                      {{
+                        'ADMIN.RECITATIONS.TIMINGS.DOWNLOAD_LEVEL.' + level.toUpperCase()
+                          | translate
+                      }}
+                    </li>
+                  }
+                </ul>
+              </nz-dropdown-menu>
+              <span class="recitation-detail__timings-download-hint">
+                {{ 'ADMIN.RECITATIONS.TIMINGS.DOWNLOAD_HINT' | translate }}
+              </span>
             </div>
           } @else {
             <p class="recitation-detail__timings-empty">
