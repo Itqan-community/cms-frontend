@@ -34,7 +34,7 @@
             </div>
             <div class="connected-apps__meta">
               {{ 'PROFILE.CONNECTED_APPS.PUBLISHER' | translate }}:
-              <bdi>{{ c.publisher_name }}</bdi>
+              <bdi>{{ publisherNames(c) }}</bdi>
             </div>
             <ul class="connected-apps__scopes">
               @for (key of scopeLabelKeys(c.scopes); track key) {

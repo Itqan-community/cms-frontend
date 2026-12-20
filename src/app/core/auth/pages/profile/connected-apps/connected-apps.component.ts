@@ -97,7 +97,7 @@ export class ConnectedAppsComponent implements OnInit {
         app: escapeHtml(connection.client_host ?? connection.client_name),
       }),
       nzContent: this.translate.instant('PROFILE.CONNECTED_APPS.REVOKE_BODY', {
-        publisher: escapeHtml(connection.publisher_name),
+        publisher: escapeHtml(this.publisherNames(connection)),
       }),
       nzOkText: this.translate.instant('PROFILE.CONNECTED_APPS.REVOKE_OK'),
       nzOkType: 'primary',
@@ -109,6 +109,13 @@ export class ConnectedAppsComponent implements OnInit {
   }
 
   /** Resolves when done, so the dialog's OK button spins until then. */
+  /** Smallest stand-in until the connected-apps page lists publishers one by one. */
+  publisherNames(connection: McpConnection): string {
+    return connection.all_publishers
+      ? this.translate.instant('OAUTH.ALL_PUBLISHERS')
+      : connection.publishers.map((p) => p.name).join(', ');
+  }
+
   private revoke(connection: McpConnection): Promise<void> {
     const revoked = this.consent.revokeConnection(connection.id).pipe(
       tap(() => {

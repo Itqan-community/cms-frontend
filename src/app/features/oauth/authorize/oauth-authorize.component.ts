@@ -5,7 +5,8 @@ import { Title } from '@angular/platform-browser';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { NzAlertModule } from 'ng-zorro-antd/alert';
 import { NzButtonModule } from 'ng-zorro-antd/button';
-import { NzSelectModule } from 'ng-zorro-antd/select';
+import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
+import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzSkeletonModule } from 'ng-zorro-antd/skeleton';
 import { NzSwitchModule } from 'ng-zorro-antd/switch';
 import { AuthService } from '../../../core/auth/services/auth.service';
@@ -18,6 +19,8 @@ import {
 } from '../../../core/services/mcp-consent.service';
 import { LangSwitchComponent } from '../../../shared/components/lang-switch/lang-switch.component';
 import { resolveApiErrorMessage } from '../../../shared/utils/api-error-resolver.util';
+
+const SEARCH_FROM = 8;
 
 /** `extra.redirect_to` on an OAuth request error: sends the user back to the client with it. */
 function errorRedirect(err: unknown): string | null {
@@ -32,7 +35,7 @@ function errorRedirect(err: unknown): string | null {
 
 /**
  * Consent for an app (Claude, …) connecting to Fanar. The backend's `/o/authorize/` sends the
- * browser here with the client's OAuth query; the user picks a publisher and whether to allow
+ * browser here with the client's OAuth query; the user picks the publishers (or all of them) and whether to allow
  * write access, and the backend's answer says where the browser goes next.
  */
 @Component({
@@ -43,7 +46,8 @@ function errorRedirect(err: unknown): string | null {
     TranslatePipe,
     NzAlertModule,
     NzButtonModule,
-    NzSelectModule,
+    NzCheckboxModule,
+    NzInputModule,
     NzSkeletonModule,
     NzSwitchModule,
     LangSwitchComponent,
@@ -73,7 +77,11 @@ export class OAuthAuthorizeComponent implements OnInit {
   readonly error = signal('');
   /** Where "Return to the app" goes after a request error; `null` when the client is unverified. */
   readonly returnTo = signal<string | null>(null);
-  readonly publisherId = signal<number | null>(null);
+  /** Publishers the user ticked; kept when the search hides them. */
+  readonly selectedIds = signal<ReadonlySet<number>>(new Set());
+  /** Live "all": covers publishers joined (staff: created) later, so no ids are sent. */
+  readonly allPublishers = signal(false);
+  readonly search = signal('');
   readonly allowWrite = signal(false);
   readonly submitting = signal(false);
 
@@ -81,7 +89,18 @@ export class OAuthAuthorizeComponent implements OnInit {
     () => this.summary()?.scopes.includes(MCP_SCOPE_WRITE) ?? false
   );
   readonly hasPublishers = computed(() => (this.summary()?.publishers.length ?? 0) > 0);
-  readonly canAllow = computed(() => this.publisherId() !== null && !this.submitting());
+  /** Below this many publishers a search box is more clutter than help. */
+  readonly showSearch = computed(() => (this.summary()?.publishers.length ?? 0) > SEARCH_FROM);
+  /** More than one publisher: a single one is ticked for the user and "all" adds nothing. */
+  readonly canPickAll = computed(() => (this.summary()?.publishers.length ?? 0) > 1);
+  readonly filteredPublishers = computed(() => {
+    const all = this.summary()?.publishers ?? [];
+    const term = this.search().trim().toLocaleLowerCase();
+    return term ? all.filter((p) => p.name.toLocaleLowerCase().includes(term)) : all;
+  });
+  readonly canAllow = computed(
+    () => (this.allPublishers() || this.selectedIds().size > 0) && !this.submitting()
+  );
   /** The account being connected, so a user with two accounts can tell which one this is. */
   readonly email = computed(() => this.auth.currentUser()?.email ?? '');
 
@@ -99,7 +118,7 @@ export class OAuthAuthorizeComponent implements OnInit {
       next: (summary) => {
         this.summary.set(summary);
         if (summary.publishers.length === 1) {
-          this.publisherId.set(summary.publishers[0].id);
+          this.selectedIds.set(new Set([summary.publishers[0].id]));
         }
         this.loading.set(false);
       },
@@ -116,7 +135,7 @@ export class OAuthAuthorizeComponent implements OnInit {
 
   /** Sends the decision once, then leaves for the client's callback. */
   decide(allow: boolean): void {
-    if (this.framed() || this.submitting() || (allow && this.publisherId() === null)) {
+    if (this.framed() || this.submitting() || (allow && !this.canAllow())) {
       return;
     }
     this.submitting.set(true);
@@ -129,8 +148,8 @@ export class OAuthAuthorizeComponent implements OnInit {
     this.consent
       .decideAuthorization({
         query: this.query,
-        // Ignored on a denial, which is all a user without a publisher can send.
-        publisher_id: this.publisherId() ?? 0,
+        publisher_ids: allow && !this.allPublishers() ? [...this.selectedIds()] : [],
+        all_publishers: allow && this.allPublishers(),
         scopes,
         allow,
       })
@@ -142,6 +161,16 @@ export class OAuthAuthorizeComponent implements OnInit {
           this.submitting.set(false);
         },
       });
+  }
+
+  toggle(id: number, checked: boolean): void {
+    const next = new Set(this.selectedIds());
+    if (checked) {
+      next.add(id);
+    } else {
+      next.delete(id);
+    }
+    this.selectedIds.set(next);
   }
 
   /** "Not you?": signs out, and the next sign-in comes back to this same request. */

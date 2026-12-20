@@ -65,25 +65,65 @@
         }
 
         @if (hasPublishers()) {
-          <div class="oauth-consent__field">
-            <label class="oauth-consent__label" for="oauth-publisher">{{
-              'OAUTH.PUBLISHER_LABEL' | translate
-            }}</label>
-            <nz-select
-              class="oauth-consent__select"
-              nzId="oauth-publisher"
-              nzShowSearch
-              [nzPlaceHolder]="'OAUTH.PUBLISHER_PLACEHOLDER' | translate"
-              [nzDisabled]="submitting()"
-              [ngModel]="publisherId()"
-              (ngModelChange)="publisherId.set($event)"
-              data-testid="oauth-publisher"
-            >
-              @for (p of s.publishers; track p.id) {
-                <nz-option [nzValue]="p.id" [nzLabel]="p.name" />
+          <div class="oauth-consent__field" data-testid="oauth-publishers">
+            <h2 class="oauth-consent__label">{{ 'OAUTH.PUBLISHERS_LABEL' | translate }}</h2>
+            @if (canPickAll()) {
+              <!-- eslint-disable-next-line @angular-eslint/template/label-has-associated-control -->
+              <label
+                nz-checkbox
+                class="oauth-consent__all"
+                [nzDisabled]="submitting()"
+                [ngModel]="allPublishers()"
+                (ngModelChange)="allPublishers.set($event)"
+                data-testid="oauth-all"
+              >
+                {{
+                  (s.is_staff ? 'OAUTH.ALL_PUBLISHERS_STAFF' : 'OAUTH.ALL_PUBLISHERS') | translate
+                }}
+              </label>
+              @if (allPublishers()) {
+                <nz-alert
+                  class="oauth-consent__notice"
+                  nzType="warning"
+                  nzShowIcon
+                  [nzMessage]="
+                    (s.is_staff ? 'OAUTH.ALL_WARNING_STAFF' : 'OAUTH.ALL_WARNING') | translate
+                  "
+                  data-testid="oauth-all-warning"
+                />
               }
-            </nz-select>
-            <p class="oauth-consent__hint">{{ 'OAUTH.PUBLISHER_HINT' | translate }}</p>
+            }
+            @if (showSearch()) {
+              <input
+                nz-input
+                class="oauth-consent__search"
+                type="search"
+                [disabled]="allPublishers() || submitting()"
+                [placeholder]="'OAUTH.SEARCH_PUBLISHERS' | translate"
+                [ngModel]="search()"
+                (ngModelChange)="search.set($event)"
+                data-testid="oauth-publisher-search"
+              />
+            }
+            <ul class="oauth-consent__publishers">
+              @for (p of filteredPublishers(); track p.id) {
+                <li class="oauth-consent__publisher">
+                  <!-- eslint-disable-next-line @angular-eslint/template/label-has-associated-control -->
+                  <label
+                    nz-checkbox
+                    [nzDisabled]="allPublishers() || submitting()"
+                    [ngModel]="selectedIds().has(p.id)"
+                    (ngModelChange)="toggle(p.id, $event)"
+                    [attr.data-testid]="'oauth-publisher-' + p.id"
+                  >
+                    <bdi>{{ p.name }}</bdi>
+                  </label>
+                </li>
+              }
+            </ul>
+            @if (!allPublishers() && selectedIds().size === 0) {
+              <p class="oauth-consent__hint">{{ 'OAUTH.PICK_ONE' | translate }}</p>
+            }
           </div>
 
           <div class="oauth-consent__field">
