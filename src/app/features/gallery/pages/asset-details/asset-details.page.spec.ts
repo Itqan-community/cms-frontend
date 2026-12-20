@@ -4,7 +4,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NzModalService } from 'ng-zorro-antd/modal';
 import { of } from 'rxjs';
 
@@ -85,6 +85,20 @@ describe('AssetDetailsPage actions', () => {
     const el: HTMLElement = render(asset({ long_description: '  ' }), false).nativeElement;
 
     expect(el.querySelector('.about-card')).toBeNull();
+  });
+
+  it('opens the license deed on Creative Commons in the selected language', () => {
+    const fixture = render(asset({ license: 'CC-BY-SA' }), false);
+    TestBed.inject(TranslateService).use('en');
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+
+    const link = el.querySelector<HTMLAnchorElement>('a.view-license-link');
+    expect(link?.getAttribute('href')).toBe(
+      'https://creativecommons.org/licenses/by-sa/4.0/deed.en'
+    );
+    expect(link?.getAttribute('target')).toBe('_blank');
+    expect(el.querySelector('a[href^="/license"]')).toBeNull();
   });
 
   it('has no download button', () => {

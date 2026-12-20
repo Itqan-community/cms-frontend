@@ -762,7 +762,7 @@ public app slug (`app_slug`). The global error toast skips `usage_counts_disable
 | `ImageCarouselComponent`       | `app-image-carousel`        | Image carousel (nz-carousel with fade effect)                     |
 | `LangSwitchComponent`          | `app-lang-switch`           | Language toggle (ar/en)                                           |
 | `ThemeSwitchComponent`         | `app-theme-switch`          | Light/dark toggle (header, mobile menu, admin header)             |
-| `LicenseTagComponent`          | `app-license-tag`           | CC license badge (color-coded, popover/mobile drawer)             |
+| `LicenseTagComponent`          | `app-license-tag`           | CC license badge, opens its CC deed in the UI language (popover)  |
 | `MobileMenuComponent`          | `app-mobile-menu`           | Slide-out mobile drawer with nav + lang + user                    |
 | `NavigationMenuComponent`      | `app-navigation-menu`       | Desktop horizontal nav bar                                        |
 | `RecitationCardComponent`      | `app-recitation-card`       | Recitation card for admin                                         |

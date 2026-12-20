@@ -1,25 +1,16 @@
 import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { Component, inject, input, signal } from '@angular/core';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { NzDrawerModule } from 'ng-zorro-antd/drawer';
 import { NzPopoverModule } from 'ng-zorro-antd/popover';
 import { NgIcon } from '@ng-icons/core';
 import { NzTagModule } from 'ng-zorro-antd/tag';
-import { Licenses, LicensesColors } from '../../../core/enums/licenses.enum';
+import { Licenses, LicensesColors, licenseDeedUrl } from '../../../core/enums/licenses.enum';
 import { ViewportService } from '../../../core/services/viewport.service';
 
 @Component({
   selector: 'app-license-tag',
   standalone: true,
-  imports: [
-    NgClass,
-    NgTemplateOutlet,
-    NzTagModule,
-    NzPopoverModule,
-    NzDrawerModule,
-    NgIcon,
-    TranslateModule,
-  ],
+  imports: [NgClass, NgTemplateOutlet, NzTagModule, NzPopoverModule, NgIcon, TranslateModule],
   templateUrl: './license-tag.component.html',
   styleUrls: ['./license-tag.component.less'],
 })
@@ -28,7 +19,6 @@ export class LicenseTagComponent {
   muted = input<boolean>(false);
   mode = input<'default' | 'inline'>('default');
 
-  showPopover = signal(false);
   expanded = signal(false);
 
   private viewportService = inject(ViewportService);
@@ -37,12 +27,8 @@ export class LicenseTagComponent {
   private translate = inject(TranslateService);
 
   handleTagClick() {
-    if (this.isMobileView() || this.mode() === 'inline') {
-      if (this.mode() === 'inline') {
-        this.expanded.update((v) => !v);
-      } else {
-        this.showPopover.update((v) => !v);
-      }
+    if (this.mode() === 'inline') {
+      this.expanded.update((v) => !v);
     }
   }
 
@@ -70,16 +56,7 @@ export class LicenseTagComponent {
     return this.translate.instant('HOME.LEARN_MORE');
   }
 
-  getLicenseUrl(licenseCode: string): string | null {
-    const licenseMap: Record<string, string> = {
-      CC0: 'https://creativecommons.org/publicdomain/zero/1.0/',
-      CC_BY: 'https://creativecommons.org/licenses/by/4.0/',
-      CC_BY_SA: 'https://creativecommons.org/licenses/by-sa/4.0/',
-      CC_BY_ND: 'https://creativecommons.org/licenses/by-nd/4.0/',
-      CC_BY_NC: 'https://creativecommons.org/licenses/by-nc/4.0/',
-      CC_BY_NC_SA: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
-      CC_BY_NC_ND: 'https://creativecommons.org/licenses/by-nc-nd/4.0/',
-    };
-    return licenseMap[licenseCode] || null;
+  get deedUrl(): string | null {
+    return licenseDeedUrl(this.license(), this.translate.getCurrentLang());
   }
 }
