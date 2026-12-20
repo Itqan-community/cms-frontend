@@ -515,6 +515,7 @@
       "PUBLISHERS": "Publishers",
       "ALL_PUBLISHERS": "All publishers",
       "MORE": "+{{count}} more",
+      "SHOW_LESS": "Show less",
       "SEPARATOR": ", ",
       "CONNECTED_ON": "Connected {{date}}",
       "LAST_USED": "Last used {{date}}",
