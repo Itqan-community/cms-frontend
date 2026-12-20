@@ -348,6 +348,8 @@ describe('RecitationDetailComponent generated qualities', () => {
         generate_lower_qualities: true,
         generated_bitrates_kbps: [64, 48, 32],
       });
+      // Read with its errors left to this dialog, which reports them once.
+      expect(service.getDetail).toHaveBeenCalledWith('rec', true);
     });
 
     it('says the automatic choice was saved when queuing fails afterwards', () => {
