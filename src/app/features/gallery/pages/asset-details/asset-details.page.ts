@@ -22,7 +22,7 @@ import { NzTagModule } from 'ng-zorro-antd/tag';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/auth/services/auth.service';
-import { Licenses } from '../../../../core/enums/licenses.enum';
+import { Licenses, licenseDeedUrl } from '../../../../core/enums/licenses.enum';
 import { AssetTemplateBadgeComponent } from '../../../../shared/components/asset-template-badge/asset-template-badge.component';
 import { TimingLevelBadgeComponent } from '../../../../shared/components/timing-level-badge/timing-level-badge.component';
 import { CommunityBadgeComponent } from '../../../../shared/components/community-badge/community-badge.component';
@@ -476,6 +476,10 @@ export class AssetDetailsPage implements OnInit, OnDestroy {
         this.accessRequestForm.get(key)?.markAsTouched();
       });
     }
+  }
+
+  licenseDeedHref(): string | null {
+    return licenseDeedUrl(this.asset()?.license ?? '', this.translate.getCurrentLang());
   }
 
   getLicenseType(license: string): Licenses {
