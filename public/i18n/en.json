@@ -515,6 +515,7 @@
       "PUBLISHERS": "Publishers",
       "ALL_PUBLISHERS": "All publishers",
       "MORE": "+{{count}} more",
+      "SEPARATOR": ", ",
       "CONNECTED_ON": "Connected {{date}}",
       "LAST_USED": "Last used {{date}}",
       "NEVER_USED": "Never used",
@@ -659,6 +660,7 @@
     "SHOWCASE": {
       "SEE_ALL": "See all",
       "MORE": "+{{count}} more",
+      "SEPARATOR": ", ",
       "PREV": "Previous",
       "NEXT": "Next",
       "SHELVES": {
