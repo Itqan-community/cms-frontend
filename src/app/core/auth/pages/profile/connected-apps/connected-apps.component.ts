@@ -7,6 +7,7 @@ import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSkeletonModule } from 'ng-zorro-antd/skeleton';
+import { NzToolTipModule } from 'ng-zorro-antd/tooltip';
 import { catchError, EMPTY, firstValueFrom, tap } from 'rxjs';
 import { BrowserLocation } from '../../../../services/browser-location.service';
 import {
@@ -18,6 +19,9 @@ import {
 } from '../../../../services/mcp-consent.service';
 import { resolveApiErrorMessage } from '../../../../../shared/utils/api-error-resolver.util';
 import { escapeHtml } from '../../../../../shared/utils/escape-html.util';
+
+/** Publisher names listed before the rest collapse into "+N more". */
+const MAX_NAMES_SHOWN = 3;
 
 /** Scope → the plain words the consent page used for it. */
 const SCOPE_LABEL_KEYS: Record<string, string> = {
@@ -36,6 +40,7 @@ const SCOPE_LABEL_KEYS: Record<string, string> = {
     NzButtonModule,
     NzModalModule,
     NzSkeletonModule,
+    NzToolTipModule,
   ],
   templateUrl: './connected-apps.component.html',
   styleUrls: ['./connected-apps.component.less'],
@@ -97,7 +102,7 @@ export class ConnectedAppsComponent implements OnInit {
         app: escapeHtml(connection.client_host ?? connection.client_name),
       }),
       nzContent: this.translate.instant('PROFILE.CONNECTED_APPS.REVOKE_BODY', {
-        publisher: escapeHtml(this.publisherNames(connection)),
+        publisher: escapeHtml(this.revokeNames(connection)),
       }),
       nzOkText: this.translate.instant('PROFILE.CONNECTED_APPS.REVOKE_OK'),
       nzOkType: 'primary',
@@ -109,10 +114,30 @@ export class ConnectedAppsComponent implements OnInit {
   }
 
   /** Resolves when done, so the dialog's OK button spins until then. */
-  /** Smallest stand-in until the connected-apps page lists publishers one by one. */
-  publisherNames(connection: McpConnection): string {
+  /** "All publishers", up to three names, or three names and "+N more". */
+  publishersLabel(connection: McpConnection): string {
+    if (connection.all_publishers) {
+      return this.translate.instant('PROFILE.CONNECTED_APPS.ALL_PUBLISHERS');
+    }
+    const names = connection.publishers.map((p) => p.name);
+    const shown = names.slice(0, MAX_NAMES_SHOWN).join(', ');
+    const more = names.length - MAX_NAMES_SHOWN;
+    return more > 0
+      ? `${shown} ${this.translate.instant('PROFILE.CONNECTED_APPS.MORE', { count: more })}`
+      : shown;
+  }
+
+  /** Every name, for the tooltip; `null` when the label already shows them all. */
+  publisherTooltip(connection: McpConnection): string | null {
+    return !connection.all_publishers && connection.publishers.length > MAX_NAMES_SHOWN
+      ? connection.publishers.map((p) => p.name).join(', ')
+      : null;
+  }
+
+  /** What the revoke dialog says the app stops working with. */
+  private revokeNames(connection: McpConnection): string {
     return connection.all_publishers
-      ? this.translate.instant('OAUTH.ALL_PUBLISHERS')
+      ? this.translate.instant('PROFILE.CONNECTED_APPS.ALL_PUBLISHERS')
       : connection.publishers.map((p) => p.name).join(', ');
   }
 
