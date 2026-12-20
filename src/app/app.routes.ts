@@ -234,13 +234,6 @@ export const routes: Routes = [
         (m) => m.ReciterDetailsPage
       ),
   },
-  {
-    path: 'license/:id',
-    loadComponent: () =>
-      import('./features/license/pages/license-details/license-details.page').then(
-        (m) => m.LicenseDetailsPage
-      ),
-  },
   // Mushaf reader temporarily hidden — restore by uncommenting.
   // {
   //   path: 'mushaf',
