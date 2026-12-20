@@ -19,7 +19,8 @@ const CONNECTIONS: McpConnection[] = [
     id: 2,
     client_host: 'claude.ai',
     client_name: 'Claude',
-    publisher_name: 'Tafsir Center',
+    publishers: [{ id: 7, name: 'Tafsir Center' }],
+    all_publishers: false,
     scopes: [MCP_SCOPE_READ, MCP_SCOPE_WRITE],
     created_at: '2026-12-10T09:00:00Z',
     last_used_at: '2026-12-12T09:00:00Z',
@@ -28,7 +29,8 @@ const CONNECTIONS: McpConnection[] = [
     id: 1,
     client_host: null,
     client_name: 'Itqan Desktop',
-    publisher_name: 'Recitations House',
+    publishers: [{ id: 9, name: 'Recitations House' }],
+    all_publishers: false,
     scopes: [MCP_SCOPE_READ],
     created_at: '2026-12-01T09:00:00Z',
     last_used_at: null,
@@ -135,7 +137,7 @@ describe('ConnectedAppsComponent', () => {
         {
           ...CONNECTIONS[1],
           client_name: '<img src=x onerror=alert(1)>Claude',
-          publisher_name: '<b>Tafsir</b> & "Co"',
+          publishers: [{ id: 7, name: '<b>Tafsir</b> & "Co"' }],
         },
       ])
     );
