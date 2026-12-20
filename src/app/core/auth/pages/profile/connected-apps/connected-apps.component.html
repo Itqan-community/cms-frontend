@@ -33,8 +33,13 @@
               </span>
             </div>
             <div class="connected-apps__meta">
-              {{ 'PROFILE.CONNECTED_APPS.PUBLISHER' | translate }}:
-              <bdi>{{ publisherNames(c) }}</bdi>
+              {{ 'PROFILE.CONNECTED_APPS.PUBLISHERS' | translate }}:
+              <bdi
+                nz-tooltip
+                [nzTooltipTitle]="publisherTooltip(c)"
+                data-testid="connected-app-publishers"
+                >{{ publishersLabel(c) }}</bdi
+              >
             </div>
             <ul class="connected-apps__scopes">
               @for (key of scopeLabelKeys(c.scopes); track key) {
