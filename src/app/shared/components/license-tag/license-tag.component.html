@@ -1,27 +1,39 @@
-<nz-tag
-  [nzColor]="nzColor"
-  [ngClass]="{ muted: muted() }"
-  [nz-popover]="!isMobileView() && mode() !== 'inline' ? licenseContent : undefined"
-  [nzPopoverTitle]="!isMobileView() && mode() !== 'inline' ? licenseFullTitle : undefined"
-  [nzPopoverContent]="!isMobileView() && mode() !== 'inline' ? licenseContent : undefined"
-  nzPopoverTrigger="hover"
-  role="button"
-  aria-expanded="{{ expanded() }}"
-  [attr.aria-label]="'LICENSES_LABELS.INFO_ARIA' | translate"
-  (click)="handleTagClick()"
->
-  <span class="tag-label">
-    <ng-icon name="lucideInfo" class="tag-icon" aria-hidden="true" />
-    <span>{{ licenseTitle }}</span>
-    @if (mode() === 'inline') {
+@if (mode() === 'inline') {
+  <nz-tag
+    [nzColor]="nzColor"
+    [ngClass]="{ muted: muted() }"
+    role="button"
+    aria-expanded="{{ expanded() }}"
+    [attr.aria-label]="'LICENSES_LABELS.INFO_ARIA' | translate"
+    (click)="handleTagClick()"
+  >
+    <span class="tag-label">
+      <ng-icon name="lucideInfo" class="tag-icon" aria-hidden="true" />
+      <span>{{ licenseTitle }}</span>
       <ng-icon
         [name]="expanded() ? 'lucideChevronUp' : 'lucideChevronDown'"
         class="toggle-icon"
         aria-hidden="true"
       />
-    }
-  </span>
-</nz-tag>
+    </span>
+  </nz-tag>
+} @else {
+  <a class="license-tag-link" [href]="deedUrl" target="_blank" rel="noopener noreferrer">
+    <nz-tag
+      [nzColor]="nzColor"
+      [ngClass]="{ muted: muted() }"
+      [nz-popover]="!isMobileView() ? licenseContent : undefined"
+      [nzPopoverTitle]="!isMobileView() ? licenseFullTitle : undefined"
+      [nzPopoverContent]="!isMobileView() ? licenseContent : undefined"
+      nzPopoverTrigger="hover"
+    >
+      <span class="tag-label">
+        <ng-icon name="lucideInfo" class="tag-icon" aria-hidden="true" />
+        <span>{{ licenseTitle }}</span>
+      </span>
+    </nz-tag>
+  </a>
+}
 
 @if (mode() === 'inline' && expanded()) {
   <div
@@ -33,27 +45,11 @@
   </div>
 }
 
-@if (isMobileView() && mode() !== 'inline') {
-  <nz-drawer
-    [nzVisible]="showPopover()"
-    [nzTitle]="licenseFullTitle"
-    nzPlacement="bottom"
-    nzHeight="auto"
-    role="dialog"
-    aria-modal="true"
-    (nzOnClose)="showPopover.set(false)"
-  >
-    <ng-container *nzDrawerContent>
-      <ng-container *ngTemplateOutlet="licenseContent"></ng-container>
-    </ng-container>
-  </nz-drawer>
-}
-
 <ng-template #licenseContent>
   <div class="license-content">
     <p class="license-description">{{ description }}</p>
     <a
-      [href]="getLicenseUrl(license())"
+      [href]="deedUrl"
       target="_blank"
       rel="noopener noreferrer"
       class="license-link"

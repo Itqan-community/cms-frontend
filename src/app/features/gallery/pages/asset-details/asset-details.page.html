@@ -116,7 +116,12 @@
 
           <div class="card-content">
             <div class="actions-list">
-              <a [routerLink]="['/license', asset()!.license]">
+              <a
+                class="view-license-link"
+                [href]="licenseDeedHref()"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 <button nz-button nzBlock class="action-button">
                   <ng-icon name="lucideFileText" />
                   {{ 'GALLERY.VIEW_LICENSE' | translate }}
