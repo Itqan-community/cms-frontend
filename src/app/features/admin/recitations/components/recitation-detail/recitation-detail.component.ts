@@ -83,7 +83,10 @@ import {
 import { QualitySwitcherComponent } from '../quality-switcher/quality-switcher.component';
 import { TimingCoverageTagComponent } from '../timing-coverage-tag/timing-coverage-tag.component';
 import { TimingReviewTagComponent } from '../timing-review-tag/timing-review-tag.component';
-import { TimingLevelBadgeComponent } from '../../../../../shared/components/timing-level-badge/timing-level-badge.component';
+import {
+  TimingLevelBadgeComponent,
+  type TimingLevel,
+} from '../../../../../shared/components/timing-level-badge/timing-level-badge.component';
 import { AssetDetailTabsComponent } from '../../../components/asset-detail-tabs/asset-detail-tabs.component';
 import { AssetChannelTagsComponent } from '../../../components/asset-channels/asset-channels.component';
 import { RecitationVersionsPanelComponent } from '../recitation-versions-panel/recitation-versions-panel.component';
@@ -109,6 +112,22 @@ function storedGenerationBitrates(rec: RecitationDetails): number[] {
       ? rec.generated_bitrates_kbps
       : DEFAULT_GENERATED_BITRATES_KBPS
   );
+}
+
+/** A failed blob request carries its JSON error body as a Blob: parse it so its message shows. */
+async function blobErrorAsJson(err: unknown): Promise<unknown> {
+  if (!(err instanceof HttpErrorResponse) || !(err.error instanceof Blob)) return err;
+  try {
+    const body: unknown = JSON.parse(await err.error.text());
+    return new HttpErrorResponse({
+      error: body,
+      status: err.status,
+      statusText: err.statusText,
+      url: err.url ?? undefined,
+    });
+  } catch {
+    return err;
+  }
 }
 
 @Component({
@@ -221,7 +240,8 @@ export class RecitationDetailComponent implements OnInit {
   readonly qualityFormMode = signal<'create' | 'rename'>('create');
   readonly qualityFormSubmitting = signal(false);
   readonly qualityFormTarget = signal<RecitationQualityOut | null>(null);
-  readonly sessionTimingDownloadByQualityId = signal<Record<number, string>>({});
+  /** The timing level whose zip is being downloaded, if any. */
+  readonly timingsExportLevel = signal<TimingLevel | null>(null);
 
   readonly selectedQuality = computed(() => {
     const slug = this.selectedQualitySlug();
@@ -247,16 +267,10 @@ export class RecitationDetailComponent implements OnInit {
       (this.selectedQualityTimingCoverage()?.timed_ayahs_count ?? 0) > 0
   );
 
-  readonly timingDownloadUrl = computed(() => {
-    const quality = this.selectedQuality();
-    const rec = this.recitation();
-    if (!quality || !rec) return null;
-    const sessionUrl = this.sessionTimingDownloadByQualityId()[quality.id] ?? null;
-    if (quality.is_default) {
-      return rec.ayah_timings_url || sessionUrl;
-    }
-    return sessionUrl;
-  });
+  /** Levels the selected quality's timings can be downloaded at (those it holds). */
+  readonly timingExportLevels = computed<TimingLevel[]>(
+    () => this.selectedQuality()?.timing_levels ?? []
+  );
 
   readonly qualityForm = this.fb.group({
     quality: this.fb.control<RecitationQualityBitrate | null>(null, {
@@ -911,11 +925,6 @@ export class RecitationDetailComponent implements OnInit {
             firstValueFrom(this.recitationsService.recitationQualitiesList(this.recitationSlug()))
           )
           .then((list) => {
-            this.sessionTimingDownloadByQualityId.update((map) => {
-              const next = { ...map };
-              delete next[quality.id];
-              return next;
-            });
             this.qualities.set(list);
             this.message.success(
               this.translate.instant('ADMIN.RECITATIONS.QUALITIES.MESSAGES.DELETE_OK')
@@ -1145,13 +1154,6 @@ export class RecitationDetailComponent implements OnInit {
           this.timingsFiles.set([]);
           const el = this.timingsFileInput()?.nativeElement;
           if (el) el.value = '';
-          const qualityId = res.quality_id ?? this.selectedQuality()?.id;
-          if (qualityId != null && res.synced_file_url) {
-            this.sessionTimingDownloadByQualityId.update((map) => ({
-              ...map,
-              [qualityId]: res.synced_file_url as string,
-            }));
-          }
           this.load();
         },
         error: (err: unknown) => {
@@ -1189,11 +1191,6 @@ export class RecitationDetailComponent implements OnInit {
         this.timingsDeleteLoading.set(true);
         return firstValueFrom(this.recitationsService.recitationTimingDelete(rec.id, quality.id))
           .then((res) => {
-            this.sessionTimingDownloadByQualityId.update((map) => {
-              const next = { ...map };
-              delete next[quality.id];
-              return next;
-            });
             this.timingsUploadResult.set(null);
             this.message.success(
               this.translate.instant('ADMIN.RECITATIONS.TIMINGS.MESSAGES.DELETE_OK', {
@@ -1374,6 +1371,39 @@ export class RecitationDetailComponent implements OnInit {
               err,
               { fallbackKey: 'ADMIN.RECITATIONS.GENERATED.EXISTING_ERROR' },
               this.translate
+            )
+          );
+        },
+      });
+  }
+
+  /** Download the selected quality's timings at one level, as the zip the backend builds. */
+  downloadTimings(level: TimingLevel): void {
+    const quality = this.selectedQuality();
+    if (!quality || this.timingsExportLevel()) return;
+    this.timingsExportLevel.set(level);
+    this.recitationsService
+      .recitationQualityTimingsExport(this.recitationSlug(), quality.slug, level)
+      .pipe(finalize(() => this.timingsExportLevel.set(null)))
+      .subscribe({
+        next: (blob) => {
+          const url = URL.createObjectURL(blob);
+          const anchor = document.createElement('a');
+          anchor.href = url;
+          // The backend's Content-Disposition isn't exposed cross-origin, so name it here.
+          anchor.download = `${this.recitationSlug()}_${quality.slug}_${level}_timings.zip`;
+          anchor.rel = 'noopener';
+          anchor.click();
+          URL.revokeObjectURL(url);
+        },
+        error: (err: unknown) => {
+          void blobErrorAsJson(err).then((parsed) =>
+            this.message.error(
+              resolveApiErrorMessage(
+                parsed,
+                { fallbackKey: 'ADMIN.RECITATIONS.TIMINGS.DOWNLOAD_ERROR' },
+                this.translate
+              )
             )
           );
         },

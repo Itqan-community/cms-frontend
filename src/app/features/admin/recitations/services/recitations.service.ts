@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, filter, map, tap } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import { callerShowsErrors } from '../../../../core/interceptors/caller-shows-errors.context';
+import type { TimingLevel } from '../../../../shared/components/timing-level-badge/timing-level-badge.component';
 import type {
   RecitationQualityGenerateLowerIn,
   RecitationQualityGenerateLowerOut,
@@ -228,6 +229,18 @@ export class RecitationsService {
       `${this.recitationQualityItemUrl(recitationSlug, qualitySlug)}generate-lower-qualities/`,
       body,
       { context: callerShowsErrors() }
+    );
+  }
+
+  /** A zip of the quality's draft timings (Munajjam v2 files, one per surah) down to `level`. */
+  recitationQualityTimingsExport(
+    recitationSlug: string,
+    qualitySlug: string,
+    level: TimingLevel
+  ): Observable<Blob> {
+    return this.http.get(
+      `${this.recitationQualityItemUrl(recitationSlug, qualitySlug)}timings/export/`,
+      { params: { level }, responseType: 'blob', context: callerShowsErrors() }
     );
   }
 

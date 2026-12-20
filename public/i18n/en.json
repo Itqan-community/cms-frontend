@@ -1669,7 +1669,6 @@
         "LABEL_QIRAAH": "Qiraah",
         "LABEL_RIWAYAH": "Riwayah",
         "LABEL_PUBLISHER": "Publisher",
-        "DOWNLOAD_AYAH_TIMING": "Download timing file",
         "VIEW_ON_GALLERY": "View on Gallery",
         "VIEW_RECITER": "View Reciter",
         "DESC_AR": "Description (Arabic)",
@@ -1850,7 +1849,15 @@
           "DELETE_OK": "Deleted {{count}} ayah timings.",
           "DELETE_ERROR": "Could not delete the ayah timings. Try again."
         },
-        "REVIEWED": "Reviewed {{reviewed}}/{{total}}"
+        "REVIEWED": "Reviewed {{reviewed}}/{{total}}",
+        "DOWNLOAD": "Download timings",
+        "DOWNLOAD_HINT": "A zip with one JSON file per surah, in the same format as the upload.",
+        "DOWNLOAD_ERROR": "Could not download the timings.",
+        "DOWNLOAD_LEVEL": {
+          "AYAH": "Ayah timings",
+          "SENTENCE": "Sentence timings (with ayahs)",
+          "WORD": "Word timings (with sentences and ayahs)"
+        }
       },
       "DELETE": {
         "CONFIRM_TITLE": "Delete this recitation?",

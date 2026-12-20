@@ -1669,7 +1669,6 @@
         "LABEL_QIRAAH": "القراءة",
         "LABEL_RIWAYAH": "الرواية",
         "LABEL_PUBLISHER": "الناشر",
-        "DOWNLOAD_AYAH_TIMING": "تحميل ملف التزمين",
         "VIEW_ON_GALLERY": "عرض في المكتبة",
         "VIEW_RECITER": "عرض القارئ",
         "DESC_AR": "الوصف (عربي)",
@@ -1862,7 +1861,15 @@
           "DELETE_OK": "تم حذف تزمين {{count}} آية.",
           "DELETE_ERROR": "تعذر حذف تزمين الآيات. حاول مرة أخرى."
         },
-        "REVIEWED": "رُوجعت {{reviewed}}/{{total}}"
+        "REVIEWED": "رُوجعت {{reviewed}}/{{total}}",
+        "DOWNLOAD": "تنزيل التزمين",
+        "DOWNLOAD_HINT": "ملف مضغوط فيه ملف JSON لكل سورة، بالصيغة نفسها المستخدمة في الرفع.",
+        "DOWNLOAD_ERROR": "تعذّر تنزيل التزمين.",
+        "DOWNLOAD_LEVEL": {
+          "AYAH": "تزمين الآيات",
+          "SENTENCE": "تزمين الجمل (مع الآيات)",
+          "WORD": "تزمين الكلمات (مع الجمل والآيات)"
+        }
       },
       "VERSIONS": {
         "SECTION_TITLE": "الإصدارات",
