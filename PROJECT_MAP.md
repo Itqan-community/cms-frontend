@@ -414,26 +414,30 @@ into the draft (the parent reloads tracks and qualities); only the newest never-
 can be deleted (`portal_delete_recitation`). A quality with `published_version: null` shows a "Not
 published yet" alert on the detail page and in the panel; list rows with `is_published: false` get a
 tag. The parent bumps `refreshKey` on every non-paging tracks reload so the pending list stays
-current. **Generated lower qualities:** the upload panel has a "Make lower-quality copies on the
-server" checkbox and bitrate checkboxes (192–32 kbps), prefilled from the recitation's
-`generate_lower_qualities` / `generated_bitrates_kbps`; the choice travels with every file's finish
-call (`RecitationTrackGenerationOptions`, passed per job through the orchestrator), and "Save as
-this recitation's default" PATCHes the recitation. Source rows show "Making copies" / "Copies
-failed" (error in the tooltip, retry via `POST /portal/recitation-tracks/generate-qualities/`) / "No
-copies"; while any row on screen is pending or running, the list and tab counts refresh every 8 s.
-Generated qualities (`generated_from_id`) get a "Generated" tab tag and no variant editing; on them
-the upload panel, timing upload/delete and the timestamp editor button are hidden and an alert names
-the source quality. Source tabs show "Making copies" / "Copies failed" tags from
-`generating_tracks_count` / `failed_generation_tracks_count`. For tracks already uploaded, the
-"Generate lower qualities" button (uploaded quality with tracks) opens a modal: bitrates prefilled
-from the recitation default, a dry-run count (`POST .../qualities/{slug}/generate-lower-qualities/`
-with `dry_run: true`) on every change, and a confirm button that queues them; the rows then show the
-same statuses. A failed upload row shows the backend's message (`formatUploadError`). Copies are
-drafts made from the draft upload and follow their source's versions (backend B43 on B40): on a
-generated quality the versions panel gets `generatedFrom` (the source's label) and no action
-permissions, so it only lists versions under an alert naming the source; on a source,
-`copies_changed` in the pending changes offers "Create version" even with no surah changed
-(`PENDING_COPIES`), which is how copies made later get published.
+current. **Generated lower qualities:** one entry point, the "Generate lower qualities" button (any
+uploaded, non-generated quality). Its modal offers only bitrates below the quality's
+`source_bitrate_kbps` (every bitrate while it is null) and holds an "Also make these copies for
+every new upload" checkbox, the recitation's `generate_lower_qualities` / `generated_bitrates_kbps`.
+On confirm a changed automatic choice is PATCHed first, then the counted tracks are queued; with
+nothing to queue (or no tracks yet) the button just saves. The stored choice travels with every
+file's finish call (`RecitationTrackGenerationOptions`, passed per job through the orchestrator),
+and the upload panel shows a note with its bitrates while it is on. Source rows show "Making copies"
+/ "Copies failed" (error in the tooltip, retry via
+`POST /portal/recitation-tracks/generate-qualities/`) / "No copies"; while any row on screen is
+pending or running, the list and tab counts refresh every 8 s. Generated qualities
+(`generated_from_id`) get a "Generated" tab tag and no variant editing; on them the upload panel,
+timing upload/delete and the timestamp editor button are hidden and an alert names the source
+quality. Source tabs show "Making copies" / "Copies failed" tags from `generating_tracks_count` /
+`failed_generation_tracks_count`. For tracks already uploaded, the modal prefills the bitrates from
+the recitation default (minus those not below the source), runs a dry-run count
+(`POST .../qualities/{slug}/generate-lower-qualities/` with `dry_run: true`) on every change, and
+its confirm button queues them; the rows then show the same statuses. A failed upload row shows the
+backend's message (`formatUploadError`). Copies are drafts made from the draft upload and follow
+their source's versions (backend B43 on B40): on a generated quality the versions panel gets
+`generatedFrom` (the source's label) and no action permissions, so it only lists versions under an
+alert naming the source; on a source, `copies_changed` in the pending changes offers "Create
+version" even with no surah changed (`PENDING_COPIES`), which is how copies made later get
+published.
 
 **Recitation qualities (variants):** A quality is the same recitation re-rendered at one audio
 quality, optionally with added effects. The vocabulary (`RecitationQualityBitrate` × `hasFx`) is

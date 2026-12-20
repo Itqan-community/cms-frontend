@@ -22,6 +22,11 @@ export interface RecitationQualityOut extends Partial<TimingCoverage> {
   /** Set on a quality the server generated (lower-bitrate copies): the source quality's id. */
   generated_from_id?: number | null;
   generated_bitrate_kbps?: number | null;
+  /**
+   * Source quality: the highest measured bitrate of its uploaded tracks. Copies are offered only
+   * below it; null for a generated quality or before any file is measured.
+   */
+  source_bitrate_kbps?: number | null;
   /** Source quality: tracks whose lower-bitrate copies are still being made. */
   generating_tracks_count?: number;
   /** Source quality: tracks whose lower-bitrate copies failed. */
