@@ -515,6 +515,7 @@
       "PUBLISHERS": "الناشرون",
       "ALL_PUBLISHERS": "كل الناشرين",
       "MORE": "و{{count}} غيرها",
+      "SHOW_LESS": "عرض أقل",
       "SEPARATOR": "، ",
       "CONNECTED_ON": "رُبط في {{date}}",
       "LAST_USED": "آخر استخدام {{date}}",
