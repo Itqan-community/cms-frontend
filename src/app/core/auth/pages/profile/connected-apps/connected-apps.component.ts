@@ -7,7 +7,6 @@ import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSkeletonModule } from 'ng-zorro-antd/skeleton';
-import { NzToolTipModule } from 'ng-zorro-antd/tooltip';
 import { catchError, EMPTY, firstValueFrom, tap } from 'rxjs';
 import { BrowserLocation } from '../../../../services/browser-location.service';
 import {
@@ -20,7 +19,7 @@ import {
 import { resolveApiErrorMessage } from '../../../../../shared/utils/api-error-resolver.util';
 import { escapeHtml } from '../../../../../shared/utils/escape-html.util';
 
-/** Publisher names listed before the rest collapse into "+N more". */
+/** Publisher names listed before the rest collapse behind a "+N more" button. */
 const MAX_NAMES_SHOWN = 3;
 
 /** Scope → the plain words the consent page used for it. */
@@ -40,7 +39,6 @@ const SCOPE_LABEL_KEYS: Record<string, string> = {
     NzButtonModule,
     NzModalModule,
     NzSkeletonModule,
-    NzToolTipModule,
   ],
   templateUrl: './connected-apps.component.html',
   styleUrls: ['./connected-apps.component.less'],
@@ -55,6 +53,8 @@ export class ConnectedAppsComponent implements OnInit {
   /** Inside another site's frame, revoking could be clickjacked: the action is hidden. */
   readonly framed = inject(BrowserLocation).isFramed();
   readonly connections = signal<McpConnection[]>([]);
+  /** Connections whose full publisher list is open. */
+  readonly expanded = signal<ReadonlySet<number>>(new Set());
   readonly loading = signal(true);
   readonly loadError = signal('');
   /** False once the backend says MCP is switched off (404). */
@@ -113,24 +113,31 @@ export class ConnectedAppsComponent implements OnInit {
     });
   }
 
-  /** "All publishers", up to three names, or three names and "+N more". */
+  /** "All publishers", or the names: every one when expanded, else the first three. */
   publishersLabel(connection: McpConnection): string {
     if (connection.all_publishers) {
       return this.translate.instant('PROFILE.CONNECTED_APPS.ALL_PUBLISHERS');
     }
     const names = connection.publishers.map((p) => p.name);
-    const shown = this.joinNames(names.slice(0, MAX_NAMES_SHOWN));
-    const more = names.length - MAX_NAMES_SHOWN;
-    return more > 0
-      ? `${shown} ${this.translate.instant('PROFILE.CONNECTED_APPS.MORE', { count: more })}`
-      : shown;
+    return this.joinNames(
+      this.expanded().has(connection.id) ? names : names.slice(0, MAX_NAMES_SHOWN)
+    );
   }
 
-  /** Every name, for the tooltip; `null` when the label already shows them all. */
-  publisherTooltip(connection: McpConnection): string | null {
-    return !connection.all_publishers && connection.publishers.length > MAX_NAMES_SHOWN
-      ? this.joinNames(connection.publishers.map((p) => p.name))
-      : null;
+  /** How many names the collapsed label leaves out (0 for all publishers or three or fewer). */
+  hiddenCount(connection: McpConnection): number {
+    return connection.all_publishers
+      ? 0
+      : Math.max(0, connection.publishers.length - MAX_NAMES_SHOWN);
+  }
+
+  /** Opens or closes a connection's full publisher list (a button, so keyboards reach it). */
+  toggleExpanded(id: number): void {
+    const next = new Set(this.expanded());
+    if (!next.delete(id)) {
+      next.add(id);
+    }
+    this.expanded.set(next);
   }
 
   /** Names joined with the language's own comma. */

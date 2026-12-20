@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NzMessageService } from 'ng-zorro-antd/message';
@@ -83,7 +83,7 @@ describe('ConnectedAppsComponent', () => {
   }
 
   describe('publishers', () => {
-    let fixtureComponent: ConnectedAppsComponent | undefined;
+    let current: ComponentFixture<ConnectedAppsComponent> | undefined;
 
     function withPublishers(names: string[], all = false): HTMLElement {
       service.listConnections.and.returnValue(
@@ -101,14 +101,14 @@ describe('ConnectedAppsComponent', () => {
           CONNECTED_APPS: {
             ALL_PUBLISHERS: 'All publishers',
             MORE: '+{{count}} more',
+            SHOW_LESS: 'Show less',
             SEPARATOR: ', ',
           },
         },
       });
       translate.use('en');
-      const fixture = create();
-      fixtureComponent = fixture.componentInstance;
-      return fixture.nativeElement;
+      current = create();
+      return current.nativeElement;
     }
 
     function publishersOf(el: HTMLElement): HTMLElement {
@@ -129,37 +129,42 @@ describe('ConnectedAppsComponent', () => {
       expect(publishersOf(el).textContent).not.toContain('more');
     });
 
-    it('has no tooltip for three or fewer publishers, or for all', () => {
-      const component = TestBed.createComponent(ConnectedAppsComponent).componentInstance;
-      const three = ['A', 'B', 'C'].map((name, i) => ({ id: i, name }));
-
-      expect(component.publisherTooltip({ ...CONNECTIONS[0], publishers: three })).toBeNull();
+    it('has no "more" button for three or fewer publishers, or for all', () => {
       expect(
-        component.publisherTooltip({ ...CONNECTIONS[0], publishers: three, all_publishers: true })
+        withPublishers(['A', 'B', 'C']).querySelector('[data-testid="connected-app-more"]')
       ).toBeNull();
       expect(
-        component.publisherTooltip({
-          ...CONNECTIONS[0],
-          all_publishers: true,
-          publishers: [...three, { id: 9, name: 'D' }],
-        })
+        withPublishers(['A', 'B', 'C', 'D'], true).querySelector(
+          '[data-testid="connected-app-more"]'
+        )
       ).toBeNull();
     });
 
-    it('shows the first three and "+2 more" for five, all names in the tooltip', () => {
+    it('shows the first three and a "+2 more" button that opens and closes the full list', () => {
       const names = ['A One', 'B Two', 'C Three', 'D Four', 'E Five'];
       const el = withPublishers(names);
-      const text = publishersOf(el).textContent!;
+      const more = () =>
+        el.querySelector('[data-testid="connected-app-more"]') as HTMLButtonElement;
+      const detect = () => current!.detectChanges();
 
-      expect(text).toContain('A One');
-      expect(text).toContain('C Three');
-      expect(text).not.toContain('D Four');
-      expect(text).toContain('+2 more');
-      expect(
-        el.querySelector('[data-testid="connected-app-publishers"][nz-tooltip]')
-      ).not.toBeNull();
-      const component = fixtureComponent!;
-      expect(component.publisherTooltip(component.connections()[0])).toBe(names.join(', '));
+      expect(publishersOf(el).textContent).toContain('C Three');
+      expect(publishersOf(el).textContent).not.toContain('D Four');
+      expect(more().textContent).toContain('+2 more');
+      expect(more().getAttribute('aria-expanded')).toBe('false');
+      expect(more().tagName).toBe('BUTTON');
+
+      more().click();
+      detect();
+
+      expect(publishersOf(el).textContent).toContain(names.join(', '));
+      expect(more().textContent).toContain('Show less');
+      expect(more().getAttribute('aria-expanded')).toBe('true');
+
+      more().click();
+      detect();
+
+      expect(publishersOf(el).textContent).not.toContain('D Four');
+      expect(more().textContent).toContain('+2 more');
     });
   });
 

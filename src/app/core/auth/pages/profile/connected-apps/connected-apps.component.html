@@ -34,12 +34,27 @@
             </div>
             <div class="connected-apps__meta">
               {{ 'PROFILE.CONNECTED_APPS.PUBLISHERS' | translate }}:
-              <bdi
-                nz-tooltip
-                [nzTooltipTitle]="publisherTooltip(c)"
-                data-testid="connected-app-publishers"
-                >{{ publishersLabel(c) }}</bdi
-              >
+              <span data-testid="connected-app-publishers">
+                <bdi>{{ publishersLabel(c) }}</bdi>
+                @if (hiddenCount(c) > 0) {
+                  <button
+                    nz-button
+                    nzType="link"
+                    nzSize="small"
+                    type="button"
+                    class="connected-apps__more"
+                    [attr.aria-expanded]="expanded().has(c.id)"
+                    (click)="toggleExpanded(c.id)"
+                    data-testid="connected-app-more"
+                  >
+                    {{
+                      expanded().has(c.id)
+                        ? ('PROFILE.CONNECTED_APPS.SHOW_LESS' | translate)
+                        : ('PROFILE.CONNECTED_APPS.MORE' | translate: { count: hiddenCount(c) })
+                    }}
+                  </button>
+                }
+              </span>
             </div>
             <ul class="connected-apps__scopes">
               @for (key of scopeLabelKeys(c.scopes); track key) {
