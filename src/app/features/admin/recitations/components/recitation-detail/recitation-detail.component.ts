@@ -370,11 +370,7 @@ export class RecitationDetailComponent implements OnInit {
    */
   readonly generateAutoBitrates = computed<number[]>(() => {
     const rec = this.recitation();
-    const choices = this.generatedBitrateChoices();
-    const hidden = rec
-      ? storedGenerationBitrates(rec).filter((kbps) => !choices.includes(kbps))
-      : [];
-    return sortedBitrates([...this.generateExistingBitrates(), ...hidden]);
+    return rec ? this.autoBitratesFor(rec) : sortedBitrates(this.generateExistingBitrates());
   });
   /** The automatic choice in the dialog differs from what the recitation stores. */
   readonly generateAutoChanged = computed(() => {
@@ -1325,20 +1321,31 @@ export class RecitationDetailComponent implements OnInit {
     if (!quality || !this.canConfirmGenerateExisting()) return;
     const bitrates = this.generateExistingBitrates();
     const queued = this.generateExistingQueued();
-    const save$: Observable<unknown> = this.generateAutoChanged()
-      ? this.recitationsService.patchGenerationDefaults(this.recitationSlug(), {
-          generate_lower_qualities: this.generateAuto(),
-          // Turning it off keeps the stored bitrates for when it is turned on again.
-          generated_bitrates_kbps: this.generateAuto()
-            ? this.generateAutoBitrates()
-            : storedGenerationBitrates(this.recitation()!),
-        })
+    const auto = this.generateAuto();
+    let savedDefaults = false;
+    // The stored bitrates this quality can't show are read fresh, so another editor's change
+    // to them since the page loaded is kept rather than overwritten.
+    const save$: Observable<RecitationDetails | null> = this.generateAutoChanged()
+      ? this.recitationsService.getDetail(this.recitationSlug()).pipe(
+          switchMap((fresh) =>
+            this.recitationsService.patchGenerationDefaults(this.recitationSlug(), {
+              generate_lower_qualities: auto,
+              // Turning it off keeps the stored bitrates for when it is turned on again.
+              generated_bitrates_kbps: auto
+                ? this.autoBitratesFor(fresh)
+                : storedGenerationBitrates(fresh),
+            })
+          )
+        )
       : of(null);
     this.generateExistingSubmitting.set(true);
     save$
       .pipe(
         switchMap((saved) => {
-          if (saved) this.recitation.set(saved as RecitationDetails);
+          if (saved) {
+            this.recitation.set(saved);
+            savedDefaults = true;
+          }
           return queued > 0 && bitrates.length
             ? this.recitationsService.recitationQualityGenerateLower(
                 this.recitationSlug(),
@@ -1366,6 +1373,12 @@ export class RecitationDetailComponent implements OnInit {
           }
         },
         error: (err: unknown) => {
+          // The automatic choice may have been saved before queuing failed: say so too.
+          if (savedDefaults) {
+            this.message.success(
+              this.translate.instant('ADMIN.RECITATIONS.GENERATED.DEFAULTS_SAVED')
+            );
+          }
           this.message.error(
             resolveApiErrorMessage(
               err,
@@ -1375,6 +1388,13 @@ export class RecitationDetailComponent implements OnInit {
           );
         },
       });
+  }
+
+  /** The dialog's picked bitrates plus the stored ones of `rec` this quality can't offer. */
+  private autoBitratesFor(rec: RecitationDetails): number[] {
+    const choices = this.generatedBitrateChoices();
+    const hidden = storedGenerationBitrates(rec).filter((kbps) => !choices.includes(kbps));
+    return sortedBitrates([...this.generateExistingBitrates(), ...hidden]);
   }
 
   /** Download the selected quality's timings at one level, as the zip the backend builds. */
