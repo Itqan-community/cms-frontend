@@ -35,8 +35,8 @@ function errorRedirect(err: unknown): string | null {
 
 /**
  * Consent for an app (Claude, …) connecting to Fanar. The backend's `/o/authorize/` sends the
- * browser here with the client's OAuth query; the user picks the publishers (or all of them) and whether to allow
- * write access, and the backend's answer says where the browser goes next.
+ * browser here with the client's OAuth query; the user picks the publishers (or all of them)
+ * and whether to allow write access, and the backend's answer says where the browser goes next.
  */
 @Component({
   standalone: true,
