@@ -1326,7 +1326,7 @@ export class RecitationDetailComponent implements OnInit {
     // The stored bitrates this quality can't show are read fresh, so another editor's change
     // to them since the page loaded is kept rather than overwritten.
     const save$: Observable<RecitationDetails | null> = this.generateAutoChanged()
-      ? this.recitationsService.getDetail(this.recitationSlug()).pipe(
+      ? this.recitationsService.getDetail(this.recitationSlug(), true).pipe(
           switchMap((fresh) =>
             this.recitationsService.patchGenerationDefaults(this.recitationSlug(), {
               generate_lower_qualities: auto,

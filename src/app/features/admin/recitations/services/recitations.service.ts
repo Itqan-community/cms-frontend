@@ -118,8 +118,12 @@ export class RecitationsService {
     return this.http.get<RecitationsListResponse>(this.apiUrl, { params });
   }
 
-  getDetail(slug: string): Observable<RecitationDetails> {
-    return this.http.get<RecitationDetails>(`${this.apiUrl}${slug}/`);
+  /** `showsErrors`: the caller reports a failure itself, so the global notice stays quiet. */
+  getDetail(slug: string, showsErrors = false): Observable<RecitationDetails> {
+    return this.http.get<RecitationDetails>(
+      `${this.apiUrl}${slug}/`,
+      showsErrors ? { context: callerShowsErrors() } : {}
+    );
   }
 
   create(body: RecitationFormValue): Observable<RecitationDetails> {
