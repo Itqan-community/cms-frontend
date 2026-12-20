@@ -91,8 +91,6 @@ export class OAuthAuthorizeComponent implements OnInit {
   readonly hasPublishers = computed(() => (this.summary()?.publishers.length ?? 0) > 0);
   /** Below this many publishers a search box is more clutter than help. */
   readonly showSearch = computed(() => (this.summary()?.publishers.length ?? 0) > SEARCH_FROM);
-  /** More than one publisher: a single one is ticked for the user and "all" adds nothing. */
-  readonly canPickAll = computed(() => (this.summary()?.publishers.length ?? 0) > 1);
   readonly filteredPublishers = computed(() => {
     const all = this.summary()?.publishers ?? [];
     const term = this.search().trim().toLocaleLowerCase();

@@ -69,31 +69,27 @@
             <h2 id="oauth-publishers-label" class="oauth-consent__label">
               {{ 'OAUTH.PUBLISHERS_LABEL' | translate }}
             </h2>
-            @if (canPickAll()) {
-              <!-- eslint-disable-next-line @angular-eslint/template/label-has-associated-control -->
-              <label
-                nz-checkbox
-                class="oauth-consent__all"
-                [nzDisabled]="submitting()"
-                [ngModel]="allPublishers()"
-                (ngModelChange)="allPublishers.set($event)"
-                data-testid="oauth-all"
-              >
-                {{
-                  (s.is_staff ? 'OAUTH.ALL_PUBLISHERS_STAFF' : 'OAUTH.ALL_PUBLISHERS') | translate
-                }}
-              </label>
-              @if (allPublishers()) {
-                <nz-alert
-                  class="oauth-consent__notice"
-                  nzType="warning"
-                  nzShowIcon
-                  [nzMessage]="
-                    (s.is_staff ? 'OAUTH.ALL_WARNING_STAFF' : 'OAUTH.ALL_WARNING') | translate
-                  "
-                  data-testid="oauth-all-warning"
-                />
-              }
+            <!-- eslint-disable-next-line @angular-eslint/template/label-has-associated-control -->
+            <label
+              nz-checkbox
+              class="oauth-consent__all"
+              [nzDisabled]="submitting()"
+              [ngModel]="allPublishers()"
+              (ngModelChange)="allPublishers.set($event)"
+              data-testid="oauth-all"
+            >
+              {{ (s.is_staff ? 'OAUTH.ALL_PUBLISHERS_STAFF' : 'OAUTH.ALL_PUBLISHERS') | translate }}
+            </label>
+            @if (allPublishers()) {
+              <nz-alert
+                class="oauth-consent__notice"
+                nzType="warning"
+                nzShowIcon
+                [nzMessage]="
+                  (s.is_staff ? 'OAUTH.ALL_WARNING_STAFF' : 'OAUTH.ALL_WARNING') | translate
+                "
+                data-testid="oauth-all-warning"
+              />
             }
             @if (showSearch()) {
               <input
