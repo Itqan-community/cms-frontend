@@ -4230,7 +4230,8 @@
     "RETURN": "Return to the app",
     "ERRORS": {
       "LOAD_FAILED": "We couldn't check this request. Start connecting again from the app.",
-      "DECIDE_FAILED": "We couldn't save your choice. Please try again."
+      "DECIDE_FAILED": "We couldn't save your choice. Please try again.",
+      "ACCOUNT_CHANGED": "You signed in with another account in another tab. Check the publishers for this account and choose again."
     }
   }
 }

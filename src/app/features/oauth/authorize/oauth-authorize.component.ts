@@ -64,6 +64,11 @@ export class OAuthAuthorizeComponent implements OnInit {
 
   /** Read once: the same query goes to the summary and to the decision. */
   private query = '';
+  /**
+   * The account the summary was loaded for. "All my publishers" means that account's publishers,
+   * so a decision is never sent for another account that a second tab signed in meanwhile.
+   */
+  private loadedFor: string | null = null;
 
   /**
    * Inside another site's frame the page could be clickjacked, also when it was reached by
@@ -112,12 +117,18 @@ export class OAuthAuthorizeComponent implements OnInit {
       return;
     }
     this.query = this.browser.query();
+    this.load();
+  }
+
+  private load(): void {
     this.consent.describeAuthorization(this.query).subscribe({
       next: (summary) => {
+        this.loadedFor = this.auth.currentUser()?.id ?? null;
         this.summary.set(summary);
-        if (summary.publishers.length === 1) {
-          this.selectedIds.set(new Set([summary.publishers[0].id]));
-        }
+        this.selectedIds.set(
+          summary.publishers.length === 1 ? new Set([summary.publishers[0].id]) : new Set()
+        );
+        this.allPublishers.set(false);
         this.loading.set(false);
       },
       error: (err: unknown) => {
@@ -134,6 +145,14 @@ export class OAuthAuthorizeComponent implements OnInit {
   /** Sends the decision once, then leaves for the client's callback. */
   decide(allow: boolean): void {
     if (this.framed() || this.submitting() || (allow && !this.canAllow())) {
+      return;
+    }
+    const signedIn = this.auth.currentUser()?.id ?? null;
+    if (allow && this.loadedFor && signedIn && signedIn !== this.loadedFor) {
+      // Another tab switched accounts: show this account's publishers and let the user choose again.
+      this.error.set(this.translate.instant('OAUTH.ERRORS.ACCOUNT_CHANGED'));
+      this.returnTo.set(null);
+      this.load();
       return;
     }
     this.submitting.set(true);
