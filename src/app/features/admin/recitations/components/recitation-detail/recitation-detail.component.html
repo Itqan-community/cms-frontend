@@ -1045,7 +1045,10 @@
         data-testid="generate-auto"
         [nzChecked]="generateAuto()"
         (nzCheckedChange)="generateAuto.set($event)"
-        [nzDisabled]="generateExistingSubmitting() || generatedBitrateChoices().length === 0"
+        [nzDisabled]="
+          generateExistingSubmitting() ||
+          (!generateAuto() && generatedBitrateChoices().length === 0)
+        "
       >
         {{ 'ADMIN.RECITATIONS.GENERATED.AUTO_LABEL' | translate }}
       </span>
