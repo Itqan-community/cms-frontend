@@ -113,14 +113,13 @@ export class ConnectedAppsComponent implements OnInit {
     });
   }
 
-  /** Resolves when done, so the dialog's OK button spins until then. */
   /** "All publishers", up to three names, or three names and "+N more". */
   publishersLabel(connection: McpConnection): string {
     if (connection.all_publishers) {
       return this.translate.instant('PROFILE.CONNECTED_APPS.ALL_PUBLISHERS');
     }
     const names = connection.publishers.map((p) => p.name);
-    const shown = names.slice(0, MAX_NAMES_SHOWN).join(', ');
+    const shown = this.joinNames(names.slice(0, MAX_NAMES_SHOWN));
     const more = names.length - MAX_NAMES_SHOWN;
     return more > 0
       ? `${shown} ${this.translate.instant('PROFILE.CONNECTED_APPS.MORE', { count: more })}`
@@ -130,17 +129,23 @@ export class ConnectedAppsComponent implements OnInit {
   /** Every name, for the tooltip; `null` when the label already shows them all. */
   publisherTooltip(connection: McpConnection): string | null {
     return !connection.all_publishers && connection.publishers.length > MAX_NAMES_SHOWN
-      ? connection.publishers.map((p) => p.name).join(', ')
+      ? this.joinNames(connection.publishers.map((p) => p.name))
       : null;
+  }
+
+  /** Names joined with the language's own comma. */
+  private joinNames(names: string[]): string {
+    return names.join(this.translate.instant('PROFILE.CONNECTED_APPS.SEPARATOR'));
   }
 
   /** What the revoke dialog says the app stops working with. */
   private revokeNames(connection: McpConnection): string {
     return connection.all_publishers
       ? this.translate.instant('PROFILE.CONNECTED_APPS.ALL_PUBLISHERS')
-      : connection.publishers.map((p) => p.name).join(', ');
+      : this.joinNames(connection.publishers.map((p) => p.name));
   }
 
+  /** Resolves when done, so the dialog's OK button spins until then. */
   private revoke(connection: McpConnection): Promise<void> {
     const revoked = this.consent.revokeConnection(connection.id).pipe(
       tap(() => {
