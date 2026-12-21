@@ -1131,6 +1131,31 @@ Release 2.14.0.
 
 ---
 
+## [2.15.0] - 2026-12-21
+
+Release 2.15.0.
+
+## Changes
+
+- fix(recitations): show one error when the generate dialog cannot re-read the recitation
+- fix(recitations): let the generate dialog turn automatic copies off on any quality
+- feat(recitations): download a quality's timings at any level
+- feat(recitations): one place to make lower qualities, below the uploaded bitrate
+- fix(oauth): reload consent when another tab switched accounts
+- fix(profile): open a connection's full publisher list with a button
+- fix(oauth): offer all publishers to a single-publisher member
+- fix(i18n): drop a stray separator key
+- fix(profile): tidy the connected-apps publisher list
+- feat(profile): show every publisher a connected app covers
+- fix(oauth): label the publisher list for screen readers
+- docs: update project map for multi-publisher consent
+- feat(oauth): connect an app to several publishers
+- feat(api-keys): tell users an API key is not a secret
+- refactor(license): remove the /license/:id page
+- feat(gallery): open a license's Creative Commons deed from its tag
+
+---
+
 ## [Unreleased]
 
 ### Added
