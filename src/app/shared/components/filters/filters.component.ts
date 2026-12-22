@@ -20,6 +20,13 @@ import { GALLERY_CATEGORY_ORDER } from '../../../core/enums/categories.enum';
 import { Licenses } from '../../../core/enums/licenses.enum';
 import { NgIcon } from '@ng-icons/core';
 import { LicenseTagComponent } from '../license-tag/license-tag.component';
+import { RecitationFiltersComponent } from '../recitation-filters/recitation-filters.component';
+import {
+  EMPTY_RECITATION_FILTERS,
+  RecitationFilterOptions,
+  RecitationFilters,
+} from '../recitation-filters/recitation-filters.model';
+import { Categories } from '../../../core/enums/categories.enum';
 
 import { ViewportService } from '../../../core/services/viewport.service';
 
@@ -35,6 +42,7 @@ import { ViewportService } from '../../../core/services/viewport.service';
     NzCheckboxComponent,
     FormsModule,
     LicenseTagComponent,
+    RecitationFiltersComponent,
     NgIcon,
   ],
   templateUrl: './filters.component.html',
@@ -92,6 +100,18 @@ export class FiltersComponent implements OnInit, OnDestroy {
 
   licensesSelection = signal<string[]>([]);
   licensesSelectionChange = output<string[]>();
+
+  /** Turns on the recitation filter group (the gallery); it shows while recitations are picked. */
+  readonly recitationFiltersEnabled = input(false);
+  readonly recitationFilterOptions = input<RecitationFilterOptions | null>(null);
+  readonly recitationFilterOptionsError = input<string | null>(null);
+  readonly recitationFilters = input<RecitationFilters>(EMPTY_RECITATION_FILTERS);
+  recitationFiltersChange = output<RecitationFilters>();
+
+  readonly showRecitationFilters = computed(
+    () =>
+      this.recitationFiltersEnabled() && this.categoriesSelection().includes(Categories.RECITATION)
+  );
 
   readonly isMobileView = this.viewportService.isMobile;
   showFiltersDrawer = signal(false);
