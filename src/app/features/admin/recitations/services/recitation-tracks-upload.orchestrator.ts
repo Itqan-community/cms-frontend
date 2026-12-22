@@ -9,6 +9,7 @@ import type {
 } from '../models/recitation-tracks.models';
 import { RecitationsService } from './recitations.service';
 import { resolveApiErrorMessage } from '../../../../shared/utils/api-error-resolver.util';
+import { MP3_LENGTH_HEADER_FIX_URL, readMp3LengthHeader } from '../utils/mp3-length-header.util';
 
 export const RECITATION_TRACKS_CHUNK_SIZE = 8 * 1024 * 1024;
 /** How many files may upload at once; the user picks one, remembered per browser. */
@@ -47,6 +48,13 @@ function readStoredConcurrency(): number {
 
 export interface UploadOrchestratorCallbacks {
   onRowPatch: (filename: string, patch: Partial<RecitationTrackUploadRowState>) => void;
+}
+
+/** The file has no Xing/Info length header: refused before any byte is uploaded (the server would refuse it too). */
+class Mp3LengthHeaderMissingError extends Error {
+  constructor() {
+    super('MP3 length header missing');
+  }
 }
 
 function sleep(ms: number): Promise<void> {
@@ -250,6 +258,7 @@ export class RecitationTracksUploadOrchestratorService {
       cbs.onRowPatch(file.filename, {
         phase: 'failed',
         errorMessage: this.formatUploadError(err),
+        errorHelpUrl: this.uploadErrorHelpUrl(err),
         progress: 0,
       });
     }
@@ -306,6 +315,13 @@ export class RecitationTracksUploadOrchestratorService {
       }
 
       cbs.onRowPatch(filename, { phase: 'uploading', progress: 0, uploadedBytes: 0 });
+
+      // A file that can't be read here is left to the server's own check.
+      const lengthHeader = await untilAborted(
+        readMp3LengthHeader(blob).catch(() => null),
+        mergedSignal
+      );
+      if (lengthHeader === 'missing') throw new Mp3LengthHeaderMissingError();
 
       const durationMs = await untilAborted(
         extractDurationMs(blob, mergedSignal).catch(() => null),
@@ -467,7 +483,22 @@ export class RecitationTracksUploadOrchestratorService {
     this.recitationsService.recitationTracksUploadAbort(body).subscribe({ error: () => undefined });
   }
 
+  /** Where to learn how to fix the file, for a file refused for having no length header. */
+  private uploadErrorHelpUrl(err: unknown): string | undefined {
+    if (err instanceof Mp3LengthHeaderMissingError) return MP3_LENGTH_HEADER_FIX_URL;
+    if (err instanceof HttpErrorResponse && err.error?.error_name === 'mp3_length_header_missing') {
+      const fixUrl: unknown = err.error.extra?.fix_url;
+      return typeof fixUrl === 'string' && fixUrl.startsWith('https://')
+        ? fixUrl
+        : MP3_LENGTH_HEADER_FIX_URL;
+    }
+    return undefined;
+  }
+
   private formatUploadError(err: unknown): string {
+    if (err instanceof Mp3LengthHeaderMissingError) {
+      return this.translate.instant('ADMIN.RECITATIONS.TRACKS.UPLOAD_ERRORS.LENGTH_HEADER_MISSING');
+    }
     if (err instanceof DOMException && err.name === 'AbortError') {
       return this.translate.instant('ADMIN.RECITATIONS.TRACKS.UPLOAD_ERRORS.CANCELLED');
     }

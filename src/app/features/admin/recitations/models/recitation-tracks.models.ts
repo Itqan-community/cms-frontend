@@ -169,6 +169,8 @@ export interface RecitationTrackUploadRowState {
   uploadedBytes: number;
   totalBytes: number;
   errorMessage?: string;
+  /** A page explaining how to fix the file, shown as a link next to `errorMessage`. */
+  errorHelpUrl?: string;
   surahNumber?: number;
   trackId?: number;
 }

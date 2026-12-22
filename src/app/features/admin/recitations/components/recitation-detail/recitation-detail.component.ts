@@ -522,7 +522,13 @@ export class RecitationDetailComponent implements OnInit {
     this.uploadRows.update((rows) =>
       rows.map((r) =>
         r.phase === 'queued' || r.phase === 'uploading'
-          ? { ...r, phase: 'cancelled', errorMessage: undefined, progress: 0 }
+          ? {
+              ...r,
+              phase: 'cancelled',
+              errorMessage: undefined,
+              errorHelpUrl: undefined,
+              progress: 0,
+            }
           : r
       )
     );
@@ -536,7 +542,14 @@ export class RecitationDetailComponent implements OnInit {
     this.uploadRows.update((rows) =>
       rows.map((r) =>
         filenames.has(r.filename) && r.phase === 'queued'
-          ? { ...r, phase: 'cancelled', errorMessage: undefined, progress: 0, uploadedBytes: 0 }
+          ? {
+              ...r,
+              phase: 'cancelled',
+              errorMessage: undefined,
+              errorHelpUrl: undefined,
+              progress: 0,
+              uploadedBytes: 0,
+            }
           : r
       )
     );
@@ -1646,6 +1659,7 @@ export class RecitationDetailComponent implements OnInit {
         progress: 0,
         uploadedBytes: 0,
         errorMessage: undefined,
+        errorHelpUrl: undefined,
       });
     });
 
@@ -1770,6 +1784,7 @@ export class RecitationDetailComponent implements OnInit {
       progress: 0,
       uploadedBytes: 0,
       errorMessage: undefined,
+      errorHelpUrl: undefined,
     });
     const task = this.uploadOrchestrator.uploadAllFiles(
       rec.id,

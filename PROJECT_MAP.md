@@ -393,7 +393,12 @@ picks how many files upload at once (1–4, default 1 for slow connections) besi
 the choice is kept in `localStorage` (`cms.recitationTracksUploadConcurrency`). Every step of a
 file's upload (duration probe, start / sign-part / finish calls, PUTs, retry backoff) stops on
 Cancel, so a stuck request is cancelled at once and frees its slot; the R2 multipart abort is sent
-without waiting for its reply.
+without waiting for its reply. Before a file starts, `readMp3LengthHeader`
+(`recitations/utils/mp3-length-header.util.ts`) reads its first ~136 KB (past any ID3 tag) and
+refuses an MP3 with no Xing/Info/VBRI length header (B44): the row fails with
+`UPLOAD_ERRORS.LENGTH_HEADER_MISSING` and a "How to fix this file" link (`errorHelpUrl`, Raqim). The
+backend refuses the same files at finish (`mp3_length_header_missing`, `extra.fix_url`); that
+message and link show on the row too.
 
 **Recitation tracks bulk delete:** with `portal_delete_recitation`, the uploaded-files table on the
 recitation detail page has a checkbox per row and a page checkbox in the header. The selection
