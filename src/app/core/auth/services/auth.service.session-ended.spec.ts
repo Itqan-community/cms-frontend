@@ -260,6 +260,47 @@ describe('AuthService when a cached session has ended', () => {
     expect(message.warning).toHaveBeenCalledOnceWith('AUTH.SESSION_EXPIRED');
   });
 
+  describe('when another tab signs out', () => {
+    function signOutInAnotherTab(auth: AuthService): void {
+      (
+        auth as unknown as { handleCrossTabSessionTokenChange: (e: StorageEvent) => void }
+      ).handleCrossTabSessionTokenChange({
+        key: 'sessionToken',
+        storageArea: localStorage,
+        oldValue: 'old-token',
+        newValue: null,
+      } as StorageEvent);
+    }
+
+    it('keeps a public page in place, signed out', async () => {
+      // Arrange
+      const auth = TestBed.inject(AuthService);
+      await open('/for-publishers');
+
+      // Act
+      signOutInAnotherTab(auth);
+      await new Promise((r) => setTimeout(r));
+
+      // Assert
+      expect(router.url).toBe('/for-publishers');
+      expect(auth.currentUser()).toBeNull();
+    });
+
+    it('sends a page that needs a login to sign in', async () => {
+      // Arrange
+      const auth = TestBed.inject(AuthService);
+      await open('/account/profile');
+
+      // Act
+      signOutInAnotherTab(auth);
+      await new Promise((r) => setTimeout(r));
+
+      // Assert
+      expect(router.url).toBe('/account/login');
+      expect(auth.currentUser()).toBeNull();
+    });
+  });
+
   it('says the session expired when the login check of a loading page sends to sign in', async () => {
     // Arrange — the visitor heads for a protected page; its login check hasn't run yet
     const auth = TestBed.inject(AuthService);
