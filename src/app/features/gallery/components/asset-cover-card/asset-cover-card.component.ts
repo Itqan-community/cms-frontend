@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { RouterLink } from '@angular/router';
 import { NgIcon } from '@ng-icons/core';
 import { TranslatePipe } from '@ngx-translate/core';
+import { timingLevelsOf } from '../../../../shared/utils/timing-levels.util';
 import { assetKindIcon, Categories } from '../../../../core/enums/categories.enum';
 import { Asset } from '../../models/assets.model';
 
@@ -35,8 +36,8 @@ export function assetKind(asset: Pick<Asset, 'category' | 'tags'>): string {
           @if (asset().is_open_access) {
             <span class="cover-card__badge">{{ 'GALLERY.OPEN_ACCESS_BADGE' | translate }}</span>
           }
-          @if (asset().timing_level; as level) {
-            <span class="cover-card__badge cover-card__badge--timing">
+          @for (level of timingLevels(); track level) {
+            <span class="cover-card__badge cover-card__badge--timing" [attr.data-level]="level">
               <ng-icon name="lucideClock" aria-hidden="true" />
               {{ 'TIMING_LEVEL.' + level.toUpperCase() | translate }}
             </span>
@@ -55,6 +56,7 @@ export function assetKind(asset: Pick<Asset, 'category' | 'tags'>): string {
 export class AssetCoverCardComponent {
   readonly asset = input.required<Asset>();
 
+  readonly timingLevels = computed(() => timingLevelsOf(this.asset()));
   readonly kind = computed(() => assetKind(this.asset()));
   readonly icon = computed(() => assetKindIcon(this.asset().category, this.asset().tags));
   /** Recitations lead with the reciter; everything else with its publisher. */
