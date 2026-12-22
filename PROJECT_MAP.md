@@ -82,6 +82,8 @@ User Browser
    it, other requests fail as they came; answers (incl. 410) about a replaced session change nothing.
    No session token sent → the error as it came, nothing cleared or retried. A stale token while
    logged out → clearStaleClientSession (+ retry public CMS GETs without token).
+   A 410 (session gone) while signed in follows the same page rule, not the bus's `/gallery`
+   redirect. Signing out in another tab: this tab goes to login only from a page that needs one.
 7. OAuth: OauthCallback runs bootstrapSessionAfterOAuthRedirect (browser session then app session).
 ```
 
