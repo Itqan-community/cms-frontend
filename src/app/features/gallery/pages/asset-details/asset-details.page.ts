@@ -24,6 +24,7 @@ import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { Licenses, licenseDeedUrl } from '../../../../core/enums/licenses.enum';
 import { AssetTemplateBadgeComponent } from '../../../../shared/components/asset-template-badge/asset-template-badge.component';
+import { timingLevelsOf } from '../../../../shared/utils/timing-levels.util';
 import { TimingLevelBadgeComponent } from '../../../../shared/components/timing-level-badge/timing-level-badge.component';
 import { CommunityBadgeComponent } from '../../../../shared/components/community-badge/community-badge.component';
 import { JsonLdService } from '../../../../core/services/json-ld.service';
@@ -106,6 +107,10 @@ export class AssetDetailsPage implements OnInit, OnDestroy {
 
   readonly id = this.route.snapshot.params['id'];
   asset = signal<AssetDetails | null>(null);
+  readonly timingLevels = computed(() => {
+    const asset = this.asset();
+    return asset ? timingLevelsOf(asset) : [];
+  });
   images = signal<string[]>([]);
   loading = signal<boolean>(true);
   errorState = signal<boolean>(false);

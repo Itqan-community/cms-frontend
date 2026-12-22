@@ -36,6 +36,8 @@ export interface Asset {
   has_ayah_timings: boolean;
   /** Finest timing of a recitation (visible qualities); null without timings. */
   timing_level?: TimingLevel | null;
+  /** Every timing level of a recitation, coarsest first (visible qualities); empty without timings. */
+  timing_levels?: TimingLevel[];
   /** Recitations only. */
   reciter?: { id: number; name: string } | null;
   /** Set for a community package (on a publisher's shelf, not reviewed by Itqan). */
@@ -71,6 +73,8 @@ export interface AssetDetails {
   package?: AssetPackage | null;
   /** Finest timing of a recitation (visible qualities); null without timings. */
   timing_level?: TimingLevel | null;
+  /** Every timing level of a recitation, coarsest first (visible qualities); empty without timings. */
+  timing_levels?: TimingLevel[];
   /** Set for a community package (on a publisher's shelf, not reviewed by Itqan). */
   shelf?: AssetShelf | null;
 }
