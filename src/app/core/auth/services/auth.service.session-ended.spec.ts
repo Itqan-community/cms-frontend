@@ -185,6 +185,48 @@ describe('AuthService when a cached session has ended', () => {
     expect(message.warning).not.toHaveBeenCalled();
   });
 
+  it('warns and redirects once when several requests report the same ended session', async () => {
+    // Arrange — a protected page is still loading
+    const auth = TestBed.inject(AuthService);
+    await open('/account/profile');
+    const slow = router.navigateByUrl('/slow');
+    await new Promise((r) => setTimeout(r));
+    TestBed.tick();
+    await new Promise((r) => setTimeout(r));
+    const navigate = spyOn(router, 'navigate').and.callThrough();
+
+    // Act — three failed requests end the session before it lands
+    auth.invalidateClientAuthAndGoLogin({ sessionExpired: true, wasSignedIn: true });
+    auth.invalidateClientAuthAndGoLogin({ sessionExpired: true, wasSignedIn: true });
+    auth.invalidateClientAuthAndGoLogin({ sessionExpired: true, wasSignedIn: true });
+    slowGate.next(true);
+    slowGate.complete();
+    await slow;
+    await new Promise((r) => setTimeout(r));
+
+    // Assert
+    expect(router.url).toBe('/account/login');
+    expect(message.warning).toHaveBeenCalledOnceWith('AUTH.SESSION_EXPIRED');
+    expect(navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('says the session expired when the login check of a loading page sends to sign in', async () => {
+    // Arrange — the visitor heads for a protected page; its login check hasn't run yet
+    const auth = TestBed.inject(AuthService);
+    await open('/for-publishers');
+    const nav = router.navigateByUrl('/account/profile');
+
+    // Act — startup ends the session first, then the check runs
+    await auth.bootstrapOnce();
+    TestBed.tick();
+    await nav;
+    await new Promise((r) => setTimeout(r));
+
+    // Assert — one warning, giving the real reason
+    expect(router.url).toBe('/account/login?next=%2Faccount%2Fprofile');
+    expect(message.warning).toHaveBeenCalledOnceWith('AUTH.SESSION_EXPIRED');
+  });
+
   it('stays on a public page when the session ends while it loads', async () => {
     // Arrange — a protected page is on screen; the visitor heads to a public one
     const auth = TestBed.inject(AuthService);

@@ -31,7 +31,11 @@ describe('authGuard', () => {
         ]),
         {
           provide: AuthService,
-          useValue: { authReady: signal(true), canActivateAsLoggedIn: () => false },
+          useValue: {
+            authReady: signal(true),
+            canActivateAsLoggedIn: () => false,
+            takeSessionEndedNotice: () => null,
+          },
         },
         {
           provide: NzMessageService,
