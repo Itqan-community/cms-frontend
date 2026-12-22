@@ -281,7 +281,11 @@ export class AuthService {
     );
   }
 
-  /** Sync auth state when another tab sets or clears the shared session token. */
+  /**
+   * Sync auth state when another tab sets or clears the shared session token. A token cleared
+   * elsewhere (sign-out, or a session that ended) sends this tab to sign in only from a page that
+   * needs a login, as {@link invalidateClientAuthAndGoLogin} does.
+   */
   private handleCrossTabSessionTokenChange(event: StorageEvent): void {
     if (event.storageArea !== localStorage || event.key !== ALLAUTH_SESSION_TOKEN_STORAGE_KEY) {
       return;
@@ -294,7 +298,13 @@ export class AuthService {
       this.clearLocalAuthUi({ preserveSessionStorageToken: false });
       this.authSnapshot.set(undefined);
       this.prevAuthForRedirect = undefined;
-      void this.router.navigate([ALLAUTH_LOGIN_URL]);
+      // Signed out elsewhere: a public page stays, signed out; one that needs a login goes to
+      // sign in. A page still loading is judged once it has landed.
+      this.afterNavigationSettles(() => {
+        if (routeRequiresLogin(this.router.routerState.snapshot.root)) {
+          void this.router.navigate([ALLAUTH_LOGIN_URL]);
+        }
+      });
       return;
     }
     if (event.oldValue === event.newValue) {
