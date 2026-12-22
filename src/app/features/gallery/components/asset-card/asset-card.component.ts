@@ -1,4 +1,5 @@
-import { Component, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
+import { timingLevelsOf } from '../../../../shared/utils/timing-levels.util';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { NgIcon } from '@ng-icons/core';
@@ -57,13 +58,15 @@ import { Asset } from '../../models/assets.model';
             </div>
           </div>
           <div class="button-container">
-            @if (asset().is_open_access || asset().timing_level || asset().shelf) {
+            @if (asset().is_open_access || timingLevels().length || asset().shelf) {
               <div class="asset-card__access-row">
                 <app-community-badge [shelf]="asset().shelf" />
                 @if (asset().is_open_access) {
                   <nz-tag nzColor="green">{{ 'GALLERY.OPEN_ACCESS_BADGE' | translate }}</nz-tag>
                 }
-                <app-timing-level-badge class="asset-card__timed" [level]="asset().timing_level" />
+                @for (level of timingLevels(); track level) {
+                  <app-timing-level-badge class="asset-card__timed" [level]="level" />
+                }
               </div>
             }
             <a nz-button nzSize="large" routerLink="/gallery/asset/{{ asset().id }}" class="w-full">
@@ -78,6 +81,7 @@ import { Asset } from '../../models/assets.model';
 })
 export class AssetCardComponent {
   asset = input.required<Asset>();
+  readonly timingLevels = computed(() => timingLevelsOf(this.asset()));
 
   get categoryIconName(): string {
     return assetKindIcon(this.asset().category, this.asset().tags);
