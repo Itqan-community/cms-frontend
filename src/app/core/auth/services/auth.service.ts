@@ -163,9 +163,12 @@ export class AuthService {
       if (this.redirectPrimed && prev !== undefined && !this.loggingOut) {
         const evt = determineAuthChangeEvent(prev, msg);
         // A recheck's probe saying the session ended is the recheck's to act on: its callers
-        // retry public reads anonymously and send other requests to sign in. Other events
-        // meanwhile (a sign-in adopted from another tab) still navigate.
-        const delegated = evt === AuthChangeEvent.LOGGED_OUT && this.recheck !== null;
+        // retry public reads anonymously and send other requests to sign in. A session gone
+        // (410) is the interceptor's: invalidateClientAuthAndGoLogin keeps a public page and
+        // sends one that needs a login to sign in. Other events meanwhile (a sign-in adopted
+        // from another tab) still navigate.
+        const delegated =
+          evt === AuthChangeEvent.LOGGED_OUT && (this.recheck !== null || isSessionGone(msg));
         if (evt && !delegated) {
           void this.handleAuthChangeEvent(evt as AuthChangeEventType, msg);
         }
@@ -1054,4 +1057,9 @@ export class AuthService {
         break;
     }
   }
+}
+
+/** An allauth answer saying the session is gone (410). */
+function isSessionGone(msg: unknown): boolean {
+  return (msg as { status?: unknown } | null)?.status === 410;
 }
