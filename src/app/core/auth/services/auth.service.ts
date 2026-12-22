@@ -140,6 +140,12 @@ export class AuthService {
   private recheckToken: string | null = null;
   /** Suppresses auth-bus redirect side-effects while an explicit logout is in flight. */
   private loggingOut = false;
+  /**
+   * A signed-in session has ended and the visitor hasn't been sent to sign in for it yet. The
+   * first redirect to login takes it (see {@link takeSessionEndedNotice}), so one session end
+   * gives one "session expired" warning, whichever of the callers or the login check goes first.
+   */
+  private sessionEndedNotice: { sessionExpired: boolean } | null = null;
 
   constructor() {
     this.hydrateProvisionalSession();
@@ -342,6 +348,7 @@ export class AuthService {
   private syncUserFromSnapshot(msg: unknown): void {
     const info = authInfo(msg);
     if (info.isAuthenticated && info.user) {
+      this.sessionEndedNotice = null;
       const mapped = this.mapHeadlessToUser(info.user);
       // Only this same user's cache may stand in for the profile. Another user's
       // session (e.g. a login in another tab) gets none of the cached access fields,
@@ -488,6 +495,7 @@ export class AuthService {
     if (!wasSignedIn) {
       return;
     }
+    this.sessionEndedNotice ??= { sessionExpired: !!options?.sessionExpired };
     // Only a page that needs a login sends the visitor to sign in; a public one (landing,
     // gallery) stays, signed out. A page still loading is judged once it has landed.
     this.afterNavigationSettles(() => {
@@ -497,11 +505,26 @@ export class AuthService {
       ) {
         return;
       }
-      if (options?.sessionExpired) {
+      const notice = this.takeSessionEndedNotice();
+      if (!notice) {
+        return; // already sent to sign in for this session end
+      }
+      if (notice.sessionExpired) {
         this.message.warning(this.translate.instant('AUTH.SESSION_EXPIRED'));
       }
       void this.router.navigate([ALLAUTH_LOGIN_URL]);
     });
+  }
+
+  /**
+   * Takes the notice of a signed-in session that ended without the visitor being sent to sign
+   * in yet: `null` when there is none or it was already used. The login check uses it to say why
+   * it sends the visitor to sign in.
+   */
+  takeSessionEndedNotice(): { sessionExpired: boolean } | null {
+    const notice = this.sessionEndedNotice;
+    this.sessionEndedNotice = null;
+    return notice;
   }
 
   /**
