@@ -1,0 +1,197 @@
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { CanActivateFn, provideRouter, Router } from '@angular/router';
+import { TranslateService } from '@ngx-translate/core';
+import { NzMessageService } from 'ng-zorro-antd/message';
+import { Observable, Subject, of, throwError } from 'rxjs';
+import { authGuard } from '../guards/auth.guard';
+import type { ConfigurationResponse } from '../headless/headless-api.types';
+import { HeadlessAuthApiService } from '../headless/headless-auth-api.service';
+import { AuthService } from './auth.service';
+
+@Component({ standalone: true, template: '' })
+class BlankComponent {}
+
+/** What allauth answers for a session token whose session exists but isn't signed in. */
+const notSignedIn = (): Observable<never> =>
+  throwError(
+    () =>
+      new HttpErrorResponse({
+        status: 401,
+        error: { status: 401, data: { flows: [] }, meta: { is_authenticated: false } },
+      })
+  );
+
+/** Holds a navigation to `/slow` until the test lets it through. */
+let slowGate: Subject<boolean>;
+const slowGuard: CanActivateFn = () => slowGate;
+
+/**
+ * B45: a cached login whose session turns out to have ended. Public pages clear it quietly
+ * and stay put; only a page that needs a login goes to sign in with "session expired".
+ */
+describe('AuthService when a cached session has ended', () => {
+  let router: Router;
+  let message: jasmine.SpyObj<NzMessageService>;
+  let headless: jasmine.SpyObj<HeadlessAuthApiService>;
+
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    // A login cached by an earlier visit.
+    localStorage.setItem('sessionToken', 'old-token');
+    localStorage.setItem(
+      'user',
+      JSON.stringify({
+        id: '4',
+        name: 'Cached',
+        email: 'c@example.com',
+        phone: '',
+        is_active: true,
+        is_profile_completed: true,
+        permissions: ['portal_access'],
+        is_staff: false,
+      })
+    );
+    slowGate = new Subject<boolean>();
+    headless = jasmine.createSpyObj<HeadlessAuthApiService>('HeadlessAuthApiService', [
+      'getAuth',
+      'getConfig',
+      'getSession',
+      'getBrowserSession',
+    ]);
+    headless.getAuth.and.callFake(notSignedIn);
+    headless.getSession.and.callFake(notSignedIn);
+    headless.getBrowserSession.and.callFake(notSignedIn);
+    headless.getConfig.and.returnValue(
+      of({ status: 200, data: { account: {} } } as unknown as ConfigurationResponse)
+    );
+    message = jasmine.createSpyObj<NzMessageService>('NzMessageService', [
+      'warning',
+      'error',
+      'success',
+      'info',
+    ]);
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: 'for-publishers', component: BlankComponent },
+          { path: 'account/profile', canActivate: [authGuard], component: BlankComponent },
+          // The login check passes first (parent), then the page holds the navigation (child).
+          {
+            path: 'slow',
+            canActivate: [authGuard],
+            children: [{ path: '', canActivate: [slowGuard], component: BlankComponent }],
+          },
+          { path: 'account/login', component: BlankComponent },
+        ]),
+        { provide: HeadlessAuthApiService, useValue: headless },
+        { provide: HttpClient, useValue: jasmine.createSpyObj('HttpClient', ['get']) },
+        { provide: NzMessageService, useValue: message },
+        {
+          provide: TranslateService,
+          useValue: {
+            instant: (key: string) => key,
+            getCurrentLang: () => 'en',
+            onLangChange: of({ lang: 'en' }),
+          },
+        },
+      ],
+    });
+    router = TestBed.inject(Router);
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  async function open(url: string): Promise<void> {
+    const done = router.navigateByUrl(url);
+    TestBed.tick(); // runs the effect behind the guards' waitUntilAuthReady()
+    await done;
+  }
+
+  it('keeps a visitor on a public page and signs them out quietly', async () => {
+    // Arrange — the cached login opens the landing page
+    const auth = TestBed.inject(AuthService);
+    await open('/for-publishers');
+
+    // Act — startup learns the session is no longer signed in
+    await auth.bootstrapOnce();
+    await new Promise((r) => setTimeout(r));
+
+    // Assert
+    expect(router.url).toBe('/for-publishers');
+    expect(message.warning).not.toHaveBeenCalled();
+    expect(auth.getCurrentUser()).toBeNull();
+    expect(localStorage.getItem('sessionToken')).toBeNull();
+  });
+
+  it('sends a visitor on a page that needs a login to sign in, saying the session expired', async () => {
+    // Arrange — the cached login lets the profile page open
+    const auth = TestBed.inject(AuthService);
+    await open('/account/profile');
+
+    // Act
+    await auth.bootstrapOnce();
+    await new Promise((r) => setTimeout(r));
+
+    // Assert
+    expect(router.url).toBe('/account/login');
+    expect(message.warning).toHaveBeenCalledOnceWith('AUTH.SESSION_EXPIRED');
+    expect(auth.getCurrentUser()).toBeNull();
+  });
+
+  it('decides once a navigation in flight has landed', async () => {
+    // Arrange — the cached login is on its way to a protected page when the session ends
+    const auth = TestBed.inject(AuthService);
+    await open('/for-publishers');
+    const nav = router.navigateByUrl('/slow');
+    await new Promise((r) => setTimeout(r));
+    TestBed.tick(); // the login check passes on the cached login
+    await new Promise((r) => setTimeout(r));
+
+    // Act — the startup check ends the session while the page is still loading
+    await auth.bootstrapOnce();
+    slowGate.next(true);
+    slowGate.complete();
+    await nav;
+    await new Promise((r) => setTimeout(r));
+
+    // Assert — it went to sign in once, from the protected page
+    expect(router.url).toBe('/account/login');
+    expect(message.warning).toHaveBeenCalledOnceWith('AUTH.SESSION_EXPIRED');
+  });
+
+  it('stays on a public page when the session ends while it loads', async () => {
+    // Arrange — a protected page is on screen; the visitor heads to a public one
+    const auth = TestBed.inject(AuthService);
+    await open('/account/profile');
+    const gate = new Subject<void>();
+    headless.getAuth.and.returnValue(
+      new Observable<never>((s) => {
+        gate.subscribe(() =>
+          s.error(
+            new HttpErrorResponse({
+              status: 401,
+              error: { status: 401, data: { flows: [] }, meta: { is_authenticated: false } },
+            })
+          )
+        );
+      })
+    );
+    const boot = auth.bootstrapOnce();
+
+    // Act — the answer comes after the visitor has moved to the landing page
+    await open('/for-publishers');
+    gate.next();
+    await boot;
+    await new Promise((r) => setTimeout(r));
+
+    // Assert
+    expect(router.url).toBe('/for-publishers');
+    expect(message.warning).not.toHaveBeenCalled();
+  });
+});
