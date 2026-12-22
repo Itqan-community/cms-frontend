@@ -7,6 +7,7 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { authGuard } from '../guards/auth.guard';
 import type { AuthenticatedResponse, ConfigurationResponse } from '../headless/headless-api.types';
+import { AllauthAuthChangeBus } from '../headless/allauth-auth-change.bus';
 import { HeadlessAuthApiService } from '../headless/headless-auth-api.service';
 import { AuthService } from './auth.service';
 
@@ -83,6 +84,7 @@ describe('AuthService when a cached session has ended', () => {
       providers: [
         provideRouter([
           { path: 'for-publishers', component: BlankComponent },
+          { path: 'gallery', component: BlankComponent },
           { path: 'account/profile', canActivate: [authGuard], component: BlankComponent },
           // The login check passes first (parent), then the page holds the navigation (child).
           {
@@ -258,6 +260,70 @@ describe('AuthService when a cached session has ended', () => {
     // Assert
     expect(router.url).toBe('/account/login');
     expect(message.warning).toHaveBeenCalledOnceWith('AUTH.SESSION_EXPIRED');
+  });
+
+  describe('when the server says a confirmed session is gone (410)', () => {
+    const signedIn = {
+      status: 200,
+      data: {
+        user: { id: 4, display: 'Cached', email: 'c@example.com', has_usable_password: true },
+        methods: [],
+      },
+      meta: { is_authenticated: true },
+    } as unknown as AuthenticatedResponse;
+
+    /** What the interceptor does with a 410 from an app auth request while signed in. */
+    function sessionGone(auth: AuthService): void {
+      TestBed.inject(AllauthAuthChangeBus).emit({ status: 410, data: { flows: [] }, meta: {} });
+      auth.invalidateClientAuthAndGoLogin({ sessionExpired: true, wasSignedIn: true });
+    }
+
+    beforeEach(() => {
+      headless.getAuth.and.returnValue(of(signedIn));
+      headless.getSession.and.returnValue(of(signedIn));
+      (TestBed.inject(HttpClient) as jasmine.SpyObj<HttpClient>).get.and.returnValue(
+        of({
+          id: '4',
+          name: 'Cached',
+          email: 'c@example.com',
+          phone: '',
+          is_active: true,
+          is_profile_completed: true,
+          permissions: [{ code_name: 'portal_access', name: 'Portal' }],
+        })
+      );
+    });
+
+    it('sends a page that needs a login to sign in, saying the session expired', async () => {
+      // Arrange
+      const auth = TestBed.inject(AuthService);
+      await auth.bootstrapOnce();
+      await open('/account/profile');
+
+      // Act
+      sessionGone(auth);
+      await new Promise((r) => setTimeout(r));
+
+      // Assert
+      expect(router.url).toBe('/account/login');
+      expect(message.warning).toHaveBeenCalledOnceWith('AUTH.SESSION_EXPIRED');
+    });
+
+    it('keeps a public page in place, signed out', async () => {
+      // Arrange
+      const auth = TestBed.inject(AuthService);
+      await auth.bootstrapOnce();
+      await open('/for-publishers');
+
+      // Act
+      sessionGone(auth);
+      await new Promise((r) => setTimeout(r));
+
+      // Assert
+      expect(router.url).toBe('/for-publishers');
+      expect(auth.currentUser()).toBeNull();
+      expect(message.warning).not.toHaveBeenCalled();
+    });
   });
 
   describe('when another tab signs out', () => {
