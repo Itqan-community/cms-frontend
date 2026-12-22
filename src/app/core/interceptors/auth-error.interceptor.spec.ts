@@ -396,6 +396,25 @@ describe('authErrorInterceptor', () => {
     r1.flush('gone', { status: 410, statusText: 'Gone' });
   });
 
+  it('on 410 to app headless session while signed in, says someone was signed in', (done) => {
+    localStorage.setItem('sessionToken', 'session-x');
+    authMock.canActivateAsLoggedIn.and.returnValue(true);
+
+    http.get(appSessionUrl).subscribe({
+      error: (err) => {
+        expect(err.status).toBe(410);
+        // The bus has cleared the signed-in state by now; the redirect still needs to know.
+        expect(authMock.invalidateClientAuthAndGoLogin).toHaveBeenCalledOnceWith({
+          sessionExpired: true,
+          wasSignedIn: true,
+        });
+        done();
+      },
+    });
+
+    httpMock.expectOne(appSessionUrl).flush('gone', { status: 410, statusText: 'Gone' });
+  });
+
   it('on 410 to app headless session GET without stored token, does not force login redirect', (done) => {
     const authMock = TestBed.inject(AuthService) as jasmine.SpyObj<AuthService>;
 
