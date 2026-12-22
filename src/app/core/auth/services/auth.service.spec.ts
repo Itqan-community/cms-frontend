@@ -142,7 +142,7 @@ describe('AuthService (app / headless)', () => {
       getCurrentNavigation: () => null,
       events: new Subject<unknown>(),
       routerState: { snapshot: { root: null } },
-      navigate: jasmine.createSpy('navigate'),
+      navigate: jasmine.createSpy('navigate').and.resolveTo(true),
       navigateByUrl: jasmine.createSpy('navigateByUrl'),
       parseUrl: jasmine
         .createSpy('parseUrl')

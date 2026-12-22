@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { CanActivateFn, provideRouter, Router } from '@angular/router';
+import { CanActivateFn, CanDeactivateFn, provideRouter, Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { Observable, Subject, of, throwError } from 'rxjs';
@@ -26,6 +26,10 @@ const notSignedIn = (): Observable<never> =>
 /** Holds a navigation to `/slow` until the test lets it through. */
 let slowGate: Subject<boolean>;
 const slowGuard: CanActivateFn = () => slowGate;
+const editorGuard: CanDeactivateFn<unknown> = () => editorLetsGo;
+
+/** Whether `/editor` lets the visitor leave, like an editor holding edits it can't save. */
+let editorLetsGo: boolean;
 
 /**
  * B45: a cached login whose session turns out to have ended. Public pages clear it quietly
@@ -55,6 +59,7 @@ describe('AuthService when a cached session has ended', () => {
       })
     );
     slowGate = new Subject<boolean>();
+    editorLetsGo = true;
     headless = jasmine.createSpyObj<HeadlessAuthApiService>('HeadlessAuthApiService', [
       'getAuth',
       'getConfig',
@@ -84,6 +89,12 @@ describe('AuthService when a cached session has ended', () => {
             path: 'slow',
             canActivate: [authGuard],
             children: [{ path: '', canActivate: [slowGuard], component: BlankComponent }],
+          },
+          {
+            path: 'editor',
+            canActivate: [authGuard],
+            canDeactivate: [editorGuard],
+            component: BlankComponent,
           },
           { path: 'account/login', component: BlankComponent },
         ]),
@@ -228,6 +239,25 @@ describe('AuthService when a cached session has ended', () => {
 
     // Assert — the login check gives its own reason, not a second "session expired"
     expect(message.warning).toHaveBeenCalledOnceWith('AUTH.MUST_LOGIN_TO_VIEW');
+  });
+
+  it('tries again, without a second warning, when a page kept the visitor from leaving', async () => {
+    // Arrange — on an editor that, at first, won't let the visitor leave
+    const auth = TestBed.inject(AuthService);
+    await open('/editor');
+    editorLetsGo = false;
+    auth.invalidateClientAuthAndGoLogin({ sessionExpired: true, wasSignedIn: true });
+    await new Promise((r) => setTimeout(r));
+    expect(router.url).toBe('/editor');
+
+    // Act — the editor can let go now; a request sent earlier reports the same session end
+    editorLetsGo = true;
+    auth.invalidateClientAuthAndGoLogin({ sessionExpired: true, wasSignedIn: true });
+    await new Promise((r) => setTimeout(r));
+
+    // Assert
+    expect(router.url).toBe('/account/login');
+    expect(message.warning).toHaveBeenCalledOnceWith('AUTH.SESSION_EXPIRED');
   });
 
   it('says the session expired when the login check of a loading page sends to sign in', async () => {

@@ -151,6 +151,8 @@ export class AuthService {
    * report it again later; that must not bring back a notice that was already used.
    */
   private sessionEnded = false;
+  /** A redirect to sign in for an ended session is under way. */
+  private goingToLogin = false;
 
   constructor() {
     this.hydrateProvisionalSession();
@@ -498,28 +500,33 @@ export class AuthService {
       this.hasProvisionalSession() ||
       !!this.currentUser();
     this.clearStaleClientSession();
-    if (!wasSignedIn || this.sessionEnded) {
-      return; // nobody was signed in, or this session end was already handled
+    if (!wasSignedIn) {
+      return;
     }
-    this.sessionEnded = true;
-    this.sessionEndedNotice = { sessionExpired: !!options?.sessionExpired };
+    // One session end gives one notice; a request sent before it ended may report it again
+    // later, and must not bring the notice back once it was used.
+    if (!this.sessionEnded) {
+      this.sessionEnded = true;
+      this.sessionEndedNotice = { sessionExpired: !!options?.sessionExpired };
+    }
     // Only a page that needs a login sends the visitor to sign in; a public one (landing,
     // gallery) stays, signed out. A page still loading is judged once it has landed.
     this.afterNavigationSettles(() => {
       if (
+        this.goingToLogin ||
         this.canActivateAsLoggedIn() ||
         !routeRequiresLogin(this.router.routerState.snapshot.root)
       ) {
         return;
       }
+      // Warns once; a later report retries only the redirect, e.g. after a page that held
+      // unsaved edits kept the visitor from leaving.
       const notice = this.takeSessionEndedNotice();
-      if (!notice) {
-        return; // already sent to sign in for this session end
-      }
-      if (notice.sessionExpired) {
+      if (notice?.sessionExpired) {
         this.message.warning(this.translate.instant('AUTH.SESSION_EXPIRED'));
       }
-      void this.router.navigate([ALLAUTH_LOGIN_URL]);
+      this.goingToLogin = true;
+      void this.router.navigate([ALLAUTH_LOGIN_URL]).finally(() => (this.goingToLogin = false));
     });
   }
 
