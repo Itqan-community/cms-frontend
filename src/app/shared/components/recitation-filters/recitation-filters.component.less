@@ -1,0 +1,55 @@
+.recitation-filters {
+  gap: 12px;
+
+  &__header {
+    flex-wrap: nowrap;
+
+    .filters__card-title {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
+  &__clear {
+    margin-inline-start: auto;
+  }
+
+  &__group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+
+    legend {
+      margin-bottom: 4px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--admin-text-700);
+    }
+
+    label[nz-checkbox] {
+      margin-inline-start: 0;
+    }
+  }
+
+  &__radios {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  &__count {
+    margin-inline-start: 6px;
+    font-size: 12px;
+    color: var(--admin-text-500);
+  }
+
+  &__error {
+    margin: 0;
+    font-size: 13px;
+    color: var(--color-danger-text);
+  }
+}

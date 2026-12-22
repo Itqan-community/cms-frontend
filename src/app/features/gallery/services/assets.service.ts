@@ -13,6 +13,10 @@ import {
 import type { TimingLevel } from '../../../shared/components/timing-level-badge/timing-level-badge.component';
 import { callerShowsErrors } from '../../../core/interceptors/caller-shows-errors.context';
 import { map } from 'rxjs';
+import {
+  RecitationFilterOptions,
+  RecitationFilters,
+} from '../../../shared/components/recitation-filters/recitation-filters.model';
 
 @Injectable({
   providedIn: 'root',
@@ -36,7 +40,8 @@ export class AssetsService {
     licenses: string[],
     publisherId?: number | null,
     page = 1,
-    page_size = 12
+    page_size = 12,
+    recitation?: RecitationFilters
   ) {
     let params = new HttpParams().set('page', String(page)).set('page_size', String(page_size));
 
@@ -65,7 +70,23 @@ export class AssetsService {
       params = params.set('publisher_id', String(publisherId));
     }
 
+    if (recitation) {
+      for (const level of recitation.timingLevels) params = params.append('timing_level', level);
+      for (const id of recitation.riwayahIds) params = params.append('riwayah_id', String(id));
+      for (const id of recitation.qiraahIds) params = params.append('qiraah_id', String(id));
+      if (recitation.minBitrateKbps !== null) {
+        params = params.set('min_bitrate_kbps', String(recitation.minBitrateKbps));
+      }
+    }
+
     return this.http.get<ApiAssets>(`${this.BASE_URL}/assets/`, { params });
+  }
+
+  /** Riwayahs and qiraahs the gallery's recitations use, with counts. The caller shows errors. */
+  getRecitationFilterOptions() {
+    return this.http.get<RecitationFilterOptions>(`${this.BASE_URL}/recitation-filters/`, {
+      context: callerShowsErrors(),
+    });
   }
 
   /**

@@ -338,6 +338,13 @@ CLI.
 **States:** loading (skeleton), empty (no results with/without filters), error, not-found (404),
 success.
 
+**Recitation filters (B48):** while recitations are picked, the shared `app-filters` shows
+`shared/components/recitation-filters/` (timing level incl. "no timings", qiraah, riwayah with
+counts from `GET /recitation-filters/`, minimum bitrate). They are kept in the URL (`timing_level`,
+`riwayah`, `qiraah`, `min_kbps`) and sent as `timing_level` / `riwayah_id` / `qiraah_id` /
+`min_bitrate_kbps`; unpicking recitations clears them. Cards, cover cards and the asset page show
+one timing badge per level from `timing_levels` (`shared/utils/timing-levels.util.ts`).
+
 ### 2. Publishers (`src/app/features/publishers/`)
 
 **Purpose:** Publisher profiles and their asset listings.
