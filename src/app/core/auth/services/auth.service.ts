@@ -2,6 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import {
   NavigationCancel,
+  NavigationCancellationCode,
   NavigationEnd,
   NavigationError,
   NavigationSkipped,
@@ -503,7 +504,11 @@ export class AuthService {
     });
   }
 
-  /** Runs `fn` now, or once the navigation under way (the first one included) has ended. */
+  /**
+   * Runs `fn` now, or once the navigation under way (the first one included) has ended. One
+   * cancelled by a redirect or by a newer navigation hasn't: the page that loads instead is the
+   * one to judge.
+   */
   private afterNavigationSettles(fn: () => void): void {
     if (this.router.navigated && !this.router.getCurrentNavigation()) {
       fn();
@@ -514,9 +519,11 @@ export class AuthService {
         filter(
           (e) =>
             e instanceof NavigationEnd ||
-            e instanceof NavigationCancel ||
             e instanceof NavigationError ||
-            e instanceof NavigationSkipped
+            e instanceof NavigationSkipped ||
+            (e instanceof NavigationCancel &&
+              e.code !== NavigationCancellationCode.Redirect &&
+              e.code !== NavigationCancellationCode.SupersededByNewNavigation)
         ),
         take(1)
       )
