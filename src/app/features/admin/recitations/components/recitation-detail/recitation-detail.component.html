@@ -543,6 +543,18 @@
                           <span class="admin-list-desc">—</span>
                         } @else if (row.phase === 'failed' && row.errorMessage) {
                           <span class="recitation-detail__error-text">{{ row.errorMessage }}</span>
+                          @if (row.errorHelpUrl) {
+                            <a
+                              class="recitation-detail__error-help"
+                              [href]="row.errorHelpUrl"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              >{{
+                                'ADMIN.RECITATIONS.TRACKS.UPLOAD_ERRORS.LENGTH_HEADER_FIX_LINK'
+                                  | translate
+                              }}</a
+                            >
+                          }
                         } @else {
                           <span class="admin-list-desc">—</span>
                         }

@@ -9,6 +9,8 @@ import {
   extractDurationMs,
 } from './recitation-tracks-upload.orchestrator';
 import { RecitationsService } from './recitations.service';
+import { mp3Bytes } from '../utils/mp3-length-header.util.spec';
+import { MP3_LENGTH_HEADER_FIX_URL } from '../utils/mp3-length-header.util';
 
 /** Stands in for the <audio> duration probe: errors right after its src is set. */
 class FakeAudio {
@@ -52,6 +54,8 @@ describe('RecitationTracksUploadOrchestratorService', () => {
   let hangAbort: boolean;
   /** When set, `upload/start` fails with this error. */
   let failStart: HttpErrorResponse | null;
+  /** When set, `upload/finish` fails with this error. */
+  let failFinish: HttpErrorResponse | null;
 
   const file = (name: string): { filename: string; blob: File } => ({
     filename: name,
@@ -73,6 +77,7 @@ describe('RecitationTracksUploadOrchestratorService', () => {
     hangAbort = false;
     finishBodies = [];
     failStart = null;
+    failFinish = null;
 
     const recitationsService = {
       recitationTracksUploadStart: (body: { filename: string }) =>
@@ -97,7 +102,7 @@ describe('RecitationTracksUploadOrchestratorService', () => {
       recitationTracksUploadFinish: (body: Record<string, unknown>) => {
         finishBodies.push(body);
         activeFiles--;
-        return of({ track_id: 1, surah_number: 1 });
+        return failFinish ? throwError(() => failFinish) : of({ track_id: 1, surah_number: 1 });
       },
       recitationTracksUploadAbort: (body: { key: string }) => {
         abortedUploads.push(body.key);
@@ -202,6 +207,68 @@ describe('RecitationTracksUploadOrchestratorService', () => {
         phase: 'failed',
         errorMessage:
           'File storage is not set up on this server, so audio files cannot be uploaded.',
+      })
+    );
+  });
+
+  it('refuses an MP3 with no length header before uploading any of it', async () => {
+    setup(null);
+    cbs.onRowPatch.calls.reset();
+    const soundForge = { filename: '067.mp3', blob: new File([mp3Bytes()], '067.mp3') };
+
+    await service.uploadAllFiles(1, [soundForge], cbs, 9);
+
+    expect(startedFilenames).toEqual([]);
+    expect(window.fetch).not.toHaveBeenCalled();
+    expect(cbs.onRowPatch).toHaveBeenCalledWith(
+      '067.mp3',
+      jasmine.objectContaining({
+        phase: 'failed',
+        errorMessage: 'ADMIN.RECITATIONS.TRACKS.UPLOAD_ERRORS.LENGTH_HEADER_MISSING',
+        errorHelpUrl: MP3_LENGTH_HEADER_FIX_URL,
+      })
+    );
+  });
+
+  it('uploads an MP3 that has a length header', async () => {
+    setup(null);
+    const run = service.uploadAllFiles(
+      1,
+      [{ filename: '067.mp3', blob: new File([mp3Bytes('Info')], '067.mp3') }],
+      cbs,
+      9
+    );
+
+    await waitFor(() => pendingStarts.length === 1);
+    pendingStarts.shift()?.release();
+    await run;
+
+    expect(finishBodies.length).toBe(1);
+  });
+
+  it('shows the server refusal and its fix link on the row', async () => {
+    setup(null);
+    cbs.onRowPatch.calls.reset();
+    failFinish = new HttpErrorResponse({
+      status: 400,
+      error: {
+        error_name: 'mp3_length_header_missing',
+        message: 'Al-Mulk: this MP3 file has no length header (Xing/Info).',
+        extra: { surah_number: 67, fix_url: 'https://example.org/fix' },
+      },
+    });
+    const run = service.uploadAllFiles(1, [file('067.mp3')], cbs, 9);
+
+    await waitFor(() => pendingStarts.length === 1);
+    pendingStarts.shift()?.release();
+    await run;
+
+    expect(cbs.onRowPatch).toHaveBeenCalledWith(
+      '067.mp3',
+      jasmine.objectContaining({
+        phase: 'failed',
+        errorMessage: 'Al-Mulk: this MP3 file has no length header (Xing/Info).',
+        errorHelpUrl: 'https://example.org/fix',
       })
     );
   });
