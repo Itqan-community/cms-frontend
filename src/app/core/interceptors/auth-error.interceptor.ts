@@ -142,7 +142,8 @@ export function authErrorInterceptor(
         }
         if (tokenStore.getSessionToken() || wasLoggedIn) {
           if (wasLoggedIn) {
-            authService.invalidateClientAuthAndGoLogin({ sessionExpired: true });
+            // The auth bus cleared the signed-in state just above; say it was there.
+            authService.invalidateClientAuthAndGoLogin({ sessionExpired: true, wasSignedIn: true });
           } else {
             authService.clearStaleClientSession();
           }
