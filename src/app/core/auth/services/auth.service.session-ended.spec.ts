@@ -165,6 +165,26 @@ describe('AuthService when a cached session has ended', () => {
     expect(message.warning).toHaveBeenCalledOnceWith('AUTH.SESSION_EXPIRED');
   });
 
+  it('waits for the navigation that replaced the one in flight', async () => {
+    // Arrange — on a protected page, heading to another one that is still loading
+    const auth = TestBed.inject(AuthService);
+    await open('/account/profile');
+    const slow = router.navigateByUrl('/slow');
+    await new Promise((r) => setTimeout(r));
+    TestBed.tick();
+    await new Promise((r) => setTimeout(r));
+
+    // Act — the session ends, then the visitor goes to a public page instead
+    await auth.bootstrapOnce();
+    await open('/for-publishers');
+    await slow;
+    await new Promise((r) => setTimeout(r));
+
+    // Assert — judged on the public page they landed on
+    expect(router.url).toBe('/for-publishers');
+    expect(message.warning).not.toHaveBeenCalled();
+  });
+
   it('stays on a public page when the session ends while it loads', async () => {
     // Arrange — a protected page is on screen; the visitor heads to a public one
     const auth = TestBed.inject(AuthService);
