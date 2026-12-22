@@ -1,6 +1,12 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import {
+  NavigationCancel,
+  NavigationEnd,
+  NavigationError,
+  NavigationSkipped,
+  Router,
+} from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import {
@@ -8,12 +14,14 @@ import {
   BehaviorSubject,
   Observable,
   catchError,
+  filter,
   finalize,
   firstValueFrom,
   forkJoin,
   map,
   of,
   switchMap,
+  take,
   tap,
   throwError,
   timeout,
@@ -25,6 +33,7 @@ import {
   getDjangoCsrfTokenForRequest,
   setCrossOriginDjangoCsrfToken,
 } from '../../utils/csrf.util';
+import { routeRequiresLogin } from '../guards/requires-login.util';
 import { AllauthAuthChangeBus } from '../headless/allauth-auth-change.bus';
 import {
   ALLAUTH_LOGIN_REDIRECT_URL,
@@ -461,30 +470,57 @@ export class AuthService {
   }
 
   /**
-   * Ends the client's sign-in and goes to the login page, if anyone was signed in. `wasSignedIn`
+   * Ends the client's sign-in. If someone was signed in and the page needs a login, goes to
+   * the login page; a public page stays, signed out. `wasSignedIn`
    * says so for a caller that knew it before a session recheck cleared the signed-in state.
    */
   invalidateClientAuthAndGoLogin(options?: {
     sessionExpired?: boolean;
     wasSignedIn?: boolean;
   }): void {
-    const shouldRedirect =
+    const wasSignedIn =
       !!options?.wasSignedIn ||
       this.isLoggedIn() ||
       this.hasProvisionalSession() ||
       !!this.currentUser();
-    if (!shouldRedirect) {
-      this.clearStaleClientSession();
+    this.clearStaleClientSession();
+    if (!wasSignedIn) {
       return;
     }
-    if (options?.sessionExpired) {
-      this.message.warning(this.translate.instant('AUTH.SESSION_EXPIRED'));
+    // Only a page that needs a login sends the visitor to sign in; a public one (landing,
+    // gallery) stays, signed out. A page still loading is judged once it has landed.
+    this.afterNavigationSettles(() => {
+      if (
+        this.canActivateAsLoggedIn() ||
+        !routeRequiresLogin(this.router.routerState.snapshot.root)
+      ) {
+        return;
+      }
+      if (options?.sessionExpired) {
+        this.message.warning(this.translate.instant('AUTH.SESSION_EXPIRED'));
+      }
+      void this.router.navigate([ALLAUTH_LOGIN_URL]);
+    });
+  }
+
+  /** Runs `fn` now, or once the navigation under way (the first one included) has ended. */
+  private afterNavigationSettles(fn: () => void): void {
+    if (this.router.navigated && !this.router.getCurrentNavigation()) {
+      fn();
+      return;
     }
-    this.tokenStore.blockSessionCookieFallback();
-    this.clearLocalAuthUi({ preserveSessionStorageToken: false });
-    this.authSnapshot.set(undefined);
-    this.prevAuthForRedirect = undefined;
-    void this.router.navigate([ALLAUTH_LOGIN_URL]);
+    this.router.events
+      .pipe(
+        filter(
+          (e) =>
+            e instanceof NavigationEnd ||
+            e instanceof NavigationCancel ||
+            e instanceof NavigationError ||
+            e instanceof NavigationSkipped
+        ),
+        take(1)
+      )
+      .subscribe(() => fn());
   }
 
   applyMetaTokens(meta: AuthenticationMeta | undefined): void {

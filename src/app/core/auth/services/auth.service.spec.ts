@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { Subject, firstValueFrom, of, throwError } from 'rxjs';
+import { authGuard } from '../guards/auth.guard';
 import { ALLAUTH_LOGIN_URL } from '../headless/allauth-auth.hooks';
 import type { AuthenticatedResponse, ConfigurationResponse } from '../headless/headless-api.types';
 import {
@@ -51,6 +52,10 @@ describe('AuthService (app / headless)', () => {
   let tokenStore: HeadlessAppTokenService;
   let routerMock: {
     url: string;
+    navigated: boolean;
+    getCurrentNavigation: () => null;
+    events: Subject<unknown>;
+    routerState: { snapshot: { root: unknown } };
     navigate: jasmine.Spy;
     navigateByUrl: jasmine.Spy;
     parseUrl: jasmine.Spy;
@@ -133,6 +138,10 @@ describe('AuthService (app / headless)', () => {
     headless.deleteBrowserSession.and.returnValue(of(null));
     routerMock = {
       url: '/account/login?next=%2Faccount%2Fproviders',
+      navigated: true,
+      getCurrentNavigation: () => null,
+      events: new Subject<unknown>(),
+      routerState: { snapshot: { root: null } },
       navigate: jasmine.createSpy('navigate'),
       navigateByUrl: jasmine.createSpy('navigateByUrl'),
       parseUrl: jasmine
@@ -641,6 +650,9 @@ describe('AuthService (app / headless)', () => {
   });
 
   it('invalidateClientAuthAndGoLogin goes to login for a caller that knew someone was signed in', () => {
+    // On a page that needs a login
+    routerMock.routerState.snapshot.root = { routeConfig: { canActivate: [authGuard] } };
+
     service.invalidateClientAuthAndGoLogin({ sessionExpired: true, wasSignedIn: true });
 
     expect(routerMock.navigate).toHaveBeenCalledWith([ALLAUTH_LOGIN_URL]);
