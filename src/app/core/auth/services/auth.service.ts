@@ -300,8 +300,12 @@ export class AuthService {
       this.prevAuthForRedirect = undefined;
       // Signed out elsewhere: a public page stays, signed out; one that needs a login goes to
       // sign in. A page still loading is judged once it has landed.
+      // A sign-in adopted meanwhile (the other tab signed in again) keeps the page.
       this.afterNavigationSettles(() => {
-        if (routeRequiresLogin(this.router.routerState.snapshot.root)) {
+        if (
+          !this.canActivateAsLoggedIn() &&
+          routeRequiresLogin(this.router.routerState.snapshot.root)
+        ) {
           void this.router.navigate([ALLAUTH_LOGIN_URL]);
         }
       });

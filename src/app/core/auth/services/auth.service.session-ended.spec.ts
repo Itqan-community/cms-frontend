@@ -6,7 +6,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { authGuard } from '../guards/auth.guard';
-import type { ConfigurationResponse } from '../headless/headless-api.types';
+import type { AuthenticatedResponse, ConfigurationResponse } from '../headless/headless-api.types';
 import { HeadlessAuthApiService } from '../headless/headless-auth-api.service';
 import { AuthService } from './auth.service';
 
@@ -261,15 +261,23 @@ describe('AuthService when a cached session has ended', () => {
   });
 
   describe('when another tab signs out', () => {
-    function signOutInAnotherTab(auth: AuthService): void {
+    function tokenChangedInAnotherTab(
+      auth: AuthService,
+      oldValue: string | null,
+      newValue: string | null
+    ): void {
       (
         auth as unknown as { handleCrossTabSessionTokenChange: (e: StorageEvent) => void }
       ).handleCrossTabSessionTokenChange({
         key: 'sessionToken',
         storageArea: localStorage,
-        oldValue: 'old-token',
-        newValue: null,
+        oldValue,
+        newValue,
       } as StorageEvent);
+    }
+
+    function signOutInAnotherTab(auth: AuthService): void {
+      tokenChangedInAnotherTab(auth, 'old-token', null);
     }
 
     it('keeps a public page in place, signed out', async () => {
@@ -298,6 +306,39 @@ describe('AuthService when a cached session has ended', () => {
       // Assert
       expect(router.url).toBe('/account/login');
       expect(auth.currentUser()).toBeNull();
+    });
+
+    it('stays on a page that needs a login when the other tab signed in again meanwhile', async () => {
+      // Arrange — the visitor is heading for a protected page
+      const auth = TestBed.inject(AuthService);
+      await open('/account/profile');
+      const slow = router.navigateByUrl('/slow');
+      await new Promise((r) => setTimeout(r));
+      TestBed.tick();
+      await new Promise((r) => setTimeout(r));
+
+      // Act — the other tab signs out, then signs in again, before the page lands
+      signOutInAnotherTab(auth);
+      headless.getSession.and.returnValue(
+        of({
+          status: 200,
+          data: {
+            user: { id: 4, display: 'Cached', email: 'c@example.com', has_usable_password: true },
+            methods: [],
+          },
+          meta: { is_authenticated: true },
+        } as unknown as AuthenticatedResponse)
+      );
+      localStorage.setItem('sessionToken', 'new-token');
+      tokenChangedInAnotherTab(auth, null, 'new-token');
+      slowGate.next(true);
+      slowGate.complete();
+      await slow;
+      await new Promise((r) => setTimeout(r));
+
+      // Assert
+      expect(auth.isLoggedIn()).toBeTrue();
+      expect(router.url).toBe('/slow');
     });
   });
 
