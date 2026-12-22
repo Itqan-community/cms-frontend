@@ -146,6 +146,11 @@ export class AuthService {
    * gives one "session expired" warning, whichever of the callers or the login check goes first.
    */
   private sessionEndedNotice: { sessionExpired: boolean } | null = null;
+  /**
+   * The signed-in session has ended since the last sign-in. A request sent before it ended may
+   * report it again later; that must not bring back a notice that was already used.
+   */
+  private sessionEnded = false;
 
   constructor() {
     this.hydrateProvisionalSession();
@@ -349,6 +354,7 @@ export class AuthService {
     const info = authInfo(msg);
     if (info.isAuthenticated && info.user) {
       this.sessionEndedNotice = null;
+      this.sessionEnded = false;
       const mapped = this.mapHeadlessToUser(info.user);
       // Only this same user's cache may stand in for the profile. Another user's
       // session (e.g. a login in another tab) gets none of the cached access fields,
@@ -492,10 +498,11 @@ export class AuthService {
       this.hasProvisionalSession() ||
       !!this.currentUser();
     this.clearStaleClientSession();
-    if (!wasSignedIn) {
-      return;
+    if (!wasSignedIn || this.sessionEnded) {
+      return; // nobody was signed in, or this session end was already handled
     }
-    this.sessionEndedNotice ??= { sessionExpired: !!options?.sessionExpired };
+    this.sessionEnded = true;
+    this.sessionEndedNotice = { sessionExpired: !!options?.sessionExpired };
     // Only a page that needs a login sends the visitor to sign in; a public one (landing,
     // gallery) stays, signed out. A page still loading is judged once it has landed.
     this.afterNavigationSettles(() => {

@@ -210,6 +210,26 @@ describe('AuthService when a cached session has ended', () => {
     expect(navigate).toHaveBeenCalledTimes(1);
   });
 
+  it('does not warn again for a request that reports the ended session after login', async () => {
+    // Arrange — startup found the session ended and sent the visitor to sign in
+    const auth = TestBed.inject(AuthService);
+    await open('/account/profile');
+    await auth.bootstrapOnce();
+    await new Promise((r) => setTimeout(r));
+    expect(router.url).toBe('/account/login');
+    message.warning.calls.reset();
+
+    // Act — a request sent before the session ended reports it late, then the visitor
+    // tries a protected page without signing in
+    auth.invalidateClientAuthAndGoLogin({ sessionExpired: true, wasSignedIn: true });
+    await new Promise((r) => setTimeout(r));
+    await open('/account/profile');
+    await new Promise((r) => setTimeout(r));
+
+    // Assert — the login check gives its own reason, not a second "session expired"
+    expect(message.warning).toHaveBeenCalledOnceWith('AUTH.MUST_LOGIN_TO_VIEW');
+  });
+
   it('says the session expired when the login check of a loading page sends to sign in', async () => {
     // Arrange — the visitor heads for a protected page; its login check hasn't run yet
     const auth = TestBed.inject(AuthService);
