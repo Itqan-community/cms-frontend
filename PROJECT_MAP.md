@@ -66,8 +66,9 @@ User Browser
    profile is applied, so guards never wait on it. Applying the profile also PUTs
    `preferred_language` (language of the user's emails) when it differs from the UI language;
    the lang switch reloads the page, so a switch is saved on the next profile load.
-   Invalid session with provisional cache
-   → clear + login + SESSION_EXPIRED when applicable. `storage` event syncs login/logout across tabs.
+   Invalid session with provisional cache → clear; login + SESSION_EXPIRED only when the page needs
+   a login (a route behind authGuard, judged once a loading page has landed), public pages stay
+   signed out. `storage` event syncs login/logout across tabs.
 4. Public routes never wait; authGuard / portalAccessGuard / permissionGuard wait on authReady.
 5. Login: POST /auth/login -> session_token (+ optional JWTs). Interceptor attaches X-Session-Token
    (localStorage first; else readable `sessionid` cookie). Exception: omit on anonymous WebAuthn signup.
@@ -77,7 +78,7 @@ User Browser
 6. 401 recovery: if was logged in → one shared recheck per session, which finishes even if every
    waiting request is cancelled. Still signed in → retry. Otherwise (ended, or the probe or refresh
    failed) → public CMS GETs clear the session and retry without token, staying on the page; other
-   requests go to login with SESSION_EXPIRED. A newer sign-in meanwhile → public CMS GETs retry with
+   requests clear it and go to login with SESSION_EXPIRED if the page needs a login. A newer sign-in meanwhile → public CMS GETs retry with
    it, other requests fail as they came; answers (incl. 410) about a replaced session change nothing.
    No session token sent → the error as it came, nothing cleared or retried. A stale token while
    logged out → clearStaleClientSession (+ retry public CMS GETs without token).
