@@ -4241,5 +4241,20 @@
       "DECIDE_FAILED": "We couldn't save your choice. Please try again.",
       "ACCOUNT_CHANGED": "You signed in with another account in another tab. Check the publishers for this account and choose again."
     }
+  },
+  "RECITATION_FILTERS": {
+    "TITLE": "Recitation filters",
+    "CLEAR": "Clear",
+    "TIMING": "Timings",
+    "TIMING_AYAH": "Per ayah",
+    "TIMING_SENTENCE": "Per sentence",
+    "TIMING_WORD": "Per word",
+    "TIMING_NONE": "No timings",
+    "QIRAAH": "Qiraah",
+    "RIWAYAH": "Riwayah",
+    "AUDIO_QUALITY": "Audio quality",
+    "ANY_QUALITY": "Any",
+    "MIN_KBPS": "{{kbps}} kbps or higher",
+    "OPTIONS_FAILED": "Could not load the riwayah and qiraah filters."
   }
 }

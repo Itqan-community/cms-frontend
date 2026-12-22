@@ -4241,5 +4241,20 @@
       "DECIDE_FAILED": "تعذّر حفظ اختيارك. حاول مرة أخرى.",
       "ACCOUNT_CHANGED": "سجّلت الدخول بحساب آخر في تبويب آخر. راجع ناشري هذا الحساب واختر من جديد."
     }
+  },
+  "RECITATION_FILTERS": {
+    "TITLE": "تصفية التلاوات",
+    "CLEAR": "مسح",
+    "TIMING": "التوقيت",
+    "TIMING_AYAH": "لكل آية",
+    "TIMING_SENTENCE": "لكل جملة",
+    "TIMING_WORD": "لكل كلمة",
+    "TIMING_NONE": "بلا توقيت",
+    "QIRAAH": "القراءة",
+    "RIWAYAH": "الرواية",
+    "AUDIO_QUALITY": "جودة الصوت",
+    "ANY_QUALITY": "أي جودة",
+    "MIN_KBPS": "{{kbps}} ك.ب/ث أو أعلى",
+    "OPTIONS_FAILED": "تعذّر تحميل خيارات الرواية والقراءة."
   }
 }

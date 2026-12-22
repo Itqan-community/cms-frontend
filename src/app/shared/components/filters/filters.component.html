@@ -68,6 +68,15 @@
       </div>
     </div>
 
+    @if (showRecitationFilters()) {
+      <app-recitation-filters
+        [options]="recitationFilterOptions()"
+        [optionsError]="recitationFilterOptionsError()"
+        [value]="recitationFilters()"
+        (valueChange)="recitationFiltersChange.emit($event)"
+      />
+    }
+
     <!-- License Filter -->
     <div class="card filters__card">
       <div class="filters__card-header">

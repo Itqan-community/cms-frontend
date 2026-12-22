@@ -6,6 +6,11 @@
     (searchQueryChange)="searchQueryChange($event)"
     (categoriesSelectionChange)="categoriesSelectionChange($event)"
     (licensesSelectionChange)="licensesSelectionChange($event)"
+    [recitationFiltersEnabled]="true"
+    [recitationFilterOptions]="recitationFilterOptions()"
+    [recitationFilterOptionsError]="recitationFilterOptionsError()"
+    [recitationFilters]="recitationFilters()"
+    (recitationFiltersChange)="recitationFiltersChange($event)"
   />
 
   @if (errorState()) {
