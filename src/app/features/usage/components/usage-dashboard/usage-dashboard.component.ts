@@ -384,10 +384,12 @@ export class UsageDashboardComponent implements OnInit, OnChanges {
     this.profile().panels.map((panel) => {
       const state = this.panelStates()[panel.by] ?? idle<UsageBreakdown>();
       const metric = state.data?.metric ?? this.state().metric;
-      const items = (state.data?.items ?? []).map((item) => ({
-        name: itemLabel(panel.by, item.key, item.label, this.t, this.lang()),
-        value: displayValue(metric, item.value) ?? 0,
-      }));
+      const items = (state.data?.items ?? [])
+        .filter((item) => !(panel.skipUnattributed && item.key === ''))
+        .map((item) => ({
+          name: itemLabel(panel.by, item.key, item.label, this.t, this.lang()),
+          value: displayValue(metric, item.value) ?? 0,
+        }));
       let options: EChartsCoreOption | null = null;
       if (state.data) {
         options =
