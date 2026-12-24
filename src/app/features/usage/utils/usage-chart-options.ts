@@ -420,6 +420,10 @@ export function buildHourOfWeekOptions(
   options: { rtl: boolean; lang?: string; dayLabels: string[]; dark?: boolean }
 ): EChartsCoreOption {
   const values = new Map(items.map((item) => [item.key, chartValue(item.value)]));
+  // A cell under the privacy floor ("<3") is 0 for the colour only; the tooltip keeps the text.
+  const floored = new Map(
+    items.filter((item) => typeof item.value === 'string').map((item) => [item.key, item.value])
+  );
   const data: [number, number, number][] = [];
   for (let day = 1; day <= 7; day++) {
     for (let hour = 0; hour < 24; hour++) {
@@ -430,8 +434,11 @@ export function buildHourOfWeekOptions(
   return {
     tooltip: tooltip(options.rtl, options.lang, {
       position: 'top',
-      formatter: ({ value }: { value: [number, number, number] }) =>
-        `${options.dayLabels[value[1]]} · ${formatHour(value[0], options.lang)} — ${formatNumber(value[2], options.lang)}`,
+      formatter: ({ value }: { value: [number, number, number] }) => {
+        const floor = floored.get(`${value[1] + 1}-${value[0]}`);
+        const shown = typeof floor === 'string' ? floor : formatNumber(value[2], options.lang);
+        return `${options.dayLabels[value[1]]} · ${formatHour(value[0], options.lang)} — ${shown}`;
+      },
     }),
     grid: { top: 8, bottom: 60, left: 8, right: 8, containLabel: true },
     xAxis: {
