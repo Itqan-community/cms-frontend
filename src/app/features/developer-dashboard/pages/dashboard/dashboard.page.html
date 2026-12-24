@@ -34,23 +34,23 @@
       </div>
     </header>
 
-    @if (loading()) {
-      <nz-skeleton class="dev-dash__card" [nzActive]="true" [nzParagraph]="{ rows: 10 }" />
-    } @else if (error()) {
-      <div class="dev-dash__error" role="alert">
-        <p>{{ error() }}</p>
-        <button nz-button data-test="retry" (click)="load()">
-          {{ 'DEVELOPER_DASHBOARD.RETRY' | translate }}
-        </button>
-      </div>
-    } @else if (data(); as d) {
-      <nz-tabset
-        class="dev-dash__tabs"
-        [nzSelectedIndex]="tabIndex()"
-        (nzSelectedIndexChange)="onTabChange($event)"
-      >
-        <nz-tab [nzTitle]="'DEVELOPER_DASHBOARD.TABS.OVERVIEW' | translate">
-          <ng-template nz-tab>
+    <nz-tabset
+      class="dev-dash__tabs"
+      [nzSelectedIndex]="tabIndex()"
+      (nzSelectedIndexChange)="onTabChange($event)"
+    >
+      <nz-tab [nzTitle]="'DEVELOPER_DASHBOARD.TABS.OVERVIEW' | translate">
+        <ng-template nz-tab>
+          @if (loading()) {
+            <nz-skeleton class="dev-dash__card" [nzActive]="true" [nzParagraph]="{ rows: 10 }" />
+          } @else if (error()) {
+            <div class="dev-dash__error" role="alert" data-test="overview-error">
+              <p>{{ error() }}</p>
+              <button nz-button data-test="retry" (click)="load()">
+                {{ 'DEVELOPER_DASHBOARD.RETRY' | translate }}
+              </button>
+            </div>
+          } @else if (data(); as d) {
             <div class="dev-dash__pane">
               @if (attention().length) {
                 <section class="dev-dash__card" data-test="attention">
@@ -475,11 +475,13 @@
                 </ul>
               </section>
             </div>
-          </ng-template>
-        </nz-tab>
-        <nz-tab [nzTitle]="'DEVELOPER_DASHBOARD.TABS.STATS' | translate">
-          <ng-template nz-tab>
-            <div class="dev-dash__pane">
+          }
+        </ng-template>
+      </nz-tab>
+      <nz-tab [nzTitle]="'DEVELOPER_DASHBOARD.TABS.STATS' | translate">
+        <ng-template nz-tab>
+          <div class="dev-dash__pane">
+            @if (data()) {
               <div class="dev-dash__tiles" data-test="tiles">
                 @for (tile of tiles(); track tile.key) {
                   <div class="dev-dash__tile">
@@ -490,23 +492,30 @@
                   </div>
                 }
               </div>
+            } @else if (error()) {
+              <div class="dev-dash__error" role="alert" data-test="tiles-error">
+                <p>{{ error() }}</p>
+                <button nz-button data-test="retry-stats" (click)="load()">
+                  {{ 'DEVELOPER_DASHBOARD.RETRY' | translate }}
+                </button>
+              </div>
+            }
 
-              <app-usage-dashboard
-                data-test="usage"
-                scope="developer"
-                [active]="tab() === 'stats'"
-              />
+            <app-usage-dashboard data-test="usage" scope="developer" [active]="tab() === 'stats'" />
 
-              <section class="dev-dash__card" data-test="failed">
-                <div class="dev-dash__card-head">
-                  <h2 class="dev-dash__h2">
-                    {{ 'DEVELOPER_DASHBOARD.FAILED.TITLE' | translate }}
-                  </h2>
+            <section class="dev-dash__card" data-test="failed">
+              <div class="dev-dash__card-head">
+                <h2 class="dev-dash__h2">
+                  {{ 'DEVELOPER_DASHBOARD.FAILED.TITLE' | translate }}
+                </h2>
+                @if (data(); as d) {
                   <span class="dev-dash__total" data-test="failed-total">{{
                     count(d.failed_requests.total, lang())
                   }}</span>
-                </div>
-                <p class="dev-dash__muted">{{ 'DEVELOPER_DASHBOARD.FAILED.HINT' | translate }}</p>
+                }
+              </div>
+              <p class="dev-dash__muted">{{ 'DEVELOPER_DASHBOARD.FAILED.HINT' | translate }}</p>
+              @if (data(); as d) {
                 @if (d.failed_requests.top.length) {
                   <ul class="dev-dash__list">
                     @for (row of d.failed_requests.top; track row.endpoint + row.status_class) {
@@ -543,11 +552,17 @@
                     {{ 'DEVELOPER_DASHBOARD.FAILED.EMPTY' | translate }}
                   </p>
                 }
-              </section>
-            </div>
-          </ng-template>
-        </nz-tab>
-      </nz-tabset>
-    }
+              } @else if (error()) {
+                <p class="dev-dash__empty" role="alert" data-test="failed-error">
+                  {{ 'DEVELOPER_DASHBOARD.FAILED.UNAVAILABLE' | translate }}
+                </p>
+              } @else {
+                <nz-skeleton [nzActive]="true" [nzParagraph]="{ rows: 2 }" />
+              }
+            </section>
+          </div>
+        </ng-template>
+      </nz-tab>
+    </nz-tabset>
   </div>
 </div>
