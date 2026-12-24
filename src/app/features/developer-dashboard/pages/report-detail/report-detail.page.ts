@@ -2,7 +2,9 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   OnInit,
+  afterNextRender,
   computed,
   inject,
   signal,
@@ -47,6 +49,9 @@ export class DeveloperReportDetailPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  /** Unsent reply text per report id, so moving between reports does not lose it. */
+  private readonly drafts = new Map<number, string>();
   private request: Subscription | null = null;
   private replyRequest: Subscription | null = null;
   private readonly box = viewChild<ElementRef<HTMLTextAreaElement>>('replyBox');
@@ -97,7 +102,7 @@ export class DeveloperReportDetailPage implements OnInit {
     this.request = this.api.report(this.id()).subscribe({
       next: (report) => {
         this.report.set(report);
-        this.draft.set('');
+        this.draft.set(this.drafts.get(report.id) ?? '');
         this.replyError.set('');
         this.replyStatus.set('');
         this.closedSinceLoad.set(false);
@@ -123,6 +128,7 @@ export class DeveloperReportDetailPage implements OnInit {
 
   onInput(value: string): void {
     this.draft.set(value);
+    this.drafts.set(this.id(), value);
   }
 
   send(): void {
@@ -145,12 +151,15 @@ export class DeveloperReportDetailPage implements OnInit {
               }
             : r
         );
+        // Only a confirmed reply clears the draft.
+        this.drafts.delete(report.id);
         this.draft.set('');
         this.sending.set(false);
         this.replyStatus.set(
           this.translate.instant('DEVELOPER_DASHBOARD.REPORT_DETAIL.REPLY_SENT')
         );
-        this.box()?.nativeElement.focus();
+        // The box is still disabled until this change renders.
+        afterNextRender(() => this.box()?.nativeElement.focus(), { injector: this.injector });
       },
       error: (err: unknown) => {
         // Closed by the team since the page loaded: hide the box like a closed report.
