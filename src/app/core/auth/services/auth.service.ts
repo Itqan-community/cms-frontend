@@ -667,12 +667,21 @@ export class AuthService {
   /**
    * Signs out and opens the login page. With `next` (an in-app path), the next sign-in returns
    * there, e.g. to the consent request the user was looking at with the wrong account.
+   * With `landing`, opens that page instead of the login page, but only if the user is still on
+   * the page they signed out from: one they moved to meanwhile is left alone.
    */
-  logout(next?: string): Observable<void> {
-    const toLogin = () =>
-      next
+  logout(next?: string, landing?: string): Observable<void> {
+    const startUrl = this.router.url;
+    const toLogin = () => {
+      if (landing) {
+        return this.router.url === startUrl
+          ? this.router.navigate([landing])
+          : Promise.resolve(false);
+      }
+      return next
         ? this.router.navigate([ALLAUTH_LOGIN_URL], { queryParams: { next } })
         : this.router.navigate([ALLAUTH_LOGIN_URL]);
+    };
     this.loggingOut = true;
     this.tokenStore.blockSessionCookieFallback();
     this.clearLocalAuthUi({ preserveSessionStorageToken: false });

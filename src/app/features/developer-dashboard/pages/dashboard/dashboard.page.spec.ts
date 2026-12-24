@@ -578,15 +578,13 @@ describe('DeveloperDashboardPage', () => {
       expect(root.querySelector('[data-test="security-emails"]')).toBeNull();
     });
 
-    it('signs out, then opens the reset-by-email form', () => {
+    it('signs out and asks the auth service to open the reset-by-email form', () => {
       const root = render(emptyDashboard());
-      const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
       (root.querySelector('[data-test="reset-password"]') as HTMLButtonElement).click();
-      expect(logout).toHaveBeenCalledTimes(1);
-      expect(navigate).toHaveBeenCalledWith(['/account/password/reset']);
+      expect(logout).toHaveBeenCalledOnceWith(undefined, '/account/password/reset');
     });
 
-    it('finishes the sign-out when the page is left, without navigating', () => {
+    it('finishes the sign-out when the page is left', () => {
       const pending = new Subject<void>();
       let completed = false;
       logout.and.returnValue(
@@ -597,14 +595,12 @@ describe('DeveloperDashboardPage', () => {
         )
       );
       const root = render(emptyDashboard());
-      const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
       (root.querySelector('[data-test="reset-password"]') as HTMLButtonElement).click();
       fixture.destroy();
       expect(completed).toBeFalse();
       pending.next();
       pending.complete();
       expect(completed).toBeTrue();
-      expect(navigate).not.toHaveBeenCalled();
     });
 
     it('shows the unknown hint, not 0 devices, when the sessions reply is unreadable', () => {
