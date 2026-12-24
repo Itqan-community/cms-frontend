@@ -272,12 +272,15 @@
     }
   }
 
+  // The button lines up with the other rows' buttons; the text link sits under it, end-aligned.
   &__setting-actions {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
+    align-items: flex-end;
     gap: 8px;
     min-inline-size: 136px;
+    max-inline-size: 240px;
+    text-align: end;
   }
 
   // A small warning chip (dot + word on a tinted ground).
@@ -495,6 +498,11 @@
     > .dev-dash__setting-actions {
       grid-column: 2;
       justify-self: start;
+    }
+
+    > .dev-dash__setting-actions {
+      align-items: flex-start;
+      text-align: start;
     }
   }
 }
