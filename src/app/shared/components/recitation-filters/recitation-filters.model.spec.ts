@@ -11,14 +11,14 @@ describe('recitation filters model', () => {
       timing_level: ['word', 'word', 'letter', 'none'],
       riwayah: ['3', '0', 'x', '3'],
       qiraah: '2',
-      min_kbps: '100',
+      kbps: ['192', '-1', 'x', '192'],
     });
 
     expect(recitationFiltersFromParams(params)).toEqual({
       timingLevels: ['word', 'none'],
       riwayahIds: [3],
       qiraahIds: [2],
-      minBitrateKbps: null,
+      bitrateKbps: [192],
     });
   });
 
@@ -27,7 +27,7 @@ describe('recitation filters model', () => {
       timingLevels: ['ayah' as const],
       riwayahIds: [1, 2],
       qiraahIds: [],
-      minBitrateKbps: 256,
+      bitrateKbps: [128, 320],
     };
 
     const params = recitationFiltersToParams(filters);
@@ -36,7 +36,7 @@ describe('recitation filters model', () => {
       timing_level: ['ayah'],
       riwayah: ['1', '2'],
       qiraah: null,
-      min_kbps: '256',
+      kbps: ['128', '320'],
     });
     expect(
       recitationFiltersFromParams(convertToParamMap(params as Record<string, string[]>))
