@@ -47,6 +47,40 @@ describe('mp3 length header', () => {
     expect(lengthHeader(mp3Bytes('VBRI'))).toBe('present');
   });
 
+  /** A CRC-protected stream (protection bit clear) whose first frame holds `tag` at byte `at`, or no tag. */
+  function protectedMp3(tag?: 'Xing' | 'Info', at = 38): Uint8Array<ArrayBuffer> {
+    const frames = [tag ? frame(tag, at) : frame(), ...Array.from({ length: 20 }, () => frame())];
+    const out = new Uint8Array(frames.length * 417);
+    frames.forEach((f, i) => {
+      f[1] = 0xfa;
+      out.set(f, i * 417);
+    });
+    return out;
+  }
+
+  it('finds the header of a CRC-protected stream after the CRC or where an unprotected one has it', () => {
+    expect(lengthHeader(protectedMp3('Info', 38))).toBe('present');
+    expect(lengthHeader(protectedMp3('Xing', 36))).toBe('present');
+    expect(lengthHeader(protectedMp3())).toBe('missing');
+  });
+
+  it('uploads a CRC-protected file with its header as it is, at either offset', async () => {
+    for (const at of [36, 38]) {
+      const file = new File([protectedMp3('Info', at)], '001.mp3');
+      expect(await prepareMp3ForUpload(file)).toEqual({ status: 'as_is', file });
+    }
+  });
+
+  it('adds the header to a CRC-protected file that has none, without a CRC of its own', async () => {
+    const prepared = await prepareMp3ForUpload(new File([protectedMp3()], '001.mp3'));
+
+    expect(prepared.status).toBe('header_added');
+    if (prepared.status !== 'header_added') return;
+    const fixed = new Uint8Array(await prepared.file.arrayBuffer());
+    expect(fixed[1]).toBe(0xfb);
+    expect(String.fromCharCode(...fixed.subarray(36, 40))).toBe('Info');
+  });
+
   it('reports a file whose first frame is audio as missing the header', () => {
     expect(lengthHeader(mp3Bytes())).toBe('missing');
   });
