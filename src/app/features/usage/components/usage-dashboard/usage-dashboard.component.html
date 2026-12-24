@@ -211,7 +211,7 @@
         [rows]="view.rows"
         [loading]="view.state.loading"
         [error]="view.state.error"
-        [empty]="!view.state.loading && !view.state.error && !view.state.data?.items?.length"
+        [empty]="!view.state.loading && !view.state.error && !view.rows.length"
         [height]="view.panel.by === 'surah' ? 900 : 280"
         (retry)="load()"
       />
