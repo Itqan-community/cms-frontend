@@ -342,7 +342,11 @@ describe('AuthService when a cached session has ended', () => {
       } as StorageEvent);
     }
 
+    /** The other tab removes the token, then this tab hears of it (as storage events do). */
     function signOutInAnotherTab(auth: AuthService): void {
+      if (localStorage.getItem('sessionToken') === 'old-token') {
+        localStorage.removeItem('sessionToken');
+      }
       tokenChangedInAnotherTab(auth, 'old-token', null);
     }
 
@@ -360,6 +364,22 @@ describe('AuthService when a cached session has ended', () => {
       expect(auth.currentUser()).toBeNull();
       expect(message.info).toHaveBeenCalledOnceWith('AUTH.SIGNED_OUT_IN_ANOTHER_TAB');
       expect(message.warning).not.toHaveBeenCalled();
+    });
+
+    it('keeps a newer sign-in that another tab stored before this tab heard of the sign-out', async () => {
+      // Arrange
+      const auth = TestBed.inject(AuthService);
+      await open('/account/profile');
+
+      // Act — one tab signs out, another signs in; this tab hears of the sign-out last
+      localStorage.setItem('sessionToken', 'new-token');
+      signOutInAnotherTab(auth);
+      await new Promise((r) => setTimeout(r));
+
+      // Assert — the new token stays for the sign-in event that follows
+      expect(localStorage.getItem('sessionToken')).toBe('new-token');
+      expect(router.url).toBe('/account/profile');
+      expect(message.info).not.toHaveBeenCalled();
     });
 
     it('says nothing in a tab that was not signed in', async () => {
