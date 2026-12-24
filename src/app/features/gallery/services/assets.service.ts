@@ -74,15 +74,14 @@ export class AssetsService {
       for (const level of recitation.timingLevels) params = params.append('timing_level', level);
       for (const id of recitation.riwayahIds) params = params.append('riwayah_id', String(id));
       for (const id of recitation.qiraahIds) params = params.append('qiraah_id', String(id));
-      if (recitation.minBitrateKbps !== null) {
-        params = params.set('min_bitrate_kbps', String(recitation.minBitrateKbps));
-      }
+      for (const kbps of recitation.bitrateKbps)
+        params = params.append('bitrate_kbps', String(kbps));
     }
 
     return this.http.get<ApiAssets>(`${this.BASE_URL}/assets/`, { params });
   }
 
-  /** Riwayahs and qiraahs the gallery's recitations use, with counts. The caller shows errors. */
+  /** Riwayahs, qiraahs and bitrates the gallery's recitations use, with counts. The caller shows errors. */
   getRecitationFilterOptions() {
     return this.http.get<RecitationFilterOptions>(`${this.BASE_URL}/recitation-filters/`, {
       context: callerShowsErrors(),

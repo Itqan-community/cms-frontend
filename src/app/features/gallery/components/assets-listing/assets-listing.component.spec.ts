@@ -15,7 +15,7 @@ describe('AssetsListingComponent URL state', () => {
   let optionsResponse: Observable<unknown>;
 
   beforeEach(() => {
-    optionsResponse = of({ riwayahs: [], qiraahs: [] });
+    optionsResponse = of({ riwayahs: [], qiraahs: [], bitrates: [] });
   });
 
   async function render(url: string) {
@@ -72,7 +72,7 @@ describe('AssetsListingComponent URL state', () => {
 
   it('opens with the recitation filters from the URL, dropping bad values', async () => {
     await render(
-      '/gallery?view=all&category=recitation&timing_level=word&timing_level=letter&riwayah=3&riwayah=x&qiraah=1&min_kbps=320'
+      '/gallery?view=all&category=recitation&timing_level=word&timing_level=letter&riwayah=3&riwayah=x&qiraah=1&kbps=320&kbps=0'
     );
 
     const recitation = getAssets.calls.mostRecent().args[6];
@@ -80,7 +80,7 @@ describe('AssetsListingComponent URL state', () => {
       timingLevels: ['word'],
       riwayahIds: [3],
       qiraahIds: [1],
-      minBitrateKbps: 320,
+      bitrateKbps: [320],
     });
   });
 
@@ -98,14 +98,14 @@ describe('AssetsListingComponent URL state', () => {
       timingLevels: ['ayah', 'none'],
       riwayahIds: [],
       qiraahIds: [2],
-      minBitrateKbps: 192,
+      bitrateKbps: [192],
     });
     await fixture.whenStable();
 
     const params = router.parseUrl(router.url).queryParamMap;
     expect(params.getAll('timing_level')).toEqual(['ayah', 'none']);
     expect(params.getAll('qiraah')).toEqual(['2']);
-    expect(params.get('min_kbps')).toBe('192');
+    expect(params.getAll('kbps')).toEqual(['192']);
     expect(params.has('riwayah')).toBeFalse();
     expect(getAssets.calls.mostRecent().args[4]).toBe(1);
   });
