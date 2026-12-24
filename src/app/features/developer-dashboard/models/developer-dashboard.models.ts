@@ -36,7 +36,7 @@ export interface DeveloperAccess {
   rejection_reason: string | null;
   asset: DeveloperAsset;
   access: DeveloperAccessGrant | null;
-  latest_version: { name: string; published_at: string } | null;
+  latest_version: { name: string; published_at: string | null } | null;
   updated_since_grant: boolean;
 }
 
