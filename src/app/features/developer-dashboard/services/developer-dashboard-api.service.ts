@@ -32,15 +32,18 @@ export class DeveloperDashboardApiService {
   private readonly http = inject(HttpClient);
   private readonly base = `${environment.API_BASE_URL}/developers`;
 
+  /** The page shows the error inline (the caller shows errors). */
   dashboard(): Observable<DeveloperDashboard> {
-    return this.http.get<DeveloperDashboardResponse>(`${this.base}/dashboard/`).pipe(
-      map((res) => ({
-        ...res,
-        keys: (res.keys ?? [])
-          .map((k) => normalizeApiKeyRow(k))
-          .filter((k): k is ManagedApiKey => k !== null),
-      }))
-    );
+    return this.http
+      .get<DeveloperDashboardResponse>(`${this.base}/dashboard/`, { context: callerShowsErrors() })
+      .pipe(
+        map((res) => ({
+          ...res,
+          keys: (res.keys ?? [])
+            .map((k) => normalizeApiKeyRow(k))
+            .filter((k): k is ManagedApiKey => k !== null),
+        }))
+      );
   }
 
   access(params: ListParams<AccessStatus>): Observable<Page<DeveloperAccess>> {
