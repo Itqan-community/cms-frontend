@@ -137,6 +137,11 @@ describe('DeveloperReportDetailPage', () => {
     expect(root.querySelector('[data-test="counter"]')?.textContent).toContain('2000');
   });
 
+  it('styles the reply box as a theme input (dark fill and focus ring)', () => {
+    const root = render();
+    expect(root.querySelector('[data-test="reply-box"]')?.classList).toContain('ant-input');
+  });
+
   it('hides the reply box and says the report is closed when resolved or dismissed', () => {
     for (const status of ['resolved', 'dismissed'] as const) {
       report.and.returnValue(of(detail({ status })));

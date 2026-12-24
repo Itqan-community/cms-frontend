@@ -12,6 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { NzButtonModule } from 'ng-zorro-antd/button';
+import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzSkeletonModule } from 'ng-zorro-antd/skeleton';
 import { Subscription } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -32,6 +33,7 @@ export const REPLY_MAX_LENGTH = 2000;
     RouterLink,
     TranslatePipe,
     NzButtonModule,
+    NzInputModule,
     NzSkeletonModule,
     LangSwitchComponent,
     ReportStatusChipComponent,
