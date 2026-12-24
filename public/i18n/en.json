@@ -4274,7 +4274,7 @@
         "ACTION": "See request"
       },
       "report_reply": {
-        "LABEL": "New reply",
+        "LABEL": "Awaiting your reply",
         "TEXT": "On your report for {{asset}}",
         "TEXT_NO_ASSET": "On one of your reports",
         "ACTION": "Open report"
@@ -4349,7 +4349,6 @@
     },
     "REPORTS": {
       "TITLE": "My reports",
-      "NEW_REPLY": "New reply",
       "REPLIES": {
         "one": "{{count}} reply",
         "other": "{{count}} replies"
