@@ -10,6 +10,8 @@ export interface ManagedApiKey {
   isRevoked: boolean;
   createdAt?: string;
   lastUsedAt?: string;
+  /** When the key stops working; absent when it never expires. */
+  expiresAt?: string;
   /** Public slug appended to file URLs (`?c=`) so usage is attributed to this key's app. */
   appSlug?: string;
 }
