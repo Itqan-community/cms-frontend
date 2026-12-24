@@ -171,6 +171,8 @@ export interface RecitationTrackUploadRowState {
   errorMessage?: string;
   /** A page explaining how to fix the file, shown as a link next to `errorMessage`. */
   errorHelpUrl?: string;
+  /** The file had no MP3 length header, and one was added before uploading it. */
+  lengthHeaderAdded?: boolean;
   surahNumber?: number;
   trackId?: number;
 }

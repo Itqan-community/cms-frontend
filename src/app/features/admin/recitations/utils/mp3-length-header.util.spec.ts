@@ -1,4 +1,9 @@
-import { id3v2Size, lengthHeader, readMp3LengthHeader } from './mp3-length-header.util';
+import {
+  id3v2Size,
+  lengthHeader,
+  prepareMp3ForUpload,
+  readMp3LengthHeader,
+} from './mp3-length-header.util';
 
 /** One MPEG-1 Layer III frame (128 kbps, 44.1 kHz, stereo, no padding): 417 bytes. */
 function frame(tag = '', at = 36): Uint8Array {
@@ -66,5 +71,42 @@ describe('mp3 length header', () => {
     const present = new File([mp3Bytes('Info', 600_000)], '002.mp3');
     expect(await readMp3LengthHeader(missing)).toBe('missing');
     expect(await readMp3LengthHeader(present)).toBe('present');
+  });
+
+  it('adds the header to a constant-bitrate file exactly as the fix tool does', async () => {
+    const original = new File(
+      [mp3Bytes(undefined, 1000), new TextEncoder().encode('TAG'), new Uint8Array(125)],
+      '001.mp3'
+    );
+
+    const prepared = await prepareMp3ForUpload(original);
+
+    expect(prepared.status).toBe('header_added');
+    if (prepared.status !== 'header_added') return;
+    const fixed = new Uint8Array(await prepared.file.arrayBuffer());
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', fixed));
+    // sha256 of fix_mp3_length_headers.py's output for the same bytes (20 frames, an ID3v2 and an ID3v1 tag).
+    expect([...digest].map((b) => b.toString(16).padStart(2, '0')).join('')).toBe(
+      '9f7341bad9665b0dcb5391e02cfa6e95fa2b7a4dd04db5551ead499ee71c41c1'
+    );
+    expect(fixed.length).toBe(original.size + 417);
+    expect(prepared.durationMs).toBe(522);
+    expect(await readMp3LengthHeader(prepared.file)).toBe('present');
+  });
+
+  it('uploads a file that has its header, or is not MP3, as it is', async () => {
+    const withHeader = new File([mp3Bytes('Info')], '001.mp3');
+    const notMp3 = new File([new Uint8Array(4096)], '002.mp3');
+
+    expect(await prepareMp3ForUpload(withHeader)).toEqual({ status: 'as_is', file: withHeader });
+    expect(await prepareMp3ForUpload(notMp3)).toEqual({ status: 'as_is', file: notMp3 });
+  });
+
+  it('cannot add a header to a variable-bitrate file', async () => {
+    const frame112 = new Uint8Array(365);
+    frame112.set([0xff, 0xfb, 0x80, 0x00]);
+    const vbr = new File([mp3Bytes(), frame112, mp3Bytes()], '001.mp3');
+
+    expect(await prepareMp3ForUpload(vbr)).toEqual({ status: 'unfixable' });
   });
 });

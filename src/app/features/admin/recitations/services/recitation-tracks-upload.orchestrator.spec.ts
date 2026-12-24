@@ -211,12 +211,35 @@ describe('RecitationTracksUploadOrchestratorService', () => {
     );
   });
 
-  it('refuses an MP3 with no length header before uploading any of it', async () => {
+  it('adds a missing length header and uploads the fixed file with its exact length', async () => {
     setup(null);
     cbs.onRowPatch.calls.reset();
-    const soundForge = { filename: '067.mp3', blob: new File([mp3Bytes()], '067.mp3') };
+    const soundForge = new File([mp3Bytes()], '067.mp3');
+    const run = service.uploadAllFiles(1, [{ filename: '067.mp3', blob: soundForge }], cbs, 9);
 
-    await service.uploadAllFiles(1, [soundForge], cbs, 9);
+    await waitFor(() => pendingStarts.length === 1);
+    pendingStarts.shift()?.release();
+    await run;
+
+    const putBody = (window.fetch as jasmine.Spy).calls.mostRecent().args[1].body as Blob;
+    expect(putBody.size).toBe(soundForge.size + 417);
+    expect(finishBodies[0]).toEqual(
+      jasmine.objectContaining({ size_bytes: soundForge.size + 417, duration_ms: 522 })
+    );
+    expect(cbs.onRowPatch).toHaveBeenCalledWith(
+      '067.mp3',
+      jasmine.objectContaining({ phase: 'success', lengthHeaderAdded: true })
+    );
+  });
+
+  it('refuses an MP3 whose missing header cannot be added, before uploading any of it', async () => {
+    setup(null);
+    cbs.onRowPatch.calls.reset();
+    const frame112 = new Uint8Array(365);
+    frame112.set([0xff, 0xfb, 0x80, 0x00]);
+    const vbr = new File([mp3Bytes(), frame112, mp3Bytes()], '067.mp3');
+
+    await service.uploadAllFiles(1, [{ filename: '067.mp3', blob: vbr }], cbs, 9);
 
     expect(startedFilenames).toEqual([]);
     expect(window.fetch).not.toHaveBeenCalled();
