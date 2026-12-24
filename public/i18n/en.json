@@ -4258,6 +4258,12 @@
     "TITLE": "Developer dashboard",
     "GREETING": "Welcome back, {{name}}",
     "GREETING_NO_NAME": "Welcome back",
+    "EDIT_PROFILE": "Edit profile",
+    "SECTIONS": {
+      "WORK": "Your assets and reports",
+      "DEVELOPER": "Developer access",
+      "SECURITY": "Sign-in and security"
+    },
     "TABS": {
       "OVERVIEW": "Overview",
       "STATS": "Statistics"
@@ -4358,14 +4364,28 @@
     },
     "KEYS": {
       "TITLE": "API keys",
-      "MANAGE": "Manage",
+      "MANAGE": "Manage keys",
       "LAST_USED": "Last used {{when}}",
       "NEVER_USED": "Never used",
       "EXPIRES": "Expires {{when}}",
       "EXPIRED": "Expired {{when}}",
       "NO_EXPIRY": "No expiry",
       "EMPTY": "You have no API keys yet.",
-      "EMPTY_ACTION": "Create a key"
+      "EMPTY_ACTION": "Create a key",
+      "CREATE": "Create key",
+      "STATUS": {
+        "active": "Active",
+        "expiring": "Expiring soon",
+        "expired": "Expired"
+      },
+      "MORE": {
+        "one": "{{count}} more key",
+        "other": "{{count}} more keys"
+      }
+    },
+    "AGENTS": {
+      "TITLE": "Connected AI agents",
+      "HINT": "AI assistants like Claude that you connected to Fanar through MCP."
     },
     "FAILED": {
       "TITLE": "Failed requests, last 7 days",
@@ -4377,10 +4397,33 @@
       "EMPTY": "No failed requests in the last 7 days."
     },
     "SECURITY": {
-      "TITLE": "Account security",
-      "HINT": "Protect the account that owns your API keys.",
+      "LIST_ARIA": "Sign-in and security settings",
+      "MANAGE": "Manage",
+      "PASSWORD": "Password",
+      "PASSWORD_HINT": "Change it any time with your current password.",
+      "FORGOT": "Forgot it? Sign out and reset it by email",
       "TWO_FACTOR": "Two-factor authentication",
-      "SESSIONS": "Active sessions"
+      "TWO_FACTOR_HINT": "Asks for a code from an authenticator app or a passkey after your password.",
+      "ON": "On",
+      "OFF": "Off",
+      "SET_UP": "Set up",
+      "PASSKEYS": "Passkeys",
+      "PASSKEYS_HINT": "Sign in with your fingerprint, face or device PIN.",
+      "PASSKEYS_COUNT": {
+        "one": "{{count}} passkey saved",
+        "other": "{{count}} passkeys saved"
+      },
+      "ADD": "Add",
+      "SESSIONS": "Active sessions",
+      "SESSIONS_HINT": "Devices signed in to your account.",
+      "SESSIONS_COUNT": {
+        "one": "{{count}} device signed in",
+        "other": "{{count}} devices signed in"
+      },
+      "SIGN_IN_METHODS": "Sign-in methods",
+      "SIGN_IN_METHODS_HINT": "Google or GitHub accounts you can sign in with.",
+      "EMAILS": "Email addresses",
+      "EMAILS_HINT": "Where we send sign-in codes and account notices."
     },
     "PROFILE_LINK": "Developer dashboard",
     "REPORTS_PAGE": {

@@ -8,17 +8,25 @@
 
   <div class="dev-dash__container">
     <header class="dev-dash__head">
-      <div>
+      <div class="dev-dash__identity">
         <h1 class="dev-dash__title">{{ 'DEVELOPER_DASHBOARD.TITLE' | translate }}</h1>
-        <p class="dev-dash__greeting">
+        <p class="dev-dash__greeting" data-test="greeting">
           @if (userName()) {
             {{ 'DEVELOPER_DASHBOARD.GREETING' | translate: { name: userName() } }}
           } @else {
             {{ 'DEVELOPER_DASHBOARD.GREETING_NO_NAME' | translate }}
           }
         </p>
+        @if (userEmail()) {
+          <p class="dev-dash__email" data-test="email">
+            <bdi>{{ userEmail() }}</bdi>
+          </p>
+        }
       </div>
       <div class="dev-dash__head-actions">
+        <a nz-button routerLink="/account/profile" data-test="edit-profile">{{
+          'DEVELOPER_DASHBOARD.EDIT_PROFILE' | translate
+        }}</a>
         <a nz-button routerLink="/gallery">{{ 'DEVELOPER_DASHBOARD.BROWSE_ASSETS' | translate }}</a>
         <a nz-button nzType="primary" routerLink="/account/api-keys">{{
           'DEVELOPER_DASHBOARD.CREATE_KEY' | translate
@@ -109,172 +117,367 @@
                 </section>
               }
 
-              <div class="dev-dash__columns">
-                <section class="dev-dash__card" data-test="access">
-                  <div class="dev-dash__card-head">
-                    <h2 class="dev-dash__h2">
-                      {{ 'DEVELOPER_DASHBOARD.ACCESS.TITLE' | translate }}
-                    </h2>
-                    <a class="dev-dash__link" routerLink="/account/access">{{
-                      'DEVELOPER_DASHBOARD.VIEW_ALL' | translate
-                    }}</a>
-                  </div>
-                  @if (d.recent_access.length) {
-                    <ul class="dev-dash__list">
-                      @for (row of d.recent_access; track row.id) {
-                        <li class="dev-dash__row">
-                          <div class="dev-dash__row-main">
-                            <app-access-status-chip [status]="row.status" />
-                            <a [routerLink]="['/gallery/asset', row.asset.id]">{{
-                              row.asset.name
-                            }}</a>
-                            @if (row.updated_since_grant && row.latest_version) {
-                              <span class="dev-dash__badge">{{
-                                'DEVELOPER_DASHBOARD.ACCESS.NEW_VERSION'
-                                  | translate: { version: row.latest_version.name }
-                              }}</span>
-                            }
-                          </div>
-                          <span class="dev-dash__muted">{{
-                            row.created_at | relativeTime: lang()
-                          }}</span>
-                        </li>
-                      }
-                    </ul>
-                  } @else {
-                    <p class="dev-dash__empty">
-                      {{ 'DEVELOPER_DASHBOARD.ACCESS.EMPTY' | translate }}
-                      <a routerLink="/gallery">{{
-                        'DEVELOPER_DASHBOARD.ACCESS.EMPTY_ACTION' | translate
+              <section class="dev-dash__section" aria-labelledby="dev-dash-work">
+                <h2 class="dev-dash__section-title" id="dev-dash-work">
+                  {{ 'DEVELOPER_DASHBOARD.SECTIONS.WORK' | translate }}
+                </h2>
+                <div class="dev-dash__columns">
+                  <section class="dev-dash__card" data-test="access">
+                    <div class="dev-dash__card-head">
+                      <h3 class="dev-dash__card-title">
+                        {{ 'DEVELOPER_DASHBOARD.ACCESS.TITLE' | translate }}
+                      </h3>
+                      <a class="dev-dash__link" routerLink="/account/access">{{
+                        'DEVELOPER_DASHBOARD.VIEW_ALL' | translate
                       }}</a>
-                    </p>
-                  }
-                </section>
+                    </div>
+                    @if (d.recent_access.length) {
+                      <ul class="dev-dash__list">
+                        @for (row of d.recent_access; track row.id) {
+                          <li class="dev-dash__row">
+                            <div class="dev-dash__row-main">
+                              <app-access-status-chip [status]="row.status" />
+                              <a [routerLink]="['/gallery/asset', row.asset.id]">{{
+                                row.asset.name
+                              }}</a>
+                              @if (row.updated_since_grant && row.latest_version) {
+                                <span class="dev-dash__badge">{{
+                                  'DEVELOPER_DASHBOARD.ACCESS.NEW_VERSION'
+                                    | translate: { version: row.latest_version.name }
+                                }}</span>
+                              }
+                            </div>
+                            <span class="dev-dash__muted">{{
+                              row.created_at | relativeTime: lang()
+                            }}</span>
+                          </li>
+                        }
+                      </ul>
+                    } @else {
+                      <p class="dev-dash__empty">
+                        {{ 'DEVELOPER_DASHBOARD.ACCESS.EMPTY' | translate }}
+                        <a routerLink="/gallery">{{
+                          'DEVELOPER_DASHBOARD.ACCESS.EMPTY_ACTION' | translate
+                        }}</a>
+                      </p>
+                    }
+                  </section>
 
-                <section class="dev-dash__card" data-test="reports">
-                  <div class="dev-dash__card-head">
-                    <h2 class="dev-dash__h2">
-                      {{ 'DEVELOPER_DASHBOARD.REPORTS.TITLE' | translate }}
-                    </h2>
-                    <a class="dev-dash__link" routerLink="/account/reports">{{
-                      'DEVELOPER_DASHBOARD.VIEW_ALL' | translate
-                    }}</a>
-                  </div>
-                  @if (d.recent_reports.length) {
-                    <ul class="dev-dash__list">
-                      @for (row of d.recent_reports; track row.id) {
-                        <li class="dev-dash__row">
-                          <div class="dev-dash__row-main">
-                            <app-report-status-chip [status]="row.status" />
-                            <a [routerLink]="['/account/reports', row.id]">{{
-                              row.asset?.name ||
-                                row.context_label ||
-                                ('DEVELOPER_DASHBOARD.REPORT_DETAIL.TITLE' | translate)
-                            }}</a>
-                            @if (row.awaiting_reply) {
-                              <span class="dev-dash__badge">{{
-                                'DEVELOPER_DASHBOARD.REPORTS_PAGE.AWAITING' | translate
-                              }}</span>
+                  <section class="dev-dash__card" data-test="reports">
+                    <div class="dev-dash__card-head">
+                      <h3 class="dev-dash__card-title">
+                        {{ 'DEVELOPER_DASHBOARD.REPORTS.TITLE' | translate }}
+                      </h3>
+                      <a class="dev-dash__link" routerLink="/account/reports">{{
+                        'DEVELOPER_DASHBOARD.VIEW_ALL' | translate
+                      }}</a>
+                    </div>
+                    @if (d.recent_reports.length) {
+                      <ul class="dev-dash__list">
+                        @for (row of d.recent_reports; track row.id) {
+                          <li class="dev-dash__row">
+                            <div class="dev-dash__row-main">
+                              <app-report-status-chip [status]="row.status" />
+                              <a [routerLink]="['/account/reports', row.id]">{{
+                                row.asset?.name ||
+                                  row.context_label ||
+                                  ('DEVELOPER_DASHBOARD.REPORT_DETAIL.TITLE' | translate)
+                              }}</a>
+                              @if (row.awaiting_reply) {
+                                <span class="dev-dash__badge">{{
+                                  'DEVELOPER_DASHBOARD.REPORTS_PAGE.AWAITING' | translate
+                                }}</span>
+                              }
+                            </div>
+                            <span class="dev-dash__muted">{{
+                              pluralKey(
+                                'DEVELOPER_DASHBOARD.REPORTS.REPLIES',
+                                row.comment_count,
+                                lang()
+                              ) | translate: { count: row.comment_count }
+                            }}</span>
+                            @if (row.description) {
+                              <p class="dev-dash__summary" dir="auto" data-test="report-summary">
+                                {{ row.description }}
+                              </p>
                             }
-                          </div>
-                          <span class="dev-dash__muted">{{
-                            pluralKey(
-                              'DEVELOPER_DASHBOARD.REPORTS.REPLIES',
-                              row.comment_count,
-                              lang()
-                            ) | translate: { count: row.comment_count }
-                          }}</span>
-                          @if (row.description) {
-                            <p class="dev-dash__summary" dir="auto" data-test="report-summary">
-                              {{ row.description }}
-                            </p>
-                          }
-                        </li>
-                      }
-                    </ul>
-                  } @else {
-                    <p class="dev-dash__empty">
-                      {{ 'DEVELOPER_DASHBOARD.REPORTS.EMPTY' | translate }}
-                    </p>
-                  }
-                </section>
+                          </li>
+                        }
+                      </ul>
+                    } @else {
+                      <p class="dev-dash__empty">
+                        {{ 'DEVELOPER_DASHBOARD.REPORTS.EMPTY' | translate }}
+                      </p>
+                    }
+                  </section>
+                </div>
+              </section>
 
-                <section class="dev-dash__card" data-test="keys">
-                  <div class="dev-dash__card-head">
-                    <h2 class="dev-dash__h2">{{ 'DEVELOPER_DASHBOARD.KEYS.TITLE' | translate }}</h2>
-                    <a class="dev-dash__link" routerLink="/account/api-keys">{{
-                      'DEVELOPER_DASHBOARD.KEYS.MANAGE' | translate
-                    }}</a>
-                  </div>
-                  @if (activeKeys().length) {
-                    <ul class="dev-dash__list">
-                      @for (key of activeKeys(); track key.id) {
-                        <li class="dev-dash__row">
-                          <span class="dev-dash__key-name">{{ key.name }}</span>
-                          <span class="dev-dash__muted">
-                            @if (key.lastUsedAt) {
-                              {{
-                                'DEVELOPER_DASHBOARD.KEYS.LAST_USED'
-                                  | translate: { when: key.lastUsedAt | relativeTime: lang() }
-                              }}
-                            } @else {
-                              {{ 'DEVELOPER_DASHBOARD.KEYS.NEVER_USED' | translate }}
-                            }
-                            ·
-                            @if (key.expired) {
+              <section class="dev-dash__section" aria-labelledby="dev-dash-developer">
+                <h2 class="dev-dash__section-title" id="dev-dash-developer">
+                  {{ 'DEVELOPER_DASHBOARD.SECTIONS.DEVELOPER' | translate }}
+                </h2>
+                <div class="dev-dash__columns">
+                  <section
+                    class="dev-dash__card"
+                    [class.dev-dash__card--wide]="!agentsAvailable()"
+                    data-test="keys"
+                  >
+                    <div class="dev-dash__card-head">
+                      <h3 class="dev-dash__card-title">
+                        {{ 'DEVELOPER_DASHBOARD.KEYS.TITLE' | translate }}
+                      </h3>
+                      <a class="dev-dash__link" routerLink="/account/api-keys">{{
+                        'DEVELOPER_DASHBOARD.KEYS.MANAGE' | translate
+                      }}</a>
+                    </div>
+                    @if (shownKeys().length) {
+                      <ul class="dev-dash__list">
+                        @for (key of shownKeys(); track key.id) {
+                          <li class="dev-dash__row" data-test="key">
+                            <div class="dev-dash__row-main">
+                              <span class="dev-dash__key-name">{{ key.name }}</span>
                               <span
-                                class="dev-dash__status dev-dash__status--danger"
-                                data-test="key-expired"
+                                class="dev-dash__status"
+                                [class.dev-dash__status--success]="key.status === 'active'"
+                                [class.dev-dash__status--warning]="key.status === 'expiring'"
+                                [class.dev-dash__status--danger]="key.status === 'expired'"
+                                [attr.data-test]="'key-' + key.status"
                               >
                                 <span class="dev-dash__dot" aria-hidden="true"></span>
+                                {{ 'DEVELOPER_DASHBOARD.KEYS.STATUS.' + key.status | translate }}
+                              </span>
+                            </div>
+                            <span class="dev-dash__muted">
+                              @if (key.lastUsedAt) {
+                                {{
+                                  'DEVELOPER_DASHBOARD.KEYS.LAST_USED'
+                                    | translate: { when: key.lastUsedAt | relativeTime: lang() }
+                                }}
+                              } @else {
+                                {{ 'DEVELOPER_DASHBOARD.KEYS.NEVER_USED' | translate }}
+                              }
+                              ·
+                              @if (key.status === 'expired') {
                                 {{
                                   'DEVELOPER_DASHBOARD.KEYS.EXPIRED'
                                     | translate: { when: key.expiresAt | relativeTime: lang() }
                                 }}
-                              </span>
-                            } @else if (key.expiresAt) {
-                              {{
-                                'DEVELOPER_DASHBOARD.KEYS.EXPIRES'
-                                  | translate: { when: key.expiresAt | relativeTime: lang() }
-                              }}
-                            } @else {
-                              {{ 'DEVELOPER_DASHBOARD.KEYS.NO_EXPIRY' | translate }}
-                            }
-                          </span>
-                        </li>
+                              } @else if (key.expiresAt) {
+                                {{
+                                  'DEVELOPER_DASHBOARD.KEYS.EXPIRES'
+                                    | translate: { when: key.expiresAt | relativeTime: lang() }
+                                }}
+                              } @else {
+                                {{ 'DEVELOPER_DASHBOARD.KEYS.NO_EXPIRY' | translate }}
+                              }
+                            </span>
+                          </li>
+                        }
+                      </ul>
+                      @if (hiddenKeyCount() > 0) {
+                        <p class="dev-dash__muted" data-test="keys-more">
+                          {{
+                            pluralKey('DEVELOPER_DASHBOARD.KEYS.MORE', hiddenKeyCount(), lang())
+                              | translate: { count: hiddenKeyCount() }
+                          }}
+                        </p>
                       }
-                    </ul>
-                  } @else {
-                    <p class="dev-dash__empty">
-                      {{ 'DEVELOPER_DASHBOARD.KEYS.EMPTY' | translate }}
-                      <a routerLink="/account/api-keys">{{
-                        'DEVELOPER_DASHBOARD.KEYS.EMPTY_ACTION' | translate
-                      }}</a>
-                    </p>
-                  }
-                </section>
+                      <div class="dev-dash__card-foot">
+                        <a nz-button routerLink="/account/api-keys" data-test="create-key">{{
+                          'DEVELOPER_DASHBOARD.KEYS.CREATE' | translate
+                        }}</a>
+                      </div>
+                    } @else {
+                      <p class="dev-dash__empty">
+                        {{ 'DEVELOPER_DASHBOARD.KEYS.EMPTY' | translate }}
+                        <a routerLink="/account/api-keys">{{
+                          'DEVELOPER_DASHBOARD.KEYS.EMPTY_ACTION' | translate
+                        }}</a>
+                      </p>
+                    }
+                  </section>
 
-                <section class="dev-dash__card" data-test="security">
-                  <h2 class="dev-dash__h2">
-                    {{ 'DEVELOPER_DASHBOARD.SECURITY.TITLE' | translate }}
-                  </h2>
-                  <p class="dev-dash__muted">
-                    {{ 'DEVELOPER_DASHBOARD.SECURITY.HINT' | translate }}
-                  </p>
-                  <ul class="dev-dash__list">
-                    <li class="dev-dash__row">
-                      <a routerLink="/account/2fa">{{
-                        'DEVELOPER_DASHBOARD.SECURITY.TWO_FACTOR' | translate
-                      }}</a>
-                    </li>
-                    <li class="dev-dash__row">
-                      <a routerLink="/account/sessions">{{
-                        'DEVELOPER_DASHBOARD.SECURITY.SESSIONS' | translate
-                      }}</a>
-                    </li>
-                  </ul>
-                </section>
-              </div>
+                  @if (agentsAvailable()) {
+                    <section class="dev-dash__card" data-test="agents">
+                      <h3 class="dev-dash__card-title">
+                        {{ 'DEVELOPER_DASHBOARD.AGENTS.TITLE' | translate }}
+                      </h3>
+                      <p class="dev-dash__muted dev-dash__card-hint">
+                        {{ 'DEVELOPER_DASHBOARD.AGENTS.HINT' | translate }}
+                      </p>
+                      <app-connected-apps (unavailable)="agentsAvailable.set(false)" />
+                    </section>
+                  }
+                </div>
+              </section>
+
+              <section class="dev-dash__section" aria-labelledby="dev-dash-security">
+                <h2 class="dev-dash__section-title" id="dev-dash-security">
+                  {{ 'DEVELOPER_DASHBOARD.SECTIONS.SECURITY' | translate }}
+                </h2>
+                <ul
+                  class="dev-dash__card dev-dash__settings"
+                  data-test="security"
+                  [attr.aria-label]="'DEVELOPER_DASHBOARD.SECURITY.LIST_ARIA' | translate"
+                >
+                  <li class="dev-dash__setting" data-test="security-password">
+                    <ng-icon
+                      class="dev-dash__setting-icon"
+                      name="lucideLockKeyhole"
+                      aria-hidden="true"
+                    />
+                    <div class="dev-dash__setting-body">
+                      <h3 class="dev-dash__setting-title">
+                        {{ 'DEVELOPER_DASHBOARD.SECURITY.PASSWORD' | translate }}
+                      </h3>
+                      <p class="dev-dash__muted">
+                        {{ 'DEVELOPER_DASHBOARD.SECURITY.PASSWORD_HINT' | translate }}
+                      </p>
+                      <button
+                        type="button"
+                        class="dev-dash__text-button"
+                        data-test="reset-password"
+                        (click)="resetPassword()"
+                      >
+                        {{ 'DEVELOPER_DASHBOARD.SECURITY.FORGOT' | translate }}
+                      </button>
+                    </div>
+                    <a nz-button routerLink="/account/password/change">{{
+                      'AUTH.PROFILE.LINK_PASSWORD' | translate
+                    }}</a>
+                  </li>
+
+                  <li class="dev-dash__setting" data-test="security-2fa">
+                    <ng-icon
+                      class="dev-dash__setting-icon"
+                      name="lucideShieldCheck"
+                      aria-hidden="true"
+                    />
+                    <div class="dev-dash__setting-body">
+                      <h3 class="dev-dash__setting-title">
+                        {{ 'DEVELOPER_DASHBOARD.SECURITY.TWO_FACTOR' | translate }}
+                        @if (twoFactor(); as mfa) {
+                          <span
+                            class="dev-dash__status"
+                            [class.dev-dash__status--success]="mfa.on"
+                            [class.dev-dash__status--warning]="!mfa.on"
+                            data-test="2fa-status"
+                          >
+                            <span class="dev-dash__dot" aria-hidden="true"></span>
+                            {{
+                              (mfa.on
+                                ? 'DEVELOPER_DASHBOARD.SECURITY.ON'
+                                : 'DEVELOPER_DASHBOARD.SECURITY.OFF'
+                              ) | translate
+                            }}
+                          </span>
+                        }
+                      </h3>
+                      <p class="dev-dash__muted">
+                        {{ 'DEVELOPER_DASHBOARD.SECURITY.TWO_FACTOR_HINT' | translate }}
+                      </p>
+                    </div>
+                    <a nz-button routerLink="/account/2fa" data-test="2fa-action">{{
+                      (twoFactor()?.on === false
+                        ? 'DEVELOPER_DASHBOARD.SECURITY.SET_UP'
+                        : 'DEVELOPER_DASHBOARD.SECURITY.MANAGE'
+                      ) | translate
+                    }}</a>
+                  </li>
+
+                  <li class="dev-dash__setting" data-test="security-passkeys">
+                    <ng-icon
+                      class="dev-dash__setting-icon"
+                      name="lucideFingerprint"
+                      aria-hidden="true"
+                    />
+                    <div class="dev-dash__setting-body">
+                      <h3 class="dev-dash__setting-title">
+                        {{ 'DEVELOPER_DASHBOARD.SECURITY.PASSKEYS' | translate }}
+                      </h3>
+                      <p class="dev-dash__muted" data-test="passkeys-status">
+                        @if (twoFactor()?.passkeys) {
+                          {{
+                            pluralKey(
+                              'DEVELOPER_DASHBOARD.SECURITY.PASSKEYS_COUNT',
+                              twoFactor()!.passkeys,
+                              lang()
+                            ) | translate: { count: count(twoFactor()!.passkeys, lang()) }
+                          }}
+                        } @else {
+                          {{ 'DEVELOPER_DASHBOARD.SECURITY.PASSKEYS_HINT' | translate }}
+                        }
+                      </p>
+                    </div>
+                    <a nz-button routerLink="/account/2fa/webauthn">{{
+                      (twoFactor()?.passkeys === 0
+                        ? 'DEVELOPER_DASHBOARD.SECURITY.ADD'
+                        : 'DEVELOPER_DASHBOARD.SECURITY.MANAGE'
+                      ) | translate
+                    }}</a>
+                  </li>
+
+                  <li class="dev-dash__setting" data-test="security-sessions">
+                    <ng-icon
+                      class="dev-dash__setting-icon"
+                      name="lucideMonitorSmartphone"
+                      aria-hidden="true"
+                    />
+                    <div class="dev-dash__setting-body">
+                      <h3 class="dev-dash__setting-title">
+                        {{ 'DEVELOPER_DASHBOARD.SECURITY.SESSIONS' | translate }}
+                      </h3>
+                      <p class="dev-dash__muted" data-test="sessions-status">
+                        @if (sessionCount() !== null) {
+                          {{
+                            pluralKey(
+                              'DEVELOPER_DASHBOARD.SECURITY.SESSIONS_COUNT',
+                              sessionCount()!,
+                              lang()
+                            ) | translate: { count: count(sessionCount()!, lang()) }
+                          }}
+                        } @else {
+                          {{ 'DEVELOPER_DASHBOARD.SECURITY.SESSIONS_HINT' | translate }}
+                        }
+                      </p>
+                    </div>
+                    <a nz-button routerLink="/account/sessions">{{
+                      'DEVELOPER_DASHBOARD.SECURITY.MANAGE' | translate
+                    }}</a>
+                  </li>
+
+                  <li class="dev-dash__setting" data-test="security-providers">
+                    <ng-icon class="dev-dash__setting-icon" name="lucideLink" aria-hidden="true" />
+                    <div class="dev-dash__setting-body">
+                      <h3 class="dev-dash__setting-title">
+                        {{ 'DEVELOPER_DASHBOARD.SECURITY.SIGN_IN_METHODS' | translate }}
+                      </h3>
+                      <p class="dev-dash__muted">
+                        {{ 'DEVELOPER_DASHBOARD.SECURITY.SIGN_IN_METHODS_HINT' | translate }}
+                      </p>
+                    </div>
+                    <a nz-button routerLink="/account/providers">{{
+                      'DEVELOPER_DASHBOARD.SECURITY.MANAGE' | translate
+                    }}</a>
+                  </li>
+
+                  <li class="dev-dash__setting" data-test="security-emails">
+                    <ng-icon class="dev-dash__setting-icon" name="lucideMail" aria-hidden="true" />
+                    <div class="dev-dash__setting-body">
+                      <h3 class="dev-dash__setting-title">
+                        {{ 'DEVELOPER_DASHBOARD.SECURITY.EMAILS' | translate }}
+                      </h3>
+                      <p class="dev-dash__muted">
+                        {{ 'DEVELOPER_DASHBOARD.SECURITY.EMAILS_HINT' | translate }}
+                      </p>
+                    </div>
+                    <a nz-button routerLink="/account/email">{{
+                      'DEVELOPER_DASHBOARD.SECURITY.MANAGE' | translate
+                    }}</a>
+                  </li>
+                </ul>
+              </section>
             </div>
           </ng-template>
         </nz-tab>
