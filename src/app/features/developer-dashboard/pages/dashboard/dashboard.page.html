@@ -303,7 +303,9 @@
         <section class="dev-dash__card" data-test="failed">
           <div class="dev-dash__card-head">
             <h2 class="dev-dash__h2">{{ 'DEVELOPER_DASHBOARD.FAILED.TITLE' | translate }}</h2>
-            <span class="dev-dash__total">{{ d.failed_requests.total }}</span>
+            <span class="dev-dash__total" data-test="failed-total">{{
+              count(d.failed_requests.total, lang())
+            }}</span>
           </div>
           <p class="dev-dash__muted">{{ 'DEVELOPER_DASHBOARD.FAILED.HINT' | translate }}</p>
           @if (d.failed_requests.top.length) {
@@ -328,7 +330,7 @@
                     </span>
                   </div>
                   <span class="dev-dash__muted">
-                    {{ row.count }} ·
+                    {{ count(row.count, lang()) }} ·
                     {{
                       'DEVELOPER_DASHBOARD.FAILED.LAST_SEEN'
                         | translate: { when: row.last_seen_at | relativeTime: lang() }
