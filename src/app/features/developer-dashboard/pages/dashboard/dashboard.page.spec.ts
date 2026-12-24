@@ -1,0 +1,214 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { of, throwError } from 'rxjs';
+import { AuthService } from '../../../../core/auth/services/auth.service';
+import { UsageApiService } from '../../../usage/services/usage-api.service';
+import { DeveloperDashboard } from '../../models/developer-dashboard.models';
+import { DeveloperDashboardApiService } from '../../services/developer-dashboard-api.service';
+import { DeveloperDashboardPage } from './dashboard.page';
+
+function emptyDashboard(): DeveloperDashboard {
+  return {
+    counts: { assets_with_access: 0, pending_requests: 0, open_reports: 0, active_keys: 0 },
+    checklist: {
+      profile_completed: false,
+      has_api_key: false,
+      has_access: false,
+      made_api_call: false,
+      installed_with_cli: false,
+    },
+    attention: [],
+    recent_access: [],
+    recent_reports: [],
+    keys: [],
+    failed_requests: { total: 0, top: [] },
+  };
+}
+
+const ALL_DONE = {
+  profile_completed: true,
+  has_api_key: true,
+  has_access: true,
+  made_api_call: true,
+  installed_with_cli: true,
+};
+
+describe('DeveloperDashboardPage', () => {
+  let fixture: ComponentFixture<DeveloperDashboardPage>;
+  let dashboard: jasmine.Spy;
+  let summary: jasmine.Spy;
+  let timeseries: jasmine.Spy;
+
+  function render(data: DeveloperDashboard): HTMLElement {
+    dashboard.and.returnValue(of(data));
+    fixture = TestBed.createComponent(DeveloperDashboardPage);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function links(root: HTMLElement): string[] {
+    return Array.from(root.querySelectorAll('a')).map((a) => a.getAttribute('href') ?? '');
+  }
+
+  beforeEach(async () => {
+    dashboard = jasmine.createSpy('dashboard');
+    summary = jasmine
+      .createSpy('summary')
+      .and.returnValue(
+        of({ metrics: { api_calls: { value: 12430, previous: 11500, change: 0.08 } } })
+      );
+    timeseries = jasmine.createSpy('timeseries').and.returnValue(
+      of({
+        metric: 'api_calls',
+        granularity: 'day',
+        partial_buckets: [],
+        series: [{ key: 'all', label: null, points: [{ t: '2026-12-23', value: 0 }] }],
+        previous: null,
+        data_updated_at: null,
+      })
+    );
+
+    await TestBed.configureTestingModule({
+      imports: [DeveloperDashboardPage, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([]),
+        { provide: DeveloperDashboardApiService, useValue: { dashboard } },
+        { provide: UsageApiService, useValue: { summary, timeseries } },
+        { provide: AuthService, useValue: { currentUser: signal({ name: 'Abdullah' }) } },
+      ],
+    }).compileComponents();
+    TestBed.inject(TranslateService).use('en');
+  });
+
+  it('loads the last 30 days of API calls for the developer', () => {
+    render(emptyDashboard());
+    const [scope, filters] = summary.calls.mostRecent().args;
+    expect(scope).toBe('developer');
+    const days = (Date.parse(filters.end_date) - Date.parse(filters.start_date)) / 86_400_000 + 1;
+    expect(days).toBe(30);
+    expect(timeseries).toHaveBeenCalledWith('developer', filters, {
+      metric: 'api_calls',
+      granularity: 'day',
+    });
+  });
+
+  it('renders each attention item with its action link', () => {
+    const root = render({
+      ...emptyDashboard(),
+      checklist: ALL_DONE,
+      attention: [
+        {
+          type: 'access_rejected',
+          created_at: '2026-12-20T10:00:00Z',
+          asset: { id: 4, name: 'Mushaf Madinah' },
+          rejection_reason: 'Commercial use is not allowed',
+        },
+        { type: 'report_reply', created_at: '2026-12-20T10:00:00Z', report_id: 9 },
+        {
+          type: 'key_expiring',
+          created_at: '2026-12-20T10:00:00Z',
+          key: { id: 'k', name: 'prod-app' },
+          expires_at: '2026-12-29T10:00:00Z',
+        },
+        {
+          type: 'asset_updated',
+          created_at: '2026-12-20T10:00:00Z',
+          asset: { id: 7, name: 'Tafsir' },
+          version_name: '2.1',
+        },
+      ],
+    });
+    const section = root.querySelector('[data-test="attention"]') as HTMLElement;
+    expect(section).not.toBeNull();
+    expect(section.querySelectorAll('li').length).toBe(4);
+    expect(section.textContent).toContain('Commercial use is not allowed');
+    expect(links(section)).toEqual([
+      '/account/access?status=rejected',
+      '/account/reports/9',
+      '/account/api-keys',
+      '/gallery/asset/7',
+    ]);
+  });
+
+  it('hides the attention section when nothing needs attention', () => {
+    const root = render(emptyDashboard());
+    expect(root.querySelector('[data-test="attention"]')).toBeNull();
+  });
+
+  it('hides the checklist once every step is done', () => {
+    const root = render({ ...emptyDashboard(), checklist: ALL_DONE });
+    expect(root.querySelector('[data-test="checklist"]')).toBeNull();
+  });
+
+  it('links every unfinished checklist step to where to do it', () => {
+    const root = render({
+      ...emptyDashboard(),
+      checklist: { ...ALL_DONE, has_api_key: false, installed_with_cli: false },
+    });
+    const checklist = root.querySelector('[data-test="checklist"]') as HTMLElement;
+    expect(checklist.querySelectorAll('li').length).toBe(5);
+    expect(links(checklist)).toEqual(['/account/api-keys', '/for-developers#try']);
+  });
+
+  it('teaches a brand-new user what to do next', () => {
+    const root = render(emptyDashboard());
+    const text = root.textContent ?? '';
+    expect(text).toContain('DEVELOPER_DASHBOARD.ACCESS.EMPTY');
+    expect(text).toContain('DEVELOPER_DASHBOARD.REPORTS.EMPTY');
+    expect(text).toContain('DEVELOPER_DASHBOARD.KEYS.EMPTY');
+    expect(text).toContain('DEVELOPER_DASHBOARD.FAILED.EMPTY');
+    const hrefs = links(root.querySelector('[data-test="access"]') as HTMLElement);
+    expect(hrefs).toContain('/gallery');
+    expect(links(root.querySelector('[data-test="keys"]') as HTMLElement)).toContain(
+      '/account/api-keys'
+    );
+  });
+
+  it('shows the tiles from the counts and the 30-day API calls with their change', () => {
+    const root = render({
+      ...emptyDashboard(),
+      counts: { assets_with_access: 6, pending_requests: 1, open_reports: 2, active_keys: 2 },
+    });
+    const tiles = root.querySelector('[data-test="tiles"]')?.textContent ?? '';
+    expect(tiles).toContain('12,430');
+    expect(tiles).toContain('+8%');
+    expect(tiles).toContain('6');
+  });
+
+  it('lists the active keys with their last use', () => {
+    const root = render({
+      ...emptyDashboard(),
+      keys: [
+        { id: '1', name: 'prod-app', maskedKey: 'm', isRevoked: false },
+        { id: '2', name: 'old', maskedKey: 'm', isRevoked: true },
+      ],
+    });
+    const keys = root.querySelector('[data-test="keys"]')?.textContent ?? '';
+    expect(keys).toContain('prod-app');
+    expect(keys).toContain('DEVELOPER_DASHBOARD.KEYS.NEVER_USED');
+    expect(keys).not.toContain('old');
+  });
+
+  it('shows the backend message once and retries', () => {
+    dashboard.and.returnValue(
+      throwError(
+        () => new HttpErrorResponse({ status: 500, error: { message: 'The dashboard is down' } })
+      )
+    );
+    fixture = TestBed.createComponent(DeveloperDashboardPage);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const text = root.textContent ?? '';
+    expect(text.split('The dashboard is down').length - 1).toBe(1);
+    expect(root.querySelector('[data-test="tiles"]')).toBeNull();
+
+    dashboard.and.returnValue(of(emptyDashboard()));
+    (root.querySelector('[data-test="retry"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(root.querySelector('[data-test="tiles"]')).not.toBeNull();
+    expect(dashboard).toHaveBeenCalledTimes(2);
+  });
+});

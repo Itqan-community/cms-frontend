@@ -90,6 +90,15 @@ export const accountAuthRoutes: Routes = [
     data: H,
   },
   {
+    path: 'account',
+    pathMatch: 'full',
+    loadComponent: () =>
+      import('../../features/developer-dashboard/pages/dashboard/dashboard.page').then(
+        (m) => m.DeveloperDashboardPage
+      ),
+    canActivate: [authGuard],
+  },
+  {
     path: 'account/profile',
     loadComponent: () => import('./pages/profile/profile.page').then((m) => m.AccountProfilePage),
     canActivate: [authGuard],

@@ -4255,5 +4255,122 @@
     "AUDIO_QUALITY": "جودة الصوت",
     "KBPS": "{{kbps}} ك.ب/ث",
     "OPTIONS_FAILED": "تعذّر تحميل خيارات الرواية والقراءة."
+  },
+  "DEVELOPER_DASHBOARD": {
+    "TITLE": "لوحة المطوّر",
+    "GREETING": "مرحبًا بعودتك يا {{name}}",
+    "GREETING_NO_NAME": "مرحبًا بعودتك",
+    "BROWSE_ASSETS": "تصفّح الأصول",
+    "CREATE_KEY": "أنشئ مفتاح API",
+    "LOAD_ERROR": "تعذّر تحميل لوحتك.",
+    "RETRY": "أعد المحاولة",
+    "VIEW_ALL": "اعرض الكل",
+    "ATTENTION": {
+      "TITLE": "بحاجة إلى انتباهك",
+      "access_rejected": {
+        "LABEL": "مرفوض",
+        "TEXT": "طلبك للوصول إلى {{asset}}",
+        "TEXT_NO_ASSET": "أحد طلبات الوصول الخاصة بك",
+        "ACTION": "اعرض الطلب"
+      },
+      "report_reply": {
+        "LABEL": "رد جديد",
+        "TEXT": "على بلاغك عن {{asset}}",
+        "TEXT_NO_ASSET": "على أحد بلاغاتك",
+        "ACTION": "افتح البلاغ"
+      },
+      "key_expiring": {
+        "LABEL": "ينتهي قريبًا",
+        "TEXT": "ينتهي المفتاح \"{{name}}\" {{when}}",
+        "TEXT_NO_ASSET": "ينتهي المفتاح \"{{name}}\" {{when}}",
+        "ACTION": "أدر المفاتيح"
+      },
+      "key_expired": {
+        "LABEL": "منتهٍ",
+        "TEXT": "انتهى المفتاح \"{{name}}\" {{when}}",
+        "TEXT_NO_ASSET": "انتهى المفتاح \"{{name}}\" {{when}}",
+        "ACTION": "أدر المفاتيح"
+      },
+      "asset_updated": {
+        "LABEL": "إصدار جديد",
+        "TEXT": "صدر إصدار جديد من {{asset}}: {{version}}",
+        "TEXT_NO_ASSET": "صدر إصدار جديد من أصل تستخدمه: {{version}}",
+        "ACTION": "اعرض الأصل"
+      }
+    },
+    "CHECKLIST": {
+      "TITLE": "ابدأ من هنا",
+      "PROGRESS": "أُنجز {{done}} من {{total}}",
+      "DONE": "منجز",
+      "profile_completed": "أكمل ملفك الشخصي",
+      "has_api_key": "أنشئ مفتاح API",
+      "has_access": "احصل على وصول إلى أصل",
+      "made_api_call": "نفّذ أول طلب API",
+      "installed_with_cli": "ثبّت أصلًا باستخدام quran-pm"
+    },
+    "TILES": {
+      "CALLS": "الطلبات، آخر 30 يومًا",
+      "ASSETS": "الأصول المتاحة لك",
+      "PENDING": "طلبات قيد الانتظار",
+      "REPORTS": "بلاغات مفتوحة"
+    },
+    "ACCESS_STATUS": {
+      "pending": "قيد الانتظار",
+      "approved": "مقبول",
+      "rejected": "مرفوض"
+    },
+    "REPORT_STATUS": {
+      "pending": "قيد الانتظار",
+      "under_review": "قيد المراجعة",
+      "resolved": "تم الحل",
+      "dismissed": "مرفوض"
+    },
+    "ACCESS": {
+      "TITLE": "وصولي",
+      "NEW_VERSION": "إصدار جديد {{version}}",
+      "EMPTY": "لم تطلب الوصول إلى أي أصل بعد.",
+      "EMPTY_ACTION": "تصفّح الكتالوج"
+    },
+    "REPORTS": {
+      "TITLE": "بلاغاتي",
+      "NEW_REPLY": "رد جديد",
+      "REPLIES": {
+        "zero": "لا ردود",
+        "one": "رد واحد",
+        "two": "ردّان",
+        "few": "{{count}} ردود",
+        "many": "{{count}} ردًا",
+        "other": "{{count}} رد"
+      },
+      "EMPTY": "لا توجد بلاغات بعد. للإبلاغ عن مشكلة، افتح صفحة الأصل واختر \"الإبلاغ عن مشكلة\"."
+    },
+    "KEYS": {
+      "TITLE": "مفاتيح API",
+      "MANAGE": "أدر المفاتيح",
+      "LAST_USED": "آخر استخدام {{when}}",
+      "NEVER_USED": "لم يُستخدم بعد",
+      "EXPIRES": "ينتهي {{when}}",
+      "NO_EXPIRY": "بلا تاريخ انتهاء",
+      "EMPTY": "ليس لديك مفاتيح API بعد.",
+      "EMPTY_ACTION": "أنشئ مفتاحًا"
+    },
+    "USAGE": {
+      "TITLE": "الاستخدام، آخر 30 يومًا",
+      "FULL_REPORT": "التقرير الكامل"
+    },
+    "FAILED": {
+      "TITLE": "الطلبات الفاشلة، آخر 7 أيام",
+      "HINT": "يشمل العدد الطلبات المرسلة بمفاتيح API الخاصة بك.",
+      "client_error": "خطأ من العميل (4xx)",
+      "server_error": "خطأ من الخادم (5xx)",
+      "LAST_SEEN": "آخر ظهور {{when}}",
+      "EMPTY": "لا توجد طلبات فاشلة في آخر 7 أيام."
+    },
+    "SECURITY": {
+      "TITLE": "أمان الحساب",
+      "HINT": "احمِ الحساب الذي يملك مفاتيح API الخاصة بك.",
+      "TWO_FACTOR": "التحقق بخطوتين",
+      "SESSIONS": "الجلسات النشطة"
+    }
   }
 }

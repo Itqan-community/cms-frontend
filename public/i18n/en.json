@@ -4255,5 +4255,118 @@
     "AUDIO_QUALITY": "Audio quality",
     "KBPS": "{{kbps}} kbps",
     "OPTIONS_FAILED": "Could not load the riwayah and qiraah filters."
+  },
+  "DEVELOPER_DASHBOARD": {
+    "TITLE": "Developer dashboard",
+    "GREETING": "Welcome back, {{name}}",
+    "GREETING_NO_NAME": "Welcome back",
+    "BROWSE_ASSETS": "Browse assets",
+    "CREATE_KEY": "Create API key",
+    "LOAD_ERROR": "Could not load your dashboard.",
+    "RETRY": "Try again",
+    "VIEW_ALL": "View all",
+    "ATTENTION": {
+      "TITLE": "Needs your attention",
+      "access_rejected": {
+        "LABEL": "Rejected",
+        "TEXT": "Your request for {{asset}}",
+        "TEXT_NO_ASSET": "One of your access requests",
+        "ACTION": "See request"
+      },
+      "report_reply": {
+        "LABEL": "New reply",
+        "TEXT": "On your report for {{asset}}",
+        "TEXT_NO_ASSET": "On one of your reports",
+        "ACTION": "Open report"
+      },
+      "key_expiring": {
+        "LABEL": "Expires soon",
+        "TEXT": "Key \"{{name}}\" expires {{when}}",
+        "TEXT_NO_ASSET": "Key \"{{name}}\" expires {{when}}",
+        "ACTION": "Manage keys"
+      },
+      "key_expired": {
+        "LABEL": "Expired",
+        "TEXT": "Key \"{{name}}\" expired {{when}}",
+        "TEXT_NO_ASSET": "Key \"{{name}}\" expired {{when}}",
+        "ACTION": "Manage keys"
+      },
+      "asset_updated": {
+        "LABEL": "New version",
+        "TEXT": "{{asset}} has a new version {{version}}",
+        "TEXT_NO_ASSET": "An asset you use has a new version {{version}}",
+        "ACTION": "See asset"
+      }
+    },
+    "CHECKLIST": {
+      "TITLE": "Get started",
+      "PROGRESS": "{{done}} of {{total}} done",
+      "DONE": "Done",
+      "profile_completed": "Complete your profile",
+      "has_api_key": "Create an API key",
+      "has_access": "Get access to an asset",
+      "made_api_call": "Make your first API call",
+      "installed_with_cli": "Install an asset with quran-pm"
+    },
+    "TILES": {
+      "CALLS": "Calls, last 30 days",
+      "ASSETS": "Assets you can use",
+      "PENDING": "Pending requests",
+      "REPORTS": "Open reports"
+    },
+    "ACCESS_STATUS": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
+    "REPORT_STATUS": {
+      "pending": "Pending",
+      "under_review": "Under review",
+      "resolved": "Resolved",
+      "dismissed": "Dismissed"
+    },
+    "ACCESS": {
+      "TITLE": "My access",
+      "NEW_VERSION": "New version {{version}}",
+      "EMPTY": "You have not requested access to any asset yet.",
+      "EMPTY_ACTION": "Browse the catalog"
+    },
+    "REPORTS": {
+      "TITLE": "My reports",
+      "NEW_REPLY": "New reply",
+      "REPLIES": {
+        "one": "{{count}} reply",
+        "other": "{{count}} replies"
+      },
+      "EMPTY": "No reports yet. To report a problem, open the asset's page and choose \"Report an issue\"."
+    },
+    "KEYS": {
+      "TITLE": "API keys",
+      "MANAGE": "Manage",
+      "LAST_USED": "Last used {{when}}",
+      "NEVER_USED": "Never used",
+      "EXPIRES": "Expires {{when}}",
+      "NO_EXPIRY": "No expiry",
+      "EMPTY": "You have no API keys yet.",
+      "EMPTY_ACTION": "Create a key"
+    },
+    "USAGE": {
+      "TITLE": "Usage, last 30 days",
+      "FULL_REPORT": "Full report"
+    },
+    "FAILED": {
+      "TITLE": "Failed requests, last 7 days",
+      "HINT": "Counts requests made with your API keys.",
+      "client_error": "Client error (4xx)",
+      "server_error": "Server error (5xx)",
+      "LAST_SEEN": "last seen {{when}}",
+      "EMPTY": "No failed requests in the last 7 days."
+    },
+    "SECURITY": {
+      "TITLE": "Account security",
+      "HINT": "Protect the account that owns your API keys.",
+      "TWO_FACTOR": "Two-factor authentication",
+      "SESSIONS": "Active sessions"
+    }
   }
 }

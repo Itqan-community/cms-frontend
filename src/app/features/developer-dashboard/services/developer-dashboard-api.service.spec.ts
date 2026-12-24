@@ -25,13 +25,24 @@ describe('DeveloperDashboardApiService', () => {
     service.dashboard().subscribe((d) => (result = d));
     const req = http.expectOne(`${base}/dashboard/`);
     expect(req.request.method).toBe('GET');
+    expect(req.request.context.get(CALLER_SHOWS_ERRORS)).toBeTrue();
     req.flush({
       counts: {},
-      keys: [{ id: 'k1', name: 'CI', is_revoked: false, last_used_at: '2026-12-20T10:00:00Z' }],
+      keys: [
+        {
+          id: 'k1',
+          name: 'CI',
+          is_revoked: false,
+          last_used_at: '2026-12-20T10:00:00Z',
+          expiry_date: '2027-01-05T00:00:00Z',
+        },
+      ],
     });
-    const keys = (result as { keys: { id: string; lastUsedAt?: string }[] }).keys;
+    const keys = (result as { keys: { id: string; lastUsedAt?: string; expiresAt?: string }[] })
+      .keys;
     expect(keys.length).toBe(1);
     expect(keys[0].lastUsedAt).toBe('2026-12-20T10:00:00Z');
+    expect(keys[0].expiresAt).toBe('2027-01-05T00:00:00Z');
   });
 
   it('access sends the status and paging params', () => {
