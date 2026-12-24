@@ -316,7 +316,12 @@ describe('UsageDashboardComponent', () => {
                 { key: 'SA', label: null, value: 12, previous: null },
                 { key: 'EG', label: null, value: '<3', previous: null },
               ]
-            : [],
+            : params.by === 'asset'
+              ? [
+                  { key: '', label: null, value: 900, previous: null },
+                  { key: '4', label: 'Warsh', value: 7, previous: null },
+                ]
+              : [],
       })
     );
     fixture.componentRef.setInput('scope', 'developer');
@@ -327,12 +332,15 @@ describe('UsageDashboardComponent', () => {
       api.breakdown.calls.allArgs().find((args) => args[2].by === by)?.[2].metric;
     expect(metricFor('reciter')).toBe('plays');
     expect(metricFor('surah')).toBe('plays');
-    expect(metricFor('asset')).toBe('api_calls');
+    expect(metricFor('asset')).toBe('usage');
+    expect(metricFor('app')).toBe('api_calls');
     const views = fixture.componentInstance.panels();
     expect(views.length).toBe(9);
+    const asset = views.find((view) => view.panel.by === 'asset')!;
+    expect(asset.rows.map((row) => row.label)).toEqual(['Warsh']);
     const country = views.find((view) => view.panel.by === 'country')!;
     expect(country.rows.map((row) => row.value)).toEqual(['12', '<3']);
-    expect(views.filter((view) => !view.state.data?.items.length).length).toBe(8);
+    expect(views.filter((view) => !view.state.data?.items.length).length).toBe(7);
     expect(fixture.nativeElement.querySelectorAll('app-usage-chart').length).toBe(10);
   });
 

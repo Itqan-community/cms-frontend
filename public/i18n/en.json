@@ -3431,6 +3431,7 @@
       "riwayah": "By riwayah",
       "qiraah": "By qira'ah"
     },
+    "DEVELOPER_ASSET_PANEL": "Top assets (plays, downloads and installs)",
     "PANELS": {
       "channel": "Channels",
       "platform": "Platforms",
