@@ -346,7 +346,7 @@ describe('AuthService when a cached session has ended', () => {
       tokenChangedInAnotherTab(auth, 'old-token', null);
     }
 
-    it('keeps a public page in place, signed out', async () => {
+    it('keeps a public page in place, signed out, and says why', async () => {
       // Arrange
       const auth = TestBed.inject(AuthService);
       await open('/for-publishers');
@@ -358,6 +358,23 @@ describe('AuthService when a cached session has ended', () => {
       // Assert
       expect(router.url).toBe('/for-publishers');
       expect(auth.currentUser()).toBeNull();
+      expect(message.info).toHaveBeenCalledOnceWith('AUTH.SIGNED_OUT_IN_ANOTHER_TAB');
+      expect(message.warning).not.toHaveBeenCalled();
+    });
+
+    it('says nothing in a tab that was not signed in', async () => {
+      // Arrange — no login cached in this tab
+      localStorage.removeItem('user');
+      const auth = TestBed.inject(AuthService);
+      await open('/for-publishers');
+
+      // Act
+      signOutInAnotherTab(auth);
+      await new Promise((r) => setTimeout(r));
+
+      // Assert
+      expect(router.url).toBe('/for-publishers');
+      expect(message.info).not.toHaveBeenCalled();
     });
 
     it('sends a page that needs a login to sign in', async () => {
@@ -372,6 +389,8 @@ describe('AuthService when a cached session has ended', () => {
       // Assert
       expect(router.url).toBe('/account/login?next=%2Faccount%2Fprofile');
       expect(auth.currentUser()).toBeNull();
+      expect(message.info).toHaveBeenCalledOnceWith('AUTH.SIGNED_OUT_IN_ANOTHER_TAB');
+      expect(message.warning).not.toHaveBeenCalled();
     });
 
     it('stays on a page that needs a login when the other tab signed in again meanwhile', async () => {
@@ -405,6 +424,7 @@ describe('AuthService when a cached session has ended', () => {
       // Assert
       expect(auth.isLoggedIn()).toBeTrue();
       expect(router.url).toBe('/slow');
+      expect(message.info).not.toHaveBeenCalled();
     });
   });
 
