@@ -92,7 +92,7 @@ describe('DeveloperAccessPage', () => {
     });
   });
 
-  it('shows the reason and a request-again link on a rejected row', () => {
+  it('shows the reason and a view-asset link on a rejected row', () => {
     access.and.returnValue(
       of({
         results: [
@@ -107,7 +107,7 @@ describe('DeveloperAccessPage', () => {
     );
     const root = render();
     expect(root.querySelector('[data-test="reason"]')?.textContent).toContain('Licence unclear');
-    expect(root.querySelector('[data-test="request-again"]')?.getAttribute('href')).toBe(
+    expect(root.querySelector('[data-test="view-asset"]')?.getAttribute('href')).toBe(
       '/gallery/asset/7'
     );
     expect(root.querySelector('[data-test="how-to-get"]')).toBeNull();

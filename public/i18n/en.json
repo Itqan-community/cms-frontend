@@ -4342,7 +4342,7 @@
       "DECIDED": "Decided {{when}}",
       "REASON": "Reason for rejection",
       "NO_REASON": "No reason was given.",
-      "REQUEST_AGAIN": "Request again",
+      "VIEW_ASSET": "View asset",
       "LICENSE": "License: {{license}}",
       "HOW_TO_GET": "How to get it",
       "EXPIRED": "Expired"

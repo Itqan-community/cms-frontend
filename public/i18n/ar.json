@@ -4342,7 +4342,7 @@
       "DECIDED": "تم البت {{when}}",
       "REASON": "سبب الرفض",
       "NO_REASON": "لم يُذكر سبب.",
-      "REQUEST_AGAIN": "اطلب مجددًا",
+      "VIEW_ASSET": "عرض الأصل",
       "LICENSE": "الرخصة: {{license}}",
       "HOW_TO_GET": "طريقة الحصول عليه",
       "EXPIRED": "منتهٍ"
