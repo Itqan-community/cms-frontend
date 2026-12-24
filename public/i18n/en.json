@@ -4353,7 +4353,7 @@
         "one": "{{count}} reply",
         "other": "{{count}} replies"
       },
-      "EMPTY": "No reports yet. To report a problem, open the asset's page and choose \"Report an issue\"."
+      "EMPTY": "No reports yet. To report a problem, open the asset's page and choose \"Report issue\"."
     },
     "KEYS": {
       "TITLE": "API keys",
