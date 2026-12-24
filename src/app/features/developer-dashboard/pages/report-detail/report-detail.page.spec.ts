@@ -129,6 +129,18 @@ describe('DeveloperReportDetailPage', () => {
     expect(root.querySelector('[data-test="awaiting"]')).toBeNull();
   });
 
+  it('locks the reply box while sending so nothing typed meanwhile is lost', () => {
+    const pending = new Subject<unknown>();
+    reply.and.returnValue(pending);
+    const root = render();
+    const box = () => root.querySelector('[data-test="reply-box"]') as HTMLTextAreaElement;
+    expect(box().disabled).toBeFalse();
+    type(root, 'First');
+    send(root);
+    fixture.detectChanges();
+    expect(box().disabled).toBeTrue();
+  });
+
   it('does not send an empty reply and shows the 2000 character counter', () => {
     const root = render();
     expect((root.querySelector('[data-test="send"]') as HTMLButtonElement).disabled).toBeTrue();
