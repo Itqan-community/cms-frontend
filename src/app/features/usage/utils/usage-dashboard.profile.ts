@@ -186,7 +186,14 @@ export function dashboardProfile(
     return {
       ...base,
       showAppFilter: true,
-      headline: ['api_calls', 'plays', 'downloads', 'unique_end_users', 'unique_listeners'],
+      headline: [
+        'api_calls',
+        'plays',
+        'downloads',
+        'installs',
+        'unique_end_users',
+        'unique_listeners',
+      ],
       metrics: [
         'api_calls',
         'plays',
@@ -198,8 +205,19 @@ export function dashboardProfile(
         'unique_listeners',
       ],
       defaultMetric: 'api_calls',
-      splits: ['app', 'endpoint', 'country', 'platform'],
-      panels: [bar('app'), bar('endpoint'), bar('asset'), bar('country')],
+      splits: ['app', 'channel', 'platform', 'country', 'asset', 'endpoint'],
+      // Which assets, where, and how their users reach them; reciters and surahs count plays.
+      panels: [
+        bar('asset'),
+        bar('country'),
+        donut('channel'),
+        donut('platform'),
+        bar('app'),
+        bar('endpoint'),
+        { ...bar('reciter'), metric: 'plays' },
+        { ...bar('surah', 20), metric: 'plays' },
+        { by: 'hour_of_week', chart: 'heatmap', limit: 168 },
+      ],
     };
   }
   // Every channel at once; the recitations tab covers listening.

@@ -304,6 +304,38 @@ describe('UsageDashboardComponent', () => {
     ]);
   });
 
+  it('developer panels rank plays for reciters and surahs and survive empty or floored data', () => {
+    api.breakdown.and.callFake((_scope, _filters, params) =>
+      of({
+        ...BREAKDOWN,
+        metric: params.metric,
+        by: params.by,
+        items:
+          params.by === 'country'
+            ? [
+                { key: 'SA', label: null, value: 12, previous: null },
+                { key: 'EG', label: null, value: '<3', previous: null },
+              ]
+            : [],
+      })
+    );
+    fixture.componentRef.setInput('scope', 'developer');
+    fixture.componentRef.setInput('syncUrl', false);
+    fixture.detectChanges();
+
+    const metricFor = (by: string) =>
+      api.breakdown.calls.allArgs().find((args) => args[2].by === by)?.[2].metric;
+    expect(metricFor('reciter')).toBe('plays');
+    expect(metricFor('surah')).toBe('plays');
+    expect(metricFor('asset')).toBe('api_calls');
+    const views = fixture.componentInstance.panels();
+    expect(views.length).toBe(9);
+    const country = views.find((view) => view.panel.by === 'country')!;
+    expect(country.rows.map((row) => row.value)).toEqual(['12', '<3']);
+    expect(views.filter((view) => !view.state.data?.items.length).length).toBe(8);
+    expect(fixture.nativeElement.querySelectorAll('app-usage-chart').length).toBe(10);
+  });
+
   it('exports the CSV for the current filters', () => {
     fixture.detectChanges();
     spyOn(URL, 'createObjectURL').and.returnValue('blob:x');
