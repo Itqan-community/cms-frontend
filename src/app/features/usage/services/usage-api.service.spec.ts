@@ -60,6 +60,31 @@ describe('UsageApiService', () => {
     req.flush({});
   });
 
+  it('summary, timeseries and breakdown leave errors to the global toast by default', () => {
+    service.summary('developer', range).subscribe();
+    service.timeseries('developer', range, { metric: 'api_calls', granularity: 'day' }).subscribe();
+    service.breakdown('developer', range, { metric: 'api_calls', by: 'asset' }).subscribe();
+    for (const path of ['summary', 'timeseries', 'breakdown']) {
+      const req = http.expectOne((r) => r.url.endsWith(`/developers/usage/${path}/`));
+      expect(req.request.context.get(CALLER_SHOWS_ERRORS)).toBeFalse();
+      req.flush({});
+    }
+  });
+
+  it('summary, timeseries and breakdown can leave errors to the caller', () => {
+    const quiet = { callerShowsErrors: true };
+    service.summary('developer', range, quiet).subscribe();
+    service
+      .timeseries('developer', range, { metric: 'api_calls', granularity: 'day' }, quiet)
+      .subscribe();
+    service.breakdown('developer', range, { metric: 'api_calls', by: 'asset' }, quiet).subscribe();
+    for (const path of ['summary', 'timeseries', 'breakdown']) {
+      const req = http.expectOne((r) => r.url.endsWith(`/developers/usage/${path}/`));
+      expect(req.request.context.get(CALLER_SHOWS_ERRORS)).toBeTrue();
+      req.flush({});
+    }
+  });
+
   it('breakdown sends by, limit and tz', () => {
     service
       .breakdown('developer', range, { metric: 'api_calls', by: 'hour_of_week', tz: 'Asia/Riyadh' })

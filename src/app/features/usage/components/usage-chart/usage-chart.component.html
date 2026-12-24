@@ -21,7 +21,7 @@
     <nz-skeleton class="usage-chart__state" [nzActive]="true" [nzParagraph]="{ rows: 5 }" />
   } @else if (error()) {
     <div class="usage-chart__state usage-chart__error" role="alert">
-      <p>{{ 'USAGE.LOAD_ERROR' | translate }}</p>
+      <p>{{ errorMessage() || ('USAGE.LOAD_ERROR' | translate) }}</p>
       <button nz-button nzSize="small" (click)="retry.emit()">
         {{ 'USAGE.RETRY' | translate }}
       </button>

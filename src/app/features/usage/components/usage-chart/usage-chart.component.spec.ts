@@ -36,6 +36,14 @@ describe('UsageChartComponent', () => {
     expect(retried).toBeTrue();
   });
 
+  it('shows the error message the caller passes instead of the generic one', () => {
+    fixture.componentRef.setInput('error', true);
+    fixture.componentRef.setInput('errorMessage', 'Usage is down');
+    fixture.detectChanges();
+    expect(text()).toContain('Usage is down');
+    expect(text()).not.toContain('USAGE.LOAD_ERROR');
+  });
+
   it('shows the empty state', () => {
     fixture.componentRef.setInput('empty', true);
     fixture.detectChanges();
