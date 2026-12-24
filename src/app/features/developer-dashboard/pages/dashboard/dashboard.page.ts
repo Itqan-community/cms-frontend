@@ -15,7 +15,7 @@ import {
   UsageChartComponent,
   UsageTableRow,
 } from '../../../usage/components/usage-chart/usage-chart.component';
-import { MetricValue, UsageTimeseries } from '../../../usage/models/usage.models';
+import { MetricValue, UsageBreakdown, UsageTimeseries } from '../../../usage/models/usage.models';
 import { UsageApiService } from '../../../usage/services/usage-api.service';
 import { buildTrendOptions, formatPeriod } from '../../../usage/utils/usage-chart-options';
 import { formatChange, presetRange } from '../../../usage/utils/usage-filters.util';
@@ -33,8 +33,10 @@ type Tone = 'success' | 'warning' | 'danger' | 'info';
 
 interface ChecklistStep {
   key: keyof DeveloperChecklist;
-  /** An in-app route (with an optional fragment) or an external URL. */
-  link: { route: string; fragment?: string } | { href: string };
+  /** An in-app route (with an optional fragment), or `href` for an external URL. */
+  route?: string;
+  fragment?: string;
+  href?: string;
 }
 
 interface AttentionRow {
@@ -54,21 +56,34 @@ interface Tile {
   change: ReturnType<typeof formatChange>;
 }
 
-interface TrendState {
+/** A usage request: `error` holds the resolved backend message. */
+interface UsageState<T> {
   loading: boolean;
-  error: boolean;
-  data: UsageTimeseries | null;
+  error: string;
+  data: T | null;
+}
+
+interface TopAsset {
+  id: string | null;
+  label: string;
+  value: string;
 }
 
 const CHECKLIST: ChecklistStep[] = [
-  { key: 'profile_completed', link: { route: '/account/profile' } },
-  { key: 'has_api_key', link: { route: '/account/api-keys' } },
-  { key: 'has_access', link: { route: '/gallery' } },
-  { key: 'made_api_call', link: { href: environment.API_DOCS_URL } },
-  { key: 'installed_with_cli', link: { route: '/for-developers', fragment: 'try' } },
+  { key: 'profile_completed', route: '/account/profile' },
+  { key: 'has_api_key', route: '/account/api-keys' },
+  { key: 'has_access', route: '/gallery' },
+  { key: 'made_api_call', href: environment.API_DOCS_URL },
+  { key: 'installed_with_cli', route: '/for-developers', fragment: 'try' },
 ];
 
 const CHART_HEIGHT = 160;
+const TOP_ASSETS = 3;
+const QUIET = { callerShowsErrors: true };
+
+function loadingState<T>(): UsageState<T> {
+  return { loading: true, error: '', data: null };
+}
 
 /** `/account`: the signed-in developer's overview (access, reports, keys, usage, security). */
 @Component({
@@ -103,13 +118,16 @@ export class DeveloperDashboardPage implements OnInit {
   readonly data = signal<DeveloperDashboard | null>(null);
   /** API calls in the last 30 days; `null` until (or unless) the summary loads. */
   readonly calls = signal<MetricValue | null>(null);
-  readonly trend = signal<TrendState>({ loading: true, error: false, data: null });
+  readonly trend = signal<UsageState<UsageTimeseries>>(loadingState());
+  readonly topAssets = signal<UsageState<UsageBreakdown>>(loadingState());
 
   readonly userName = computed(() => this.auth.currentUser()?.name?.trim() ?? '');
 
   readonly checklist = computed(() => {
     const done = this.data()?.checklist;
-    return done ? CHECKLIST.map((step) => ({ ...step, done: done[step.key] })) : [];
+    return done
+      ? CHECKLIST.map((step) => ({ ...step, done: done[step.key], external: !!step.href }))
+      : [];
   });
   readonly checklistDone = computed(() => this.checklist().filter((step) => step.done).length);
   readonly showChecklist = computed(() => this.checklist().some((step) => !step.done));
@@ -168,6 +186,19 @@ export class DeveloperDashboardPage implements OnInit {
     }));
   });
 
+  readonly topAssetRows = computed<TopAsset[]>(() => {
+    const lang = this.lang();
+    return (this.topAssets().data?.items ?? []).map((item) => ({
+      id: item.key || null,
+      label: item.label || this.translate.instant('USAGE.UNKNOWN'),
+      // "<3" (privacy floor) is shown as the API sends it.
+      value:
+        typeof item.value === 'number'
+          ? new Intl.NumberFormat(locale(lang)).format(item.value)
+          : item.value,
+    }));
+  });
+
   readonly chartHeight = CHART_HEIGHT;
 
   ngOnInit(): void {
@@ -205,28 +236,43 @@ export class DeveloperDashboardPage implements OnInit {
   }
 
   /** The usage requests report their own failures (global toast + the chart's error state). */
+  /** Every usage request shows its own error here (no global toast); a failed summary shows "—". */
   loadUsage(): void {
     const filters = presetRange('30d');
+    const failed = (err: unknown) =>
+      resolveApiErrorMessage(err, { fallbackKey: 'USAGE.LOAD_ERROR' }, this.translate);
     this.calls.set(null);
-    this.trend.set({ loading: true, error: false, data: null });
+    this.trend.set(loadingState());
+    this.topAssets.set(loadingState());
     this.requests.add(
-      this.usageApi.summary('developer', filters).subscribe({
+      this.usageApi.summary('developer', filters, QUIET).subscribe({
         next: (summary) => this.calls.set(summary.metrics.api_calls ?? null),
         error: () => this.calls.set(null),
       })
     );
     this.requests.add(
       this.usageApi
-        .timeseries('developer', filters, { metric: 'api_calls', granularity: 'day' })
+        .timeseries('developer', filters, { metric: 'api_calls', granularity: 'day' }, QUIET)
         .subscribe({
-          next: (data) => this.trend.set({ loading: false, error: false, data }),
-          error: () => this.trend.set({ loading: false, error: true, data: null }),
+          next: (data) => this.trend.set({ loading: false, error: '', data }),
+          error: (err: unknown) =>
+            this.trend.set({ loading: false, error: failed(err), data: null }),
         })
     );
-  }
-
-  isExternal(link: ChecklistStep['link']): link is { href: string } {
-    return 'href' in link;
+    this.requests.add(
+      this.usageApi
+        .breakdown(
+          'developer',
+          filters,
+          { metric: 'api_calls', by: 'asset', limit: TOP_ASSETS },
+          QUIET
+        )
+        .subscribe({
+          next: (data) => this.topAssets.set({ loading: false, error: '', data }),
+          error: (err: unknown) =>
+            this.topAssets.set({ loading: false, error: failed(err), data: null }),
+        })
+    );
   }
 
   private attentionRow(item: AttentionItem, lang: string): AttentionRow {

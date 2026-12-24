@@ -82,12 +82,12 @@
                   <span class="sr-only">{{
                     'DEVELOPER_DASHBOARD.CHECKLIST.DONE' | translate
                   }}</span>
-                } @else if (isExternal(step.link)) {
-                  <a [href]="step.link.href" target="_blank" rel="noopener">{{
+                } @else if (step.external) {
+                  <a [href]="step.href" target="_blank" rel="noopener">{{
                     'DEVELOPER_DASHBOARD.CHECKLIST.' + step.key | translate
                   }}</a>
                 } @else {
-                  <a [routerLink]="step.link.route" [fragment]="step.link.fragment">{{
+                  <a [routerLink]="step.route" [fragment]="step.fragment">{{
                     'DEVELOPER_DASHBOARD.CHECKLIST.' + step.key | translate
                   }}</a>
                 }
@@ -241,11 +241,35 @@
             [options]="trendOptions()"
             [rows]="trendRows()"
             [loading]="trend().loading"
-            [error]="trend().error"
+            [error]="!!trend().error"
+            [errorMessage]="trend().error"
             [empty]="trendEmpty()"
             [height]="chartHeight"
             (retry)="loadUsage()"
           />
+          <div class="dev-dash__top" data-test="top-assets">
+            <h3 class="dev-dash__h3">{{ 'DEVELOPER_DASHBOARD.USAGE.TOP_TITLE' | translate }}</h3>
+            @if (topAssets().loading) {
+              <nz-skeleton [nzActive]="true" [nzTitle]="false" [nzParagraph]="{ rows: 3 }" />
+            } @else if (topAssets().error) {
+              <p class="dev-dash__inline-error" role="alert">{{ topAssets().error }}</p>
+            } @else if (topAssetRows().length) {
+              <ol class="dev-dash__list">
+                @for (row of topAssetRows(); track row.id ?? $index) {
+                  <li class="dev-dash__row">
+                    @if (row.id) {
+                      <a [routerLink]="['/gallery/asset', row.id]">{{ row.label }}</a>
+                    } @else {
+                      <span>{{ row.label }}</span>
+                    }
+                    <bdi class="dev-dash__muted">{{ row.value }}</bdi>
+                  </li>
+                }
+              </ol>
+            } @else {
+              <p class="dev-dash__empty">{{ 'DEVELOPER_DASHBOARD.USAGE.TOP_EMPTY' | translate }}</p>
+            }
+          </div>
         </section>
 
         <section class="dev-dash__card" data-test="failed">
@@ -256,7 +280,7 @@
           <p class="dev-dash__muted">{{ 'DEVELOPER_DASHBOARD.FAILED.HINT' | translate }}</p>
           @if (d.failed_requests.top.length) {
             <ul class="dev-dash__list">
-              @for (row of d.failed_requests.top; track $index) {
+              @for (row of d.failed_requests.top; track row.endpoint + row.status_class) {
                 <li class="dev-dash__row">
                   <div class="dev-dash__row-main">
                     <code class="dev-dash__endpoint" dir="ltr">{{ row.endpoint }}</code>
