@@ -61,9 +61,11 @@ export class DeveloperReportDetailPage implements OnInit {
   readonly draft = signal('');
   readonly sending = signal(false);
   readonly replyError = signal('');
+  /** The backend refused a reply because the report was closed since it loaded. */
+  readonly closedSinceLoad = signal(false);
   readonly closed = computed(() => {
     const status = this.report()?.status;
-    return status === 'resolved' || status === 'dismissed';
+    return status === 'resolved' || status === 'dismissed' || this.closedSinceLoad();
   });
   readonly canSend = computed(
     () => !this.sending() && this.draft().trim().length > 0 && this.draft().length <= this.maxLength
@@ -95,6 +97,7 @@ export class DeveloperReportDetailPage implements OnInit {
         this.report.set(report);
         this.draft.set('');
         this.replyError.set('');
+        this.closedSinceLoad.set(false);
         this.loading.set(false);
       },
       error: (err: unknown) => {
@@ -143,6 +146,14 @@ export class DeveloperReportDetailPage implements OnInit {
         this.box()?.nativeElement.focus();
       },
       error: (err: unknown) => {
+        // Closed by the team since the page loaded: hide the box like a closed report.
+        if (
+          err instanceof HttpErrorResponse &&
+          err.status === 409 &&
+          err.error?.error_name === 'report_closed'
+        ) {
+          this.closedSinceLoad.set(true);
+        }
         this.replyError.set(
           resolveApiErrorMessage(
             err,
