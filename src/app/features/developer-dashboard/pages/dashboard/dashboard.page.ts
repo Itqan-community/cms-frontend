@@ -10,6 +10,7 @@ import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { LangSwitchComponent } from '../../../../shared/components/lang-switch/lang-switch.component';
 import { resolveApiErrorMessage } from '../../../../shared/utils/api-error-resolver.util';
+import { isPublisherHost } from '../../../../shared/utils/publisherhost.util';
 import { pluralKey } from '../../../../shared/utils/plural.util';
 import {
   UsageChartComponent,
@@ -37,6 +38,8 @@ interface ChecklistStep {
   route?: string;
   fragment?: string;
   href?: string;
+  /** Lives on the public site, which publisher hosts cannot open in-app. */
+  publicSite?: boolean;
 }
 
 interface AttentionRow {
@@ -74,7 +77,7 @@ const CHECKLIST: ChecklistStep[] = [
   { key: 'has_api_key', route: '/account/api-keys' },
   { key: 'has_access', route: '/gallery' },
   { key: 'made_api_call', href: environment.API_DOCS_URL },
-  { key: 'installed_with_cli', route: '/for-developers', fragment: 'try' },
+  { key: 'installed_with_cli', route: '/for-developers', fragment: 'try', publicSite: true },
 ];
 
 const CHART_HEIGHT = 160;
@@ -110,7 +113,10 @@ export class DeveloperDashboardPage implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
   private requests = new Subscription();
+  private usageRequests = new Subscription();
 
+  /** Publisher sites can't open /for-developers (publisherHostGuard); they link to the public site. */
+  readonly onPublisherHost = signal(isPublisherHost());
   readonly pluralKey = pluralKey;
   /** A count formatted like the tiles (grouping, Western digits in Arabic). */
   readonly count = (value: number, lang: string) =>
@@ -128,9 +134,19 @@ export class DeveloperDashboardPage implements OnInit {
 
   readonly checklist = computed(() => {
     const done = this.data()?.checklist;
-    return done
-      ? CHECKLIST.map((step) => ({ ...step, done: done[step.key], external: !!step.href }))
-      : [];
+    if (!done) {
+      return [];
+    }
+    const publisher = this.onPublisherHost();
+    return CHECKLIST.map((step) => {
+      const toPublicSite = publisher && step.publicSite;
+      const href = toPublicSite
+        ? environment.SITE_URL
+          ? `${environment.SITE_URL}${step.route}#${step.fragment}`
+          : environment.API_DOCS_URL
+        : step.href;
+      return { ...step, done: done[step.key], href, external: !!href };
+    });
   });
   readonly checklistDone = computed(() => this.checklist().filter((step) => step.done).length);
   readonly showChecklist = computed(() => this.checklist().some((step) => !step.done));
@@ -225,7 +241,10 @@ export class DeveloperDashboardPage implements OnInit {
     this.translate.onLangChange
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((event) => this.lang.set(event.lang));
-    this.destroyRef.onDestroy(() => this.requests.unsubscribe());
+    this.destroyRef.onDestroy(() => {
+      this.requests.unsubscribe();
+      this.usageRequests.unsubscribe();
+    });
     this.load();
   }
 
@@ -260,16 +279,18 @@ export class DeveloperDashboardPage implements OnInit {
     const filters = presetRange('30d');
     const failed = (err: unknown) =>
       resolveApiErrorMessage(err, { fallbackKey: 'USAGE.LOAD_ERROR' }, this.translate);
+    this.usageRequests.unsubscribe();
+    this.usageRequests = new Subscription();
     this.calls.set(null);
     this.trend.set(loadingState());
     this.topAssets.set(loadingState());
-    this.requests.add(
+    this.usageRequests.add(
       this.usageApi.summary('developer', filters, QUIET).subscribe({
         next: (summary) => this.calls.set(summary.metrics.api_calls ?? null),
         error: () => this.calls.set(null),
       })
     );
-    this.requests.add(
+    this.usageRequests.add(
       this.usageApi
         .timeseries('developer', filters, { metric: 'api_calls', granularity: 'day' }, QUIET)
         .subscribe({
@@ -278,7 +299,7 @@ export class DeveloperDashboardPage implements OnInit {
             this.trend.set({ loading: false, error: failed(err), data: null }),
         })
     );
-    this.requests.add(
+    this.usageRequests.add(
       this.usageApi
         .breakdown(
           'developer',

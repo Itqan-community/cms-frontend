@@ -3,7 +3,8 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
+import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { UsageApiService } from '../../../usage/services/usage-api.service';
 import { DeveloperDashboard } from '../../models/developer-dashboard.models';
@@ -188,6 +189,24 @@ describe('DeveloperDashboardPage', () => {
     (usage.querySelector('.usage-chart__error button') as HTMLButtonElement).click();
     expect(timeseries).toHaveBeenCalledTimes(1);
     expect(breakdown).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a stale usage error after a retry succeeded', () => {
+    const failure = new HttpErrorResponse({ status: 500, error: { message: 'Old is down' } });
+    const stale = new Subject<never>();
+    timeseries.and.returnValue(throwError(() => failure));
+    breakdown.and.returnValue(stale);
+    const root = render(emptyDashboard());
+    const usage = root.querySelector('[data-test="usage"]') as HTMLElement;
+
+    timeseries.and.returnValue(of({ series: [], previous: null }));
+    breakdown.and.returnValue(of({ items: [], other: null, total: null }));
+    (usage.querySelector('.usage-chart__error button') as HTMLButtonElement).click();
+    expect(stale.observed).toBeFalse();
+    stale.error(failure);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.topAssets().error).toBe('');
+    expect(root.textContent).not.toContain('Old is down');
   });
 
   it('gives a failed top-assets list its own error and retry when the chart loaded', () => {
@@ -431,6 +450,19 @@ describe('DeveloperDashboardPage', () => {
     const checklist = root.querySelector('[data-test="checklist"]') as HTMLElement;
     expect(checklist.querySelectorAll('li').length).toBe(5);
     expect(links(checklist)).toEqual(['/account/api-keys', '/for-developers#try']);
+  });
+
+  it('sends publisher-host users to the public site for the CLI step', () => {
+    dashboard.and.returnValue(
+      of({ ...emptyDashboard(), checklist: { ...ALL_DONE, installed_with_cli: false } })
+    );
+    fixture = TestBed.createComponent(DeveloperDashboardPage);
+    fixture.componentInstance.onPublisherHost.set(true);
+    fixture.detectChanges();
+    const checklist = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-test="checklist"]'
+    ) as HTMLElement;
+    expect(links(checklist)).toEqual([`${environment.SITE_URL}/for-developers#try`]);
   });
 
   it('teaches a brand-new user what to do next', () => {
