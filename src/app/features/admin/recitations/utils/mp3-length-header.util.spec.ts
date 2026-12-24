@@ -197,4 +197,20 @@ describe('mp3 length header', () => {
       prepareMp3ForUpload(new File([mp3Bytes()], '001.mp3'), controller.signal)
     ).toBeRejectedWithError(DOMException);
   });
+
+  it('stops at the read during which the upload is cancelled, before building a header', async () => {
+    const controller = new AbortController();
+    const read = Blob.prototype.arrayBuffer;
+    let reads = 0;
+    spyOn(Blob.prototype, 'arrayBuffer').and.callFake(function (this: Blob) {
+      reads += 1;
+      if (reads === 3) controller.abort(); // during the ID3v1 check, after the header check's two reads
+      return read.call(this);
+    });
+
+    await expectAsync(
+      prepareMp3ForUpload(new File([mp3Bytes()], '001.mp3'), controller.signal)
+    ).toBeRejectedWithError(DOMException);
+    expect(reads).toBe(3);
+  });
 });
