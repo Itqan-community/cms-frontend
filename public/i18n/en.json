@@ -16,6 +16,7 @@
   "AUTH": {
     "MUST_LOGIN_TO_VIEW": "You must be logged in to view this page.",
     "SESSION_EXPIRED": "Your session has expired. Please sign in again.",
+    "SIGNED_OUT_IN_ANOTHER_TAB": "You were signed out in another tab.",
     "ERRORS": {
       "CODES": {
         "ACCOUNT_INACTIVE": "This account is currently inactive.",
