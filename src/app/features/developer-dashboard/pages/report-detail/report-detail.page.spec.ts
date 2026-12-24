@@ -1,3 +1,4 @@
+import { WritableSignal, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
@@ -5,6 +6,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { DeveloperReportDetail } from '../../models/developer-dashboard.models';
 import { DeveloperDashboardApiService } from '../../services/developer-dashboard-api.service';
+import { AuthService } from '../../../../core/auth/services/auth.service';
 import { DeveloperReportDetailPage } from './report-detail.page';
 
 function detail(over: Partial<DeveloperReportDetail> = {}): DeveloperReportDetail {
@@ -47,6 +49,7 @@ describe('DeveloperReportDetailPage', () => {
   let report: jasmine.Spy;
   let reply: jasmine.Spy;
   let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let currentUser: WritableSignal<{ id: string } | null>;
 
   function render(): HTMLElement {
     fixture = TestBed.createComponent(DeveloperReportDetailPage);
@@ -67,6 +70,7 @@ describe('DeveloperReportDetailPage', () => {
   }
 
   beforeEach(async () => {
+    currentUser = signal<{ id: string } | null>({ id: 'u1' });
     report = jasmine.createSpy('report').and.returnValue(of(detail()));
     reply = jasmine.createSpy('reply');
     params = new BehaviorSubject(convertToParamMap({ id: '5' }));
@@ -76,6 +80,7 @@ describe('DeveloperReportDetailPage', () => {
         provideRouter([]),
         { provide: DeveloperDashboardApiService, useValue: { report, reply } },
         { provide: ActivatedRoute, useValue: { paramMap: params } },
+        { provide: AuthService, useValue: { currentUser } },
       ],
     }).compileComponents();
     TestBed.inject(TranslateService).use('en');
@@ -300,6 +305,27 @@ describe('DeveloperReportDetailPage', () => {
       params.next(convertToParamMap({ id: '1' }));
       fixture.detectChanges();
       expect(box().value).toBe('');
+    });
+
+    it('keeps the draft when the page is left and the report opened again', () => {
+      report.and.callFake((id: number) => of(detail({ id, comments: [], comment_count: 0 })));
+      type(render(), 'Half written');
+      fixture.destroy();
+
+      const root = render();
+      expect((root.querySelector('[data-test="reply-box"]') as HTMLTextAreaElement).value).toBe(
+        'Half written'
+      );
+    });
+
+    it("never shows one account's draft to another account", () => {
+      report.and.callFake((id: number) => of(detail({ id, comments: [], comment_count: 0 })));
+      type(render(), 'Mine only');
+      fixture.destroy();
+      currentUser.set({ id: 'u2' });
+
+      const root = render();
+      expect((root.querySelector('[data-test="reply-box"]') as HTMLTextAreaElement).value).toBe('');
     });
 
     it('keeps the draft of a reply dropped before it was confirmed', () => {
