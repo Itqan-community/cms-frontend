@@ -123,18 +123,36 @@ describe('dashboardProfile', () => {
     ]);
   });
 
-  it('developers see their apps and endpoints, without export or category filters', () => {
+  it('developers see which assets, where and how their apps are used, without export', () => {
     const profile = dashboardProfile('developer', null, null);
     expect(profile.defaultMetric).toBe('api_calls');
-    expect(profile.headline).toContain('unique_end_users');
+    expect(profile.headline).toEqual([
+      'api_calls',
+      'plays',
+      'downloads',
+      'installs',
+      'unique_end_users',
+      'unique_listeners',
+    ]);
+    expect(profile.splits).toEqual(['app', 'channel', 'platform', 'country', 'asset', 'endpoint']);
     expect(profile.showAppFilter).toBeTrue();
     expect(profile.showExport).toBeFalse();
-    expect(profile.panels.map((panel) => panel.by)).toEqual([
-      'app',
-      'endpoint',
-      'asset',
-      'country',
+    expect(profile.showCategoryFilter).toBeFalse();
+    expect(profile.panels.map((panel) => [panel.by, panel.chart])).toEqual([
+      ['asset', 'bar'],
+      ['country', 'bar'],
+      ['channel', 'donut'],
+      ['platform', 'donut'],
+      ['app', 'bar'],
+      ['endpoint', 'bar'],
+      ['reciter', 'bar'],
+      ['surah', 'bar'],
+      ['hour_of_week', 'heatmap'],
     ]);
+    // Reciters and surahs rank plays whatever the trend shows; the rest follow the trend's metric.
+    const fixed = profile.panels.filter((panel) => panel.metric).map((panel) => panel.by);
+    expect(fixed).toEqual(['reciter', 'surah']);
+    expect(profile.panels.find((panel) => panel.by === 'surah')?.limit).toBe(20);
   });
 });
 
