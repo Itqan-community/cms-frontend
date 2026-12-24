@@ -227,14 +227,28 @@
                       <h3 class="dev-dash__card-title">
                         {{ 'DEVELOPER_DASHBOARD.KEYS.TITLE' | translate }}
                       </h3>
-                      <a class="dev-dash__link" routerLink="/account/api-keys">{{
-                        'DEVELOPER_DASHBOARD.KEYS.MANAGE' | translate
-                      }}</a>
+                      <div class="dev-dash__card-actions">
+                        <a
+                          nz-button
+                          nzType="primary"
+                          nzSize="small"
+                          routerLink="/account/api-keys"
+                          data-test="create-key"
+                          >{{ 'DEVELOPER_DASHBOARD.KEYS.CREATE' | translate }}</a
+                        >
+                        <a
+                          nz-button
+                          nzSize="small"
+                          routerLink="/account/api-keys"
+                          data-test="manage-keys"
+                          >{{ 'DEVELOPER_DASHBOARD.KEYS.MANAGE' | translate }}</a
+                        >
+                      </div>
                     </div>
                     @if (shownKeys().length) {
                       <ul class="dev-dash__list">
                         @for (key of shownKeys(); track key.id) {
-                          <li class="dev-dash__row" data-test="key">
+                          <li class="dev-dash__row dev-dash__row--stack" data-test="key">
                             <div class="dev-dash__row-main">
                               <span class="dev-dash__key-name">{{ key.name }}</span>
                               <span
@@ -283,11 +297,6 @@
                           }}
                         </p>
                       }
-                      <div class="dev-dash__card-foot">
-                        <a nz-button routerLink="/account/api-keys" data-test="create-key">{{
-                          'DEVELOPER_DASHBOARD.KEYS.CREATE' | translate
-                        }}</a>
-                      </div>
                     } @else {
                       <p class="dev-dash__empty">
                         {{ 'DEVELOPER_DASHBOARD.KEYS.EMPTY' | translate }}
@@ -334,6 +343,11 @@
                       <p class="dev-dash__muted">
                         {{ 'DEVELOPER_DASHBOARD.SECURITY.PASSWORD_HINT' | translate }}
                       </p>
+                    </div>
+                    <div class="dev-dash__setting-actions">
+                      <a nz-button routerLink="/account/password/change">{{
+                        'AUTH.PROFILE.LINK_PASSWORD' | translate
+                      }}</a>
                       <button
                         type="button"
                         class="dev-dash__text-button"
@@ -343,9 +357,6 @@
                         {{ 'DEVELOPER_DASHBOARD.SECURITY.FORGOT' | translate }}
                       </button>
                     </div>
-                    <a nz-button routerLink="/account/password/change">{{
-                      'AUTH.PROFILE.LINK_PASSWORD' | translate
-                    }}</a>
                   </li>
 
                   <li class="dev-dash__setting" data-test="security-2fa">
@@ -372,18 +383,33 @@
                               ) | translate
                             }}
                           </span>
+                          @if (!mfa.on) {
+                            <span
+                              class="dev-dash__pill dev-dash__status--warning"
+                              data-test="2fa-recommended"
+                            >
+                              <span class="dev-dash__dot" aria-hidden="true"></span>
+                              {{ 'DEVELOPER_DASHBOARD.SECURITY.RECOMMENDED' | translate }}
+                            </span>
+                          }
                         }
                       </h3>
                       <p class="dev-dash__muted">
                         {{ 'DEVELOPER_DASHBOARD.SECURITY.TWO_FACTOR_HINT' | translate }}
                       </p>
                     </div>
-                    <a nz-button routerLink="/account/2fa" data-test="2fa-action">{{
-                      (twoFactor()?.on === false
-                        ? 'DEVELOPER_DASHBOARD.SECURITY.SET_UP'
-                        : 'DEVELOPER_DASHBOARD.SECURITY.MANAGE'
-                      ) | translate
-                    }}</a>
+                    <a
+                      nz-button
+                      routerLink="/account/2fa"
+                      data-test="2fa-action"
+                      [nzType]="twoFactor()?.on === false ? 'primary' : 'default'"
+                      >{{
+                        (twoFactor()?.on === false
+                          ? 'DEVELOPER_DASHBOARD.SECURITY.SET_UP'
+                          : 'DEVELOPER_DASHBOARD.SECURITY.MANAGE'
+                        ) | translate
+                      }}</a
+                    >
                   </li>
 
                   <li class="dev-dash__setting" data-test="security-passkeys">
