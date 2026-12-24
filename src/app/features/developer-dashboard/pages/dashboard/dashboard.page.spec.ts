@@ -392,6 +392,27 @@ describe('DeveloperDashboardPage', () => {
     expect(link.textContent?.trim()).toBe('DEVELOPER_DASHBOARD.REPORT_DETAIL.TITLE');
   });
 
+  it('labels a report awaiting a reply like the reports list does', () => {
+    const root = render({
+      ...emptyDashboard(),
+      recent_reports: [
+        {
+          id: 5,
+          status: 'under_review',
+          description: '',
+          context_label: 'Al-Mulk, ayah 3',
+          created_at: '2026-12-01T10:00:00Z',
+          last_activity_at: '2026-12-02T10:00:00Z',
+          comment_count: 1,
+          awaiting_reply: true,
+          asset: null,
+        },
+      ],
+    });
+    const reports = root.querySelector('[data-test="reports"]')?.textContent ?? '';
+    expect(reports).toContain('DEVELOPER_DASHBOARD.REPORTS_PAGE.AWAITING');
+  });
+
   it('hides the attention section when nothing needs attention', () => {
     const root = render(emptyDashboard());
     expect(root.querySelector('[data-test="attention"]')).toBeNull();
