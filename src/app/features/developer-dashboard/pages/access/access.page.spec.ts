@@ -1,0 +1,145 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { BehaviorSubject, of, throwError } from 'rxjs';
+import { DeveloperAccess } from '../../models/developer-dashboard.models';
+import { DeveloperDashboardApiService } from '../../services/developer-dashboard-api.service';
+import { DeveloperAccessPage } from './access.page';
+
+function row(over: Partial<DeveloperAccess> = {}): DeveloperAccess {
+  return {
+    id: 1,
+    status: 'approved',
+    intended_use: 'commercial',
+    purpose: 'App',
+    created_at: '2026-12-01T10:00:00Z',
+    decided_at: '2026-12-02T10:00:00Z',
+    rejection_reason: null,
+    asset: { id: 7, name: 'Tafsir Al-Sadi', category: 'tafsir', publisher_name: 'Itqan' },
+    access: {
+      granted_at: '2026-12-02T10:00:00Z',
+      expires_at: null,
+      is_active: true,
+      is_expired: false,
+      effective_license: 'CC-BY-4.0',
+    },
+    latest_version: null,
+    updated_since_grant: false,
+    ...over,
+  };
+}
+
+describe('DeveloperAccessPage', () => {
+  let fixture: ComponentFixture<DeveloperAccessPage>;
+  let access: jasmine.Spy;
+  let query: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let router: Router;
+
+  function render(): HTMLElement {
+    fixture = TestBed.createComponent(DeveloperAccessPage);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  beforeEach(async () => {
+    access = jasmine.createSpy('access').and.returnValue(of({ results: [row()], count: 1 }));
+    query = new BehaviorSubject(convertToParamMap({}));
+    await TestBed.configureTestingModule({
+      imports: [DeveloperAccessPage, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([]),
+        { provide: DeveloperDashboardApiService, useValue: { access } },
+        { provide: ActivatedRoute, useValue: { queryParamMap: query } },
+      ],
+    }).compileComponents();
+    TestBed.inject(TranslateService).use('en');
+    router = TestBed.inject(Router);
+  });
+
+  it('reads ?status= and fetches the first page with it', () => {
+    query.next(convertToParamMap({ status: 'rejected' }));
+    render();
+    expect(access).toHaveBeenCalledWith({ status: 'rejected', page: 1, pageSize: 10 });
+  });
+
+  it('puts the chosen filter in the URL and refetches when it changes', () => {
+    const navigate = spyOn(router, 'navigate').and.callFake(() => {
+      query.next(convertToParamMap({ status: 'pending' }));
+      return Promise.resolve(true);
+    });
+    const root = render();
+    expect(access.calls.mostRecent().args[0].status).toBeUndefined();
+    (root.querySelector('[data-test="filter-pending"]') as HTMLButtonElement).click();
+    expect(navigate.calls.mostRecent().args[1]?.queryParams).toEqual({ status: 'pending' });
+    expect(access).toHaveBeenCalledTimes(2);
+    expect(access.calls.mostRecent().args[0]).toEqual({ status: 'pending', page: 1, pageSize: 10 });
+  });
+
+  it('shows the reason and a request-again link on a rejected row', () => {
+    access.and.returnValue(
+      of({
+        results: [
+          row({
+            status: 'rejected',
+            rejection_reason: 'Licence unclear',
+            access: null,
+          }),
+        ],
+        count: 1,
+      })
+    );
+    const root = render();
+    expect(root.querySelector('[data-test="reason"]')?.textContent).toContain('Licence unclear');
+    expect(root.querySelector('[data-test="request-again"]')?.getAttribute('href')).toBe(
+      '/gallery/asset/7'
+    );
+    expect(root.querySelector('[data-test="install"]')).toBeNull();
+  });
+
+  it('shows the licence, install link, new-version and expired badges on an approved row', () => {
+    access.and.returnValue(
+      of({
+        results: [
+          row({
+            updated_since_grant: true,
+            latest_version: { name: 'v2', published_at: '2026-12-10T00:00:00Z' },
+            access: {
+              granted_at: '2026-12-02T10:00:00Z',
+              expires_at: '2026-12-20T00:00:00Z',
+              is_active: false,
+              is_expired: true,
+              effective_license: 'CC-BY-4.0',
+            },
+          }),
+        ],
+        count: 1,
+      })
+    );
+    const root = render();
+    expect(root.querySelector('[data-test="license"]')).not.toBeNull();
+    expect(root.querySelector('[data-test="install"]')).not.toBeNull();
+    expect(root.querySelector('[data-test="new-version"]')).not.toBeNull();
+    expect(root.querySelector('[data-test="expired"]')).not.toBeNull();
+  });
+
+  it('teaches with a browse-the-catalog action when there are no requests', () => {
+    access.and.returnValue(of({ results: [], count: 0 }));
+    const root = render();
+    const empty = root.querySelector('[data-test="empty"]');
+    expect(empty).not.toBeNull();
+    expect(empty?.querySelector('a')?.getAttribute('href')).toBe('/gallery');
+  });
+
+  it('shows one inline error with a retry when the list fails', () => {
+    access.and.returnValue(
+      throwError(() => new HttpErrorResponse({ status: 500, error: { message: 'Boom' } }))
+    );
+    const root = render();
+    expect(root.querySelector('[data-test="error"]')).not.toBeNull();
+    access.and.returnValue(of({ results: [row()], count: 1 }));
+    (root.querySelector('[data-test="retry"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(root.querySelectorAll('[data-test="row"]').length).toBe(1);
+  });
+});
