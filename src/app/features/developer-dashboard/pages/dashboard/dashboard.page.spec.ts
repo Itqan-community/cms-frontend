@@ -4,9 +4,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { NzMessageService } from 'ng-zorro-antd/message';
 import { BehaviorSubject, of, throwError } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/auth/services/auth.service';
+import { McpConsentService } from '../../../../core/services/mcp-consent.service';
 import { UsageApiService } from '../../../usage/services/usage-api.service';
 import { DeveloperDashboard } from '../../models/developer-dashboard.models';
 import { DeveloperDashboardApiService } from '../../services/developer-dashboard-api.service';
@@ -45,6 +47,11 @@ describe('DeveloperDashboardPage', () => {
   let timeseries: jasmine.Spy;
   let breakdown: jasmine.Spy;
   let queryParams: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let listAuthenticators: jasmine.Spy;
+  let getSessions: jasmine.Spy;
+  let logout: jasmine.Spy;
+  let listConnections: jasmine.Spy;
+  let message: jasmine.SpyObj<NzMessageService>;
 
   /** Opens the dashboard on a tab, as `?tab=` would (call before rendering). */
   function openTab(tab: string | null): void {
@@ -98,6 +105,20 @@ describe('DeveloperDashboardPage', () => {
       })
     );
 
+    listAuthenticators = jasmine
+      .createSpy('listAuthenticators')
+      .and.returnValue(of({ status: 200, data: [] }));
+    getSessions = jasmine
+      .createSpy('getSessions')
+      .and.returnValue(of({ status: 200, data: [{ id: 's1', is_current: true }] }));
+    logout = jasmine.createSpy('logout').and.returnValue(of(undefined));
+    listConnections = jasmine.createSpy('listConnections').and.returnValue(of([]));
+    message = jasmine.createSpyObj<NzMessageService>('NzMessageService', [
+      'success',
+      'error',
+      'warning',
+    ]);
+
     await TestBed.configureTestingModule({
       imports: [DeveloperDashboardPage, TranslateModule.forRoot()],
       providers: [
@@ -106,7 +127,16 @@ describe('DeveloperDashboardPage', () => {
         { provide: ActivatedRoute, useValue: { queryParamMap: queryParams } },
         { provide: DeveloperDashboardApiService, useValue: { dashboard } },
         { provide: UsageApiService, useValue: { summary, timeseries, breakdown } },
-        { provide: AuthService, useValue: { currentUser: signal({ name: 'Abdullah' }) } },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ name: 'Abdullah', email: 'abdullah@example.com' }),
+            headlessAuth: { listAuthenticators, getSessions },
+            logout,
+          },
+        },
+        { provide: McpConsentService, useValue: { listConnections } },
+        { provide: NzMessageService, useValue: message },
       ],
     }).compileComponents();
     TestBed.inject(TranslateService).use('en');
@@ -250,24 +280,49 @@ describe('DeveloperDashboardPage', () => {
     expect(row.link).toEqual(['/account/api-keys']);
   });
 
-  it('says an unrevoked key past its expiry has expired, with a danger dot', () => {
-    const past = new Date(Date.now() - 3 * 86_400_000 - 3_600_000).toISOString();
-    const future = new Date(Date.now() + 5 * 86_400_000 + 3_600_000).toISOString();
+  it('gives each key a status dot and word: active, expiring soon or expired', () => {
+    const day = 86_400_000;
+    const at = (ms: number) => new Date(Date.now() + ms).toISOString();
     const root = render({
       ...emptyDashboard(),
       keys: [
-        { id: '1', name: 'old-app', maskedKey: 'm', isRevoked: false, expiresAt: past },
-        { id: '2', name: 'prod-app', maskedKey: 'm', isRevoked: false, expiresAt: future },
+        { id: '1', name: 'old-app', maskedKey: 'm', isRevoked: false, expiresAt: at(-3 * day) },
+        { id: '2', name: 'soon-app', maskedKey: 'm', isRevoked: false, expiresAt: at(5 * day) },
+        { id: '3', name: 'prod-app', maskedKey: 'm', isRevoked: false, expiresAt: at(60 * day) },
       ],
     });
     const rows = root.querySelectorAll('[data-test="keys"] li');
     const expired = rows[0].querySelector('[data-test="key-expired"]') as HTMLElement;
     expect(expired.classList).toContain('dev-dash__status--danger');
     expect(expired.querySelector('.dev-dash__dot')).not.toBeNull();
-    expect(expired.textContent).toContain('DEVELOPER_DASHBOARD.KEYS.EXPIRED');
+    expect(expired.textContent).toContain('DEVELOPER_DASHBOARD.KEYS.STATUS.expired');
+    expect(rows[0].textContent).toContain('DEVELOPER_DASHBOARD.KEYS.EXPIRED');
     expect(rows[0].textContent).not.toContain('DEVELOPER_DASHBOARD.KEYS.EXPIRES');
-    expect(rows[1].querySelector('[data-test="key-expired"]')).toBeNull();
+    const expiring = rows[1].querySelector('[data-test="key-expiring"]') as HTMLElement;
+    expect(expiring.classList).toContain('dev-dash__status--warning');
     expect(rows[1].textContent).toContain('DEVELOPER_DASHBOARD.KEYS.EXPIRES');
+    const active = rows[2].querySelector('[data-test="key-active"]') as HTMLElement;
+    expect(active.classList).toContain('dev-dash__status--success');
+    expect(active.textContent).toContain('DEVELOPER_DASHBOARD.KEYS.STATUS.active');
+  });
+
+  it('lists at most three keys, counts the rest and links to create and manage them', () => {
+    const keys = ['a', 'b', 'c', 'd', 'e'].map((id) => ({
+      id,
+      name: `key-${id}`,
+      maskedKey: 'm',
+      isRevoked: false,
+    }));
+    const root = render({ ...emptyDashboard(), keys });
+    const card = root.querySelector('[data-test="keys"]') as HTMLElement;
+    expect(card.querySelectorAll('[data-test="key"]').length).toBe(3);
+    expect(card.querySelector('[data-test="keys-more"]')?.textContent).toContain(
+      'DEVELOPER_DASHBOARD.KEYS.MORE.other'
+    );
+    expect(links(card)).toEqual(['/account/api-keys', '/account/api-keys']);
+    expect(card.querySelector('[data-test="create-key"]')?.textContent).toContain(
+      'DEVELOPER_DASHBOARD.KEYS.CREATE'
+    );
   });
 
   it('shows the description of each recent report on one dir=auto line', () => {
@@ -433,6 +488,141 @@ describe('DeveloperDashboardPage', () => {
     fixture.detectChanges();
     expect(root.querySelector('[data-test="tiles"]')).not.toBeNull();
     expect(dashboard).toHaveBeenCalledTimes(2);
+  });
+
+  describe('overview layout', () => {
+    it('greets the user by name with their email and an edit-profile link', () => {
+      const root = render(emptyDashboard());
+      expect(root.querySelector('[data-test="greeting"]')?.textContent).toContain(
+        'DEVELOPER_DASHBOARD.GREETING'
+      );
+      expect(root.querySelector('[data-test="email"]')?.textContent?.trim()).toBe(
+        'abdullah@example.com'
+      );
+      expect(root.querySelector('[data-test="edit-profile"]')?.getAttribute('href')).toBe(
+        '/account/profile'
+      );
+    });
+
+    it('groups the overview under three section headings, with h3 card titles', () => {
+      const root = render(emptyDashboard());
+      const sections = Array.from(root.querySelectorAll('h2.dev-dash__section-title')).map((h) =>
+        h.textContent?.trim()
+      );
+      expect(sections).toEqual([
+        'DEVELOPER_DASHBOARD.SECTIONS.WORK',
+        'DEVELOPER_DASHBOARD.SECTIONS.DEVELOPER',
+        'DEVELOPER_DASHBOARD.SECTIONS.SECURITY',
+      ]);
+      for (const card of ['access', 'reports', 'keys', 'agents']) {
+        expect(root.querySelector(`[data-test="${card}"] h3`))
+          .withContext(card)
+          .not.toBeNull();
+      }
+      expect(root.querySelector('app-connected-apps')).not.toBeNull();
+      expect(root.querySelectorAll('[data-test="security"] > li').length).toBe(6);
+    });
+
+    it('hides the agents card and widens the keys card when MCP is off', () => {
+      listConnections.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      const root = render(emptyDashboard());
+      fixture.detectChanges();
+      expect(root.querySelector('[data-test="agents"]')).toBeNull();
+      expect(root.querySelector('[data-test="keys"]')?.classList).toContain('dev-dash__card--wide');
+    });
+
+    it('links each security row to its page', () => {
+      const root = render(emptyDashboard());
+      const row = (name: string) =>
+        links(root.querySelector(`[data-test="security-${name}"]`) as HTMLElement);
+      expect(row('password')).toEqual(['/account/password/change']);
+      expect(row('2fa')).toEqual(['/account/2fa']);
+      expect(row('passkeys')).toEqual(['/account/2fa/webauthn']);
+      expect(row('sessions')).toEqual(['/account/sessions']);
+      expect(row('providers')).toEqual(['/account/providers']);
+      expect(row('emails')).toEqual(['/account/email']);
+    });
+
+    it('signs out, then opens the reset-by-email form', () => {
+      const root = render(emptyDashboard());
+      const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+      (root.querySelector('[data-test="reset-password"]') as HTMLButtonElement).click();
+      expect(logout).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith(['/account/password/reset']);
+    });
+
+    it('says two-factor is off and offers to set it up', () => {
+      const root = render(emptyDashboard());
+      const status = root.querySelector('[data-test="2fa-status"]') as HTMLElement;
+      expect(status.textContent).toContain('DEVELOPER_DASHBOARD.SECURITY.OFF');
+      expect(status.querySelector('.dev-dash__dot')).not.toBeNull();
+      expect(root.querySelector('[data-test="2fa-action"]')?.textContent).toContain(
+        'DEVELOPER_DASHBOARD.SECURITY.SET_UP'
+      );
+    });
+
+    it('says two-factor is on with an authenticator app and counts passkeys', () => {
+      listAuthenticators.and.returnValue(
+        of({
+          status: 200,
+          data: [
+            { type: 'totp', created_at: '2026-12-01T00:00:00Z', last_used_at: null },
+            { type: 'webauthn', id: 'p1', name: 'Laptop', created_at: '', last_used_at: null },
+            { type: 'webauthn', id: 'p2', name: 'Phone', created_at: '', last_used_at: null },
+          ],
+        })
+      );
+      const root = render(emptyDashboard());
+      const status = root.querySelector('[data-test="2fa-status"]') as HTMLElement;
+      expect(status.textContent).toContain('DEVELOPER_DASHBOARD.SECURITY.ON');
+      expect(status.classList).toContain('dev-dash__status--success');
+      expect(root.querySelector('[data-test="2fa-action"]')?.textContent).toContain(
+        'DEVELOPER_DASHBOARD.SECURITY.MANAGE'
+      );
+      expect(root.querySelector('[data-test="passkeys-status"]')?.textContent).toContain(
+        'DEVELOPER_DASHBOARD.SECURITY.PASSKEYS_COUNT.other'
+      );
+    });
+
+    it('counts the signed-in sessions', () => {
+      getSessions.and.returnValue(
+        of({ status: 200, data: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] })
+      );
+      render(emptyDashboard());
+      expect(fixture.componentInstance.sessionCount()).toBe(3);
+      const text = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-test="sessions-status"]'
+      )?.textContent;
+      expect(text).toContain('DEVELOPER_DASHBOARD.SECURITY.SESSIONS_COUNT.other');
+    });
+
+    it('keeps every security action when the status calls fail, without a toast', () => {
+      listAuthenticators.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      getSessions.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      const root = render(emptyDashboard());
+      expect(root.querySelector('[data-test="2fa-status"]')).toBeNull();
+      expect(root.querySelector('[data-test="sessions-status"]')?.textContent).toContain(
+        'DEVELOPER_DASHBOARD.SECURITY.SESSIONS_HINT'
+      );
+      expect(links(root.querySelector('[data-test="security"]') as HTMLElement).length).toBe(6);
+      expect(root.querySelector('[data-test="access"]')).not.toBeNull();
+      expect(message.error).not.toHaveBeenCalled();
+    });
+
+    it('asks for the security statuses once, not again on tab switches', async () => {
+      render(emptyDashboard());
+      // The tab set marks a tab as opened in a microtask; only then is its content kept.
+      await fixture.whenStable();
+      openTab('stats');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      openTab(null);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(listAuthenticators).toHaveBeenCalledTimes(1);
+      expect(getSessions).toHaveBeenCalledTimes(1);
+      expect(listConnections).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('tabs', () => {
