@@ -172,4 +172,12 @@ describe('mp3 length header', () => {
 
     expect(lengthHeader(data)).toBe('not_mp3');
   });
+
+  it('judges a one-frame file followed by a trailing tag', () => {
+    for (const trailer of ['TAG', 'APETAGEX', 'LYRICSBEGIN']) {
+      const tag = [...trailer].map((c) => c.charCodeAt(0));
+      const data = new Uint8Array([...frame(), ...tag, ...new Array(64).fill(0)]);
+      expect(lengthHeader(data)).toBe('missing');
+    }
+  });
 });
