@@ -142,11 +142,11 @@ const bytesOf = async (file: Blob, start: number, end: number): Promise<Uint8Arr
 /**
  * The file to upload, with a length header added when it has none. A file with a header, or that is not MP3
  * audio, goes as it is (the server judges the rest). Without a header, a constant-bitrate file gets one; a
- * variable-bitrate one, one whose bitrate is too low to hold the header, or one with a length marker that holds
- * no frame count, is `unfixable`. Only the first
+ * variable-bitrate one (or one whose sample rate changes), one whose bitrate is too low to hold the header, or one
+ * with a length marker that holds no frame count, is `unfixable`. Aborting `signal` stops the scan. Only the first
  * ~136 KB is read for a file that has its header; one without is read once, in chunks, to count its frames.
  */
-export async function prepareMp3ForUpload(file: Blob): Promise<PreparedMp3> {
+export async function prepareMp3ForUpload(file: Blob, signal?: AbortSignal): Promise<PreparedMp3> {
   if ((await readMp3LengthHeader(file)) !== 'missing') return { status: 'as_is', file };
 
   // The sound runs from the end of the ID3v2 tag to the start of an ID3v1 tag ("TAG", the last 128 bytes).
@@ -175,8 +175,9 @@ export async function prepareMp3ForUpload(file: Blob): Promise<PreparedMp3> {
   if (tag === 'counts') return { status: 'as_is', file };
   if (tag === 'marker') return { status: 'unfixable' };
 
-  const { frames, bitrates } = await countFrames(file, at, end);
-  if (!frames || bitrates.size !== 1) return { status: 'unfixable' };
+  // One format throughout (bitrate, sample rate, MPEG version): the header and the length are worked out from it.
+  const { frames, formats } = await countFrames(file, at, end, signal);
+  if (!frames || formats.size !== 1) return { status: 'unfixable' };
   const info = infoFrame(head.subarray(at - start, at - start + 4), frames, end - at);
   if (!info) return { status: 'unfixable' };
   return {
@@ -186,18 +187,23 @@ export async function prepareMp3ForUpload(file: Blob): Promise<PreparedMp3> {
   };
 }
 
-/** Every audio frame from `at` to `end`, skipping bytes that are not a frame (as the fix tool does). */
+/**
+ * Every audio frame from `at` to `end`, skipping bytes that are not a frame (as the fix tool does), and the
+ * formats (bitrate, sample rate, samples per frame) they use. Stops with an AbortError when `signal` aborts.
+ */
 async function countFrames(
   file: Blob,
   at: number,
-  end: number
-): Promise<{ frames: number; bitrates: Set<number> }> {
-  const bitrates = new Set<number>();
+  end: number,
+  signal?: AbortSignal
+): Promise<{ frames: number; formats: Set<string> }> {
+  const formats = new Set<string>();
   let frames = 0;
   let chunk: Uint8Array = new Uint8Array(0);
   let chunkStart = at;
   for (let o = at; o + 4 <= end; ) {
     if (o + 4 > chunkStart + chunk.length) {
+      signal?.throwIfAborted();
       chunkStart = o;
       chunk = await bytesOf(file, o, Math.min(end, o + COUNT_CHUNK_BYTES));
     }
@@ -208,10 +214,10 @@ async function countFrames(
     }
     if (o + frame.length > end) break;
     frames += 1;
-    bitrates.add(frame.kbps);
+    formats.add(`${frame.kbps}/${frame.rate}/${frame.samples}`);
     o += frame.length;
   }
-  return { frames, bitrates };
+  return { frames, formats };
 }
 
 /** The Info frame for a stream whose first frame header is `header`: the fix tool's, byte for byte. */
