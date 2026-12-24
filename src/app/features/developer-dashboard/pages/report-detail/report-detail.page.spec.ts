@@ -155,17 +155,29 @@ describe('DeveloperReportDetailPage', () => {
   });
 
   it('shows the backend message once, inline, when the reply is rejected', () => {
-    reply.and.returnValue(throwError(() => httpError(409, 'report_closed', 'Report is closed.')));
+    reply.and.returnValue(throwError(() => httpError(400, 'invalid_body', 'Reply is too long.')));
     const root = render();
     type(root, 'Thanks');
     send(root);
     const errors = root.querySelectorAll('[data-test="reply-error"]');
     expect(errors.length).toBe(1);
-    expect(errors[0].textContent).toContain('Report is closed.');
+    expect(errors[0].textContent).toContain('Reply is too long.');
     expect(root.querySelectorAll('[data-test="comment"]').length).toBe(2);
     expect((root.querySelector('[data-test="reply-box"]') as HTMLTextAreaElement).value).toBe(
       'Thanks'
     );
+  });
+
+  it('closes the report locally when the reply is refused because it was closed', () => {
+    reply.and.returnValue(throwError(() => httpError(409, 'report_closed', 'Report is closed.')));
+    const root = render();
+    type(root, 'Thanks');
+    send(root);
+    expect(root.querySelector('[data-test="reply-box"]')).toBeNull();
+    expect(root.querySelector('[data-test="closed"]')).not.toBeNull();
+    const errors = root.querySelectorAll('[data-test="reply-error"]');
+    expect(errors.length).toBe(1);
+    expect(errors[0].textContent).toContain('Report is closed.');
   });
 
   it('shows a not-found state with a link back to the list on a 404', () => {
