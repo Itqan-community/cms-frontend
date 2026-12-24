@@ -153,8 +153,8 @@ export class AuthService {
   private sessionEnded = false;
   /** A redirect to sign in for an ended session is under way. */
   private goingToLogin = false;
-  /** A session another tab stored is being checked; settles when the check is done. */
-  private crossTabAdoption: Promise<void> | null = null;
+  /** The session of a token another tab stored is being checked; `done` settles after. */
+  private crossTabAdoption: { token: string; done: Promise<void> } | null = null;
 
   constructor() {
     this.hydrateProvisionalSession();
@@ -300,48 +300,75 @@ export class AuthService {
       return;
     }
     if (!event.newValue) {
-      if (localStorage.getItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY)) {
-        // Another tab has signed in since: its own event follows and adopts that session.
-        // Clearing now would remove the newer token.
-        return;
-      }
-      const wasSignedIn = this.canActivateAsLoggedIn() || !!this.currentUser();
-      this.tokenStore.blockSessionCookieFallback();
-      this.clearLocalAuthUi({ preserveSessionStorageToken: false });
-      this.authSnapshot.set(undefined);
-      this.prevAuthForRedirect = undefined;
-      // Signed out elsewhere: this tab says so; a public page stays, signed out, and one that
-      // needs a login goes to sign in. A page still loading is judged once it has landed. A
-      // sign-in adopted meanwhile (the other tab signed in again) keeps the page, unannounced.
-      // A session from another tab still being checked is waited for, then decides.
-      const decide = (): void => {
-        if (!wasSignedIn || this.canActivateAsLoggedIn()) {
-          return;
-        }
-        this.message.info(this.translate.instant('AUTH.SIGNED_OUT_IN_ANOTHER_TAB'));
-        if (routeRequiresLogin(this.router.routerState.snapshot.root)) {
-          void this.goToLoginAndComeBack();
-        }
-      };
-      this.afterNavigationSettles(() => {
-        const adoption = this.crossTabAdoption;
-        if (adoption) {
-          void adoption.then(decide);
-        } else {
-          decide();
-        }
-      });
+      this.handleCrossTabSignOut();
       return;
     }
     if (event.oldValue === event.newValue) {
       return;
     }
-    let done!: () => void;
-    const adoption = new Promise<void>((resolve) => (done = resolve));
+    this.adoptCrossTabSession(event.newValue);
+  }
+
+  /**
+   * Another tab removed the shared token. This tab's account ends at once; a token another tab
+   * stored since (a sign-in there) stays and is checked. Once no such check is pending and the
+   * page has landed, a tab that was signed in says it was signed out in another tab, and a page
+   * that needs a login goes to sign in; a public page stays. A sign-in adopted meanwhile keeps
+   * the page, unannounced.
+   */
+  private handleCrossTabSignOut(): void {
+    const wasSignedIn = this.canActivateAsLoggedIn() || !!this.currentUser();
+    const newerToken = localStorage.getItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY);
+    if (newerToken) {
+      this.clearLocalAuthUi({ preserveSessionStorageToken: true });
+    } else {
+      this.tokenStore.blockSessionCookieFallback();
+      this.clearLocalAuthUi({ preserveSessionStorageToken: false });
+    }
+    this.authSnapshot.set(undefined);
+    // A later answer that isn't signed in is no sign-out of this account: no LOGGED_OUT redirect.
+    this.prevAuthForRedirect = undefined;
+    if (newerToken) {
+      this.adoptCrossTabSession(newerToken);
+    }
+    const decide = (): void => {
+      if (!wasSignedIn || this.canActivateAsLoggedIn()) {
+        return;
+      }
+      this.message.info(this.translate.instant('AUTH.SIGNED_OUT_IN_ANOTHER_TAB'));
+      if (routeRequiresLogin(this.router.routerState.snapshot.root)) {
+        void this.goToLoginAndComeBack();
+      }
+    };
+    // Waits for the latest check, then for the page, and looks again after each wait.
+    const settle = (): void => {
+      const adoption = this.crossTabAdoption;
+      if (adoption) {
+        void adoption.done.then(settle);
+        return;
+      }
+      this.afterNavigationSettles(() => (this.crossTabAdoption ? settle() : decide()));
+    };
+    settle();
+  }
+
+  /**
+   * Checks the session of a token another tab stored and adopts it. An answer that comes after
+   * the token is gone (signed out again there) is dropped; a check that doesn't answer gives up
+   * after {@link AUTH_BOOTSTRAP_TIMEOUT_MS}, leaving this tab signed out.
+   */
+  private adoptCrossTabSession(token: string): void {
+    if (this.crossTabAdoption?.token === token) {
+      return;
+    }
+    let finished!: () => void;
+    const adoption = { token, done: new Promise<void>((resolve) => (finished = resolve)) };
     this.crossTabAdoption = adoption;
     this.headless
       .getSession()
       .pipe(
+        timeout(AUTH_BOOTSTRAP_TIMEOUT_MS),
+        filter(() => localStorage.getItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY) === token),
         tap((res) => {
           this.authSnapshot.set(res);
           this.tokenStore.setFromMeta(res.meta);
@@ -364,7 +391,7 @@ export class AuthService {
           if (this.crossTabAdoption === adoption) {
             this.crossTabAdoption = null;
           }
-          done();
+          finished();
         })
       )
       .subscribe();

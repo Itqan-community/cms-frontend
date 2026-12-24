@@ -419,6 +419,7 @@ describe('AuthService (app / headless)', () => {
       service as unknown as { handleCrossTabSessionTokenChange: (e: StorageEvent) => void }
     ).handleCrossTabSessionTokenChange;
     headless.getSession.and.returnValue(of(authedResponse()));
+    localStorage.setItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY, 'new-shared-token'); // the other tab's write
     fn.call(service, {
       key: ALLAUTH_SESSION_TOKEN_STORAGE_KEY,
       storageArea: localStorage,
