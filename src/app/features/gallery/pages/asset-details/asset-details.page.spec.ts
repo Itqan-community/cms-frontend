@@ -118,6 +118,7 @@ describe('AssetDetailsPage actions', () => {
     });
 
     render(asset(), true, 'get-asset');
+    TestBed.tick();
 
     expect(scrolled).toEqual(['get-asset']);
   });
