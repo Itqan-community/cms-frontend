@@ -1,4 +1,5 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
 import { authGuard } from './guards/auth.guard';
 import { guestGuard } from './guards/guest.guard';
 
@@ -351,13 +352,12 @@ export const accountAuthRoutes: Routes = [
     loadComponent: () => import('./pages/api-keys/api-keys.page').then((m) => m.ApiKeysPage),
     canActivate: [authGuard],
   },
+  /* The usage report lives in the developer dashboard's Statistics tab; links keep their filters. */
   {
     path: 'account/usage',
-    loadComponent: () =>
-      import('../../features/usage/pages/developer-usage/developer-usage.page').then(
-        (m) => m.DeveloperUsagePage
-      ),
-    canActivate: [authGuard],
+    pathMatch: 'full',
+    redirectTo: ({ queryParams }) =>
+      inject(Router).createUrlTree(['/account'], { queryParams: { ...queryParams, tab: 'stats' } }),
   },
 
   /* Alternate OAuth callback URL kept for backwards compatibility */
