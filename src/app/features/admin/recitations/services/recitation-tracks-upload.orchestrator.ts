@@ -54,7 +54,7 @@ export interface UploadOrchestratorCallbacks {
   onRowPatch: (filename: string, patch: Partial<RecitationTrackUploadRowState>) => void;
 }
 
-/** No Xing/Info length header, and none can be added here (variable bitrate): refused before any byte is uploaded. */
+/** No usable length header, and none can be added here: refused before any byte is uploaded. */
 class Mp3LengthHeaderMissingError extends Error {
   constructor() {
     super('MP3 length header missing');
@@ -322,7 +322,7 @@ export class RecitationTracksUploadOrchestratorService {
 
       // An MP3 without a length header gets one added here; a file that can't be read is left to the server.
       const prepared = await untilAborted(
-        prepareMp3ForUpload(file.blob).catch(
+        prepareMp3ForUpload(file.blob, mergedSignal).catch(
           (): PreparedMp3 => ({ status: 'as_is', file: file.blob })
         ),
         mergedSignal
