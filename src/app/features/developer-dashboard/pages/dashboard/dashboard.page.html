@@ -177,6 +177,11 @@
                     pluralKey('DEVELOPER_DASHBOARD.REPORTS.REPLIES', row.comment_count, lang())
                       | translate: { count: row.comment_count }
                   }}</span>
+                  @if (row.description) {
+                    <p class="dev-dash__summary" dir="auto" data-test="report-summary">
+                      {{ row.description }}
+                    </p>
+                  }
                 </li>
               }
             </ul>

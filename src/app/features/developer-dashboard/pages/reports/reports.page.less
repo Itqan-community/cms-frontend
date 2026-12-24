@@ -134,6 +134,16 @@
     color: var(--admin-text-600);
   }
 
+  // The report's description (the API sends its first 200 characters) on one line.
+  &__summary {
+    margin: 4px 0 0;
+    font-size: 14px;
+    color: var(--color-text-strong, var(--color-neutral-800));
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   &__reason {
     margin-block-start: 12px;
     padding: 12px;
