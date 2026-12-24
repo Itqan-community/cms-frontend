@@ -28,8 +28,8 @@ export function id3v2Size(head: Uint8Array): number {
   return 10 + size + (head[5] & 0x10 ? 10 : 0);
 }
 
-/** [frame length, side-info end] of the MPEG Layer III frame header at `offset`, or null. */
-function frameAt(data: Uint8Array, offset: number): [number, number] | null {
+/** [frame length, side-info end, CRC bytes] of the MPEG Layer III frame header at `offset`, or null. */
+function frameAt(data: Uint8Array, offset: number): [number, number, number] | null {
   if (offset + 4 > data.length || data[offset] !== 0xff || (data[offset + 1] & 0xe0) !== 0xe0) {
     return null;
   }
@@ -53,7 +53,7 @@ function frameAt(data: Uint8Array, offset: number): [number, number] | null {
   const crc = data[offset + 1] & 1 ? 0 : 2;
   const sideEnd = 4 + crc + (mpeg1 ? (mono ? 17 : 32) : mono ? 9 : 17);
   const padding = (data[offset + 2] >> 1) & 1;
-  return [Math.floor(((mpeg1 ? 144 : 72) * kbps * 1000) / rate) + padding, sideEnd];
+  return [Math.floor(((mpeg1 ? 144 : 72) * kbps * 1000) / rate) + padding, sideEnd, crc];
 }
 
 /** Whether the first audio frame of `audioHead` (the file from the end of its ID3 tag) is a length header. */
@@ -62,11 +62,13 @@ export function lengthHeader(audioHead: Uint8Array): Mp3LengthHeader {
   for (let offset = 0; offset < scanEnd; offset++) {
     const frame = frameAt(audioHead, offset);
     if (!frame) continue;
-    const [length, sideEnd] = frame;
+    const [length, sideEnd, crc] = frame;
     // A frame header is real when another one follows it (or the bytes read end first).
     if (offset + length + 4 <= audioHead.length && !frameAt(audioHead, offset + length)) continue;
-    const tag = ascii(audioHead, offset + sideEnd);
-    return tag === 'Xing' || tag === 'Info' || ascii(audioHead, offset + 36) === 'VBRI'
+    // Writers disagree on whether a CRC moves the tag (ffmpeg's reader ignores the CRC): accept either place.
+    const tags = [ascii(audioHead, offset + sideEnd), ascii(audioHead, offset + sideEnd - crc)];
+    return tags.some((t) => t === 'Xing' || t === 'Info') ||
+      ascii(audioHead, offset + 36) === 'VBRI'
       ? 'present'
       : 'missing';
   }
