@@ -119,6 +119,7 @@
             aria-describedby="report-reply-counter"
             [attr.maxlength]="maxLength"
             [value]="draft()"
+            [disabled]="sending()"
             (input)="onInput($any($event.target).value)"
           ></textarea>
           <span id="report-reply-counter" class="report-detail__counter" data-test="counter"
