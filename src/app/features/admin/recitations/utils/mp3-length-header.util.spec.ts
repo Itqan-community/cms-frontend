@@ -180,4 +180,21 @@ describe('mp3 length header', () => {
       expect(lengthHeader(data)).toBe('missing');
     }
   });
+
+  it('cannot add a header to a stream whose sample rate changes', async () => {
+    const frame48k = new Uint8Array(384); // 128 kbps at 48 kHz
+    frame48k.set([0xff, 0xfb, 0x94, 0x00]);
+    const mixed = new File([mp3Bytes(), frame48k, mp3Bytes()], '001.mp3');
+
+    expect(await prepareMp3ForUpload(mixed)).toEqual({ status: 'unfixable' });
+  });
+
+  it('stops scanning a file once its upload is cancelled', async () => {
+    const controller = new AbortController();
+    controller.abort();
+
+    await expectAsync(
+      prepareMp3ForUpload(new File([mp3Bytes()], '001.mp3'), controller.signal)
+    ).toBeRejectedWithError(DOMException);
+  });
 });
