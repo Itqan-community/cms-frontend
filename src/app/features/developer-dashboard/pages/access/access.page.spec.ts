@@ -110,10 +110,10 @@ describe('DeveloperAccessPage', () => {
     expect(root.querySelector('[data-test="request-again"]')?.getAttribute('href')).toBe(
       '/gallery/asset/7'
     );
-    expect(root.querySelector('[data-test="install"]')).toBeNull();
+    expect(root.querySelector('[data-test="how-to-get"]')).toBeNull();
   });
 
-  it('shows the licence, install link, new-version and expired badges on an approved row', () => {
+  it('shows the licence, how-to-get link, new-version and expired badges on an approved row', () => {
     access.and.returnValue(
       of({
         results: [
@@ -134,7 +134,10 @@ describe('DeveloperAccessPage', () => {
     );
     const root = render();
     expect(root.querySelector('[data-test="license"]')).not.toBeNull();
-    expect(root.querySelector('[data-test="install"]')).not.toBeNull();
+    const howToGet = root.querySelector('[data-test="how-to-get"]');
+    expect(howToGet?.getAttribute('href')).toBe('/gallery/asset/7#get-asset');
+    // Not every asset installs with quran-pm: the link names no tool.
+    expect(howToGet?.textContent).toContain('DEVELOPER_DASHBOARD.ACCESS_PAGE.HOW_TO_GET');
     expect(root.querySelector('[data-test="new-version"]')).not.toBeNull();
     expect(root.querySelector('[data-test="expired"]')).not.toBeNull();
   });
