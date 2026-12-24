@@ -9,7 +9,11 @@ import type {
 } from '../models/recitation-tracks.models';
 import { RecitationsService } from './recitations.service';
 import { resolveApiErrorMessage } from '../../../../shared/utils/api-error-resolver.util';
-import { MP3_LENGTH_HEADER_FIX_URL, readMp3LengthHeader } from '../utils/mp3-length-header.util';
+import {
+  MP3_LENGTH_HEADER_FIX_URL,
+  type PreparedMp3,
+  prepareMp3ForUpload,
+} from '../utils/mp3-length-header.util';
 
 export const RECITATION_TRACKS_CHUNK_SIZE = 8 * 1024 * 1024;
 /** How many files may upload at once; the user picks one, remembered per browser. */
@@ -50,7 +54,7 @@ export interface UploadOrchestratorCallbacks {
   onRowPatch: (filename: string, patch: Partial<RecitationTrackUploadRowState>) => void;
 }
 
-/** The file has no Xing/Info length header: refused before any byte is uploaded (the server would refuse it too). */
+/** No Xing/Info length header, and none can be added here (variable bitrate): refused before any byte is uploaded. */
 class Mp3LengthHeaderMissingError extends Error {
   constructor() {
     super('MP3 length header missing');
@@ -296,7 +300,7 @@ export class RecitationTracksUploadOrchestratorService {
     qualityId?: number | null,
     generation?: RecitationTrackGenerationOptions
   ): Promise<void> {
-    const { filename, blob } = file;
+    const { filename } = file;
 
     const fileAc = new AbortController();
     this.fileAbortControllers.set(filename, fileAc);
@@ -316,17 +320,24 @@ export class RecitationTracksUploadOrchestratorService {
 
       cbs.onRowPatch(filename, { phase: 'uploading', progress: 0, uploadedBytes: 0 });
 
-      // A file that can't be read here is left to the server's own check.
-      const lengthHeader = await untilAborted(
-        readMp3LengthHeader(blob).catch(() => null),
+      // An MP3 without a length header gets one added here; a file that can't be read is left to the server.
+      const prepared = await untilAborted(
+        prepareMp3ForUpload(file.blob).catch(
+          (): PreparedMp3 => ({ status: 'as_is', file: file.blob })
+        ),
         mergedSignal
       );
-      if (lengthHeader === 'missing') throw new Mp3LengthHeaderMissingError();
+      if (prepared.status === 'unfixable') throw new Mp3LengthHeaderMissingError();
+      const blob = prepared.file;
+      const lengthHeaderAdded = prepared.status === 'header_added';
 
-      const durationMs = await untilAborted(
-        extractDurationMs(blob, mergedSignal).catch(() => null),
-        mergedSignal
-      );
+      // Counting the frames gave the exact length; otherwise the browser reads it from the header.
+      const durationMs = lengthHeaderAdded
+        ? prepared.durationMs
+        : await untilAborted(
+            extractDurationMs(blob, mergedSignal).catch(() => null),
+            mergedSignal
+          );
 
       if (mergedSignal.aborted) {
         cbs.onRowPatch(filename, { phase: 'cancelled', progress: 0 });
@@ -454,6 +465,7 @@ export class RecitationTracksUploadOrchestratorService {
           totalBytes: blob.size,
           trackId: finish.track_id,
           surahNumber: finish.surah_number,
+          lengthHeaderAdded,
         });
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') {

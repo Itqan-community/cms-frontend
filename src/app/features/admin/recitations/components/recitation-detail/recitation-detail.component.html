@@ -534,6 +534,12 @@
                             [nzStatus]="row.phase === 'success' ? 'success' : 'active'"
                             [nzFormat]="formatNzProgressPercent"
                           ></nz-progress>
+                          @if (row.phase === 'success' && row.lengthHeaderAdded) {
+                            <span class="recitation-detail__upload-note">{{
+                              'ADMIN.RECITATIONS.TRACKS.UPLOAD_ERRORS.LENGTH_HEADER_ADDED'
+                                | translate
+                            }}</span>
+                          }
                         } @else if (row.phase === 'cancelled' && row.validateStatus === 'valid') {
                           <span
                             class="recitation-detail__upload-no-progress"
