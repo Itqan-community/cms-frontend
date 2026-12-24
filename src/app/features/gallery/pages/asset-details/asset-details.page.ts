@@ -1,6 +1,16 @@
 import { MarkdownComponent } from '../../../../shared/components/markdown/markdown.component';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, DestroyRef, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  Injector,
+  OnDestroy,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   FormBuilder,
@@ -102,6 +112,7 @@ export class AssetDetailsPage implements OnInit, OnDestroy {
   private readonly message = inject(NzMessageService);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly seo = inject(SeoService);
   private readonly jsonLd = inject(JsonLdService);
 
@@ -194,6 +205,7 @@ export class AssetDetailsPage implements OnInit, OnDestroy {
           this.loading.set(false);
           this.setSeoFromAsset(asset);
           this.maybeOpenReportIssueModal();
+          this.scrollToFragment();
         },
         error: (err) => {
           this.loading.set(false);
@@ -204,6 +216,19 @@ export class AssetDetailsPage implements OnInit, OnDestroy {
           }
         },
       });
+  }
+
+  /** The router's anchor scroll runs before the content exists, so scroll once it has rendered. */
+  private scrollToFragment(): void {
+    const fragment = this.route.snapshot.fragment;
+    if (!fragment) {
+      return;
+    }
+    afterNextRender(
+      () =>
+        document.getElementById(fragment)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      { injector: this.injector }
+    );
   }
 
   ngOnDestroy(): void {
