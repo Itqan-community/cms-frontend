@@ -35,7 +35,7 @@ describe('AssetsService', () => {
         timingLevels: ['word', 'none'],
         riwayahIds: [3],
         qiraahIds: [1, 2],
-        minBitrateKbps: 128,
+        bitrateKbps: [192, 128],
       })
       .subscribe();
 
@@ -44,7 +44,7 @@ describe('AssetsService', () => {
     expect(req.request.params.getAll('timing_level')).toEqual(['word', 'none']);
     expect(req.request.params.getAll('riwayah_id')).toEqual(['3']);
     expect(req.request.params.getAll('qiraah_id')).toEqual(['1', '2']);
-    expect(req.request.params.get('min_bitrate_kbps')).toBe('128');
+    expect(req.request.params.getAll('bitrate_kbps')).toEqual(['192', '128']);
     http.verify();
   });
 
@@ -60,7 +60,7 @@ describe('AssetsService', () => {
 
     // Assert
     const req = http.expectOne((r) => r.url === `${environment.API_BASE_URL}/assets/`);
-    for (const key of ['timing_level', 'riwayah_id', 'qiraah_id', 'min_bitrate_kbps']) {
+    for (const key of ['timing_level', 'riwayah_id', 'qiraah_id', 'bitrate_kbps']) {
       expect(req.request.params.has(key)).withContext(key).toBeFalse();
     }
     http.verify();
