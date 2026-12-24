@@ -47,21 +47,21 @@ describe('RecitationFiltersComponent', () => {
     render({ ...EMPTY_RECITATION_FILTERS, riwayahIds: [3, 4], timingLevels: ['none'] });
 
     fixture.componentInstance.toggleId('riwayahIds', 3, false);
-    fixture.componentInstance.setBitrate(128);
+    fixture.componentInstance.setBitrate(320);
 
     expect(emitted[0]).toEqual({
       ...EMPTY_RECITATION_FILTERS,
       riwayahIds: [4],
       timingLevels: ['none'],
     });
-    expect(emitted[1].minBitrateKbps).toBe(128);
+    expect(emitted[1].minBitrateKbps).toBe(320);
   });
 
   it('offers Clear only while a filter is set', () => {
     expect(render().querySelector('.recitation-filters__clear')).toBeNull();
     TestBed.resetTestingModule();
     expect(
-      render({ ...EMPTY_RECITATION_FILTERS, minBitrateKbps: 64 }).querySelector(
+      render({ ...EMPTY_RECITATION_FILTERS, minBitrateKbps: 192 }).querySelector(
         '.recitation-filters__clear'
       )
     ).not.toBeNull();
