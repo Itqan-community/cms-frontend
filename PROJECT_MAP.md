@@ -78,12 +78,13 @@ User Browser
 6. 401 recovery: if was logged in → one shared recheck per session, which finishes even if every
    waiting request is cancelled. Still signed in → retry. Otherwise (ended, or the probe or refresh
    failed) → public CMS GETs clear the session and retry without token, staying on the page; other
-   requests clear it and go to login with SESSION_EXPIRED if the page needs a login. A newer sign-in meanwhile → public CMS GETs retry with
+   requests clear it and go to login (with `next`, the page) with SESSION_EXPIRED if the page needs a login. A newer sign-in meanwhile → public CMS GETs retry with
    it, other requests fail as they came; answers (incl. 410) about a replaced session change nothing.
    No session token sent → the error as it came, nothing cleared or retried. A stale token while
    logged out → clearStaleClientSession (+ retry public CMS GETs without token).
    A 410 (session gone) while signed in follows the same page rule, not the bus's `/gallery`
-   redirect. Signing out in another tab: this tab goes to login only from a page that needs one.
+   redirect. Signing out in another tab: a signed-in tab says "signed out in another tab" and goes to
+   login (with `next`) only from a page that needs one.
 7. OAuth: OauthCallback runs bootstrapSessionAfterOAuthRedirect (browser session then app session).
 ```
 
