@@ -122,10 +122,25 @@ export function lengthHeader(audioHead: Uint8Array): Mp3LengthHeader {
 }
 
 /** Reads only the start of `file` (past any ID3 tag, such as a cover picture) and checks it. */
-export async function readMp3LengthHeader(file: Blob): Promise<Mp3LengthHeader> {
-  const tag = id3v2Size(new Uint8Array(await file.slice(0, 10).arrayBuffer()));
-  const head = await file.slice(tag, tag + AUDIO_HEAD_BYTES).arrayBuffer();
-  return lengthHeader(new Uint8Array(head));
+export async function readMp3LengthHeader(
+  file: Blob,
+  signal?: AbortSignal
+): Promise<Mp3LengthHeader> {
+  const tag = id3v2Size(await bytesOf(file, 0, 10, signal));
+  return lengthHeader(await bytesOf(file, tag, tag + AUDIO_HEAD_BYTES, signal));
+}
+
+/** Bytes `start`–`end` of `file`; throws an AbortError if `signal` aborts before or during the read. */
+async function bytesOf(
+  file: Blob,
+  start: number,
+  end: number,
+  signal?: AbortSignal
+): Promise<Uint8Array<ArrayBuffer>> {
+  signal?.throwIfAborted();
+  const bytes = new Uint8Array(await file.slice(start, end).arrayBuffer());
+  signal?.throwIfAborted();
+  return bytes;
 }
 
 /** What to upload: the file as it is, the file with a length header added, or nothing (it can't get one). */
@@ -136,29 +151,27 @@ export type PreparedMp3 =
 
 const COUNT_CHUNK_BYTES = 8 * 1024 * 1024;
 
-const bytesOf = async (file: Blob, start: number, end: number): Promise<Uint8Array<ArrayBuffer>> =>
-  new Uint8Array(await file.slice(start, end).arrayBuffer());
-
 /**
  * The file to upload, with a length header added when it has none. A file with a header, or that is not MP3
  * audio, goes as it is (the server judges the rest). Without a header, a constant-bitrate file gets one; a
  * variable-bitrate one (or one whose sample rate changes), one whose bitrate is too low to hold the header, or one
- * with a length marker that holds no frame count, is `unfixable`. Aborting `signal` stops the scan. Only the first
+ * with a length marker that holds no frame count, is `unfixable`. Aborting `signal` stops it at the next read
+ * (an AbortError), before any header is built. Only the first
  * ~136 KB is read for a file that has its header; one without is read once, in chunks, to count its frames.
  */
 export async function prepareMp3ForUpload(file: Blob, signal?: AbortSignal): Promise<PreparedMp3> {
-  if ((await readMp3LengthHeader(file)) !== 'missing') return { status: 'as_is', file };
+  if ((await readMp3LengthHeader(file, signal)) !== 'missing') return { status: 'as_is', file };
 
   // The sound runs from the end of the ID3v2 tag to the start of an ID3v1 tag ("TAG", the last 128 bytes).
   const end =
     file.size >= 128 &&
-    ascii(await bytesOf(file, file.size - 128, file.size - 125), 0).startsWith('TAG')
+    ascii(await bytesOf(file, file.size - 128, file.size - 125, signal), 0).startsWith('TAG')
       ? file.size - 128
       : file.size;
-  const start = Math.min(id3v2Size(await bytesOf(file, 0, 10)), end);
+  const start = Math.min(id3v2Size(await bytesOf(file, 0, 10, signal)), end);
 
   // The first frame, found as the fix tool finds it: a frame header followed by another within the first 128 KB.
-  const head = await bytesOf(file, start, Math.min(end, start + FIRST_FRAME_SCAN_BYTES));
+  const head = await bytesOf(file, start, Math.min(end, start + FIRST_FRAME_SCAN_BYTES), signal);
   let at = -1;
   let first: Frame | null = null;
   for (let i = 0; i < head.length - 3; i++) {
@@ -203,9 +216,8 @@ async function countFrames(
   let chunkStart = at;
   for (let o = at; o + 4 <= end; ) {
     if (o + 4 > chunkStart + chunk.length) {
-      signal?.throwIfAborted();
       chunkStart = o;
-      chunk = await bytesOf(file, o, Math.min(end, o + COUNT_CHUNK_BYTES));
+      chunk = await bytesOf(file, o, Math.min(end, o + COUNT_CHUNK_BYTES), signal);
     }
     const frame = frameAt(chunk, o - chunkStart);
     if (!frame) {
