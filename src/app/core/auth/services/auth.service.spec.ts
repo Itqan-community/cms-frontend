@@ -665,6 +665,20 @@ describe('AuthService (app / headless)', () => {
     });
   });
 
+  it('invalidateClientAuthAndGoLogin reports a login page that fails to open and can try again', async () => {
+    routerMock.routerState.snapshot.root = { routeConfig: { canActivate: [authGuard] } };
+    routerMock.navigate.and.rejectWith(new Error('chunk failed'));
+    const logged = spyOn(console, 'error');
+
+    service.invalidateClientAuthAndGoLogin({ sessionExpired: true, wasSignedIn: true });
+    await new Promise((r) => setTimeout(r));
+    service.invalidateClientAuthAndGoLogin({ sessionExpired: true, wasSignedIn: true });
+    await new Promise((r) => setTimeout(r));
+
+    expect(logged).toHaveBeenCalledWith('[auth] Failed to open the login page', jasmine.any(Error));
+    expect(routerMock.navigate).toHaveBeenCalledTimes(2);
+  });
+
   it('logout clears client auth before server session delete', async () => {
     tokenStore.setSessionToken('stale');
     spyOnProperty(document, 'cookie', 'get').and.returnValue('sessionid=stale-cookie; Path=/');
