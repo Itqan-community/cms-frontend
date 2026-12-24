@@ -4253,8 +4253,7 @@
     "QIRAAH": "Qiraah",
     "RIWAYAH": "Riwayah",
     "AUDIO_QUALITY": "Audio quality",
-    "ANY_QUALITY": "Any",
-    "MIN_KBPS": "{{kbps}} kbps or higher",
+    "KBPS": "{{kbps}} kbps",
     "OPTIONS_FAILED": "Could not load the riwayah and qiraah filters."
   }
 }

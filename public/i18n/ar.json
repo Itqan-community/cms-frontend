@@ -4253,8 +4253,7 @@
     "QIRAAH": "القراءة",
     "RIWAYAH": "الرواية",
     "AUDIO_QUALITY": "جودة الصوت",
-    "ANY_QUALITY": "أي جودة",
-    "MIN_KBPS": "{{kbps}} ك.ب/ث أو أعلى",
+    "KBPS": "{{kbps}} ك.ب/ث",
     "OPTIONS_FAILED": "تعذّر تحميل خيارات الرواية والقراءة."
   }
 }
