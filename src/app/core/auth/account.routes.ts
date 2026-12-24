@@ -99,6 +99,14 @@ export const accountAuthRoutes: Routes = [
     canActivate: [authGuard],
   },
   {
+    path: 'account/access',
+    loadComponent: () =>
+      import('../../features/developer-dashboard/pages/access/access.page').then(
+        (m) => m.DeveloperAccessPage
+      ),
+    canActivate: [authGuard],
+  },
+  {
     path: 'account/profile',
     loadComponent: () => import('./pages/profile/profile.page').then((m) => m.AccountProfilePage),
     canActivate: [authGuard],

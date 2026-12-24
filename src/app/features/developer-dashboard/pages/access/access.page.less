@@ -1,0 +1,160 @@
+// ITQAN DS rules on the app's tokens: containers radius-xl, controls radius-md, 4px grid,
+// logical properties, status = dot + word; no literal colours.
+
+.access-page {
+  display: block;
+  min-height: 100vh;
+  background: var(--color-bg);
+
+  &__topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px;
+  }
+
+  &__back {
+    color: var(--color-primary-800);
+    font-size: 14px;
+  }
+
+  &__container {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 0 16px 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  &__title {
+    margin: 0 0 4px;
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--color-text-strong, var(--color-neutral-800));
+  }
+
+  &__subtitle {
+    margin: 0;
+    color: var(--admin-text-600);
+  }
+
+  &__filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  &__filter {
+    padding: 4px 12px;
+    border: 1px solid var(--admin-border-200);
+    border-radius: var(--radius-md);
+    background: var(--admin-surface-white);
+    color: var(--color-text-strong, var(--color-neutral-800));
+    font-size: 14px;
+    cursor: pointer;
+
+    &--active {
+      border-color: var(--color-primary-800);
+      color: var(--color-primary-800);
+      font-weight: 600;
+    }
+  }
+
+  &__card,
+  &__error,
+  &__item {
+    display: block;
+    padding: 16px;
+    border: 1px solid var(--admin-border-200);
+    border-radius: var(--radius-xl);
+    background: var(--admin-surface-white);
+    min-width: 0;
+  }
+
+  &__empty,
+  &__error {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+
+    p {
+      margin: 0;
+      color: var(--admin-text-600);
+    }
+
+    .ant-btn {
+      border-radius: var(--radius-md);
+    }
+  }
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__item-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+  }
+
+  &__asset {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--color-primary-800);
+  }
+
+  &__badge {
+    padding: 0 8px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--admin-border-200);
+    font-size: 12px;
+    font-weight: 500;
+
+    &--danger {
+      color: var(--color-danger-text, var(--color-red-700, var(--color-neutral-800)));
+    }
+
+    &--info {
+      color: var(--color-primary-800);
+    }
+  }
+
+  &__meta {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: var(--admin-text-600);
+  }
+
+  &__reason {
+    margin-block-start: 12px;
+    padding: 12px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--admin-border-200);
+    background: var(--color-bg);
+
+    p {
+      margin: 4px 0 8px;
+    }
+  }
+
+  &__approved {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    margin-block-start: 12px;
+  }
+
+  &__pagination {
+    margin-block-start: 8px;
+  }
+}
