@@ -283,7 +283,13 @@
               @for (row of d.failed_requests.top; track row.endpoint + row.status_class) {
                 <li class="dev-dash__row">
                   <div class="dev-dash__row-main">
-                    <code class="dev-dash__endpoint" dir="ltr">{{ row.endpoint }}</code>
+                    @if (row.endpoint) {
+                      <code class="dev-dash__endpoint" dir="ltr">{{ row.endpoint }}</code>
+                    } @else {
+                      <span data-test="file-endpoint">{{
+                        'DEVELOPER_DASHBOARD.FAILED.FILE_DOWNLOADS' | translate
+                      }}</span>
+                    }
                     <span
                       class="dev-dash__status"
                       [class.dev-dash__status--warning]="row.status_class === 'client_error'"

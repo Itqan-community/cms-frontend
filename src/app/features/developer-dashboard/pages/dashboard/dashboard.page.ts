@@ -235,7 +235,6 @@ export class DeveloperDashboardPage implements OnInit {
     this.loadUsage();
   }
 
-  /** The usage requests report their own failures (global toast + the chart's error state). */
   /** Every usage request shows its own error here (no global toast); a failed summary shows "—". */
   loadUsage(): void {
     const filters = presetRange('30d');

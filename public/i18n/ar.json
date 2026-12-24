@@ -4382,6 +4382,7 @@
       "client_error": "خطأ من العميل (4xx)",
       "server_error": "خطأ من الخادم (5xx)",
       "LAST_SEEN": "آخر ظهور {{when}}",
+      "FILE_DOWNLOADS": "تنزيل الملفات",
       "EMPTY": "لا توجد طلبات فاشلة في آخر 7 أيام."
     },
     "SECURITY": {

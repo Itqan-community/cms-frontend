@@ -4378,6 +4378,7 @@
       "client_error": "Client error (4xx)",
       "server_error": "Server error (5xx)",
       "LAST_SEEN": "last seen {{when}}",
+      "FILE_DOWNLOADS": "File downloads",
       "EMPTY": "No failed requests in the last 7 days."
     },
     "SECURITY": {
