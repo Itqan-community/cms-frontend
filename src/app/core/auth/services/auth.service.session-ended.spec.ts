@@ -382,6 +382,69 @@ describe('AuthService when a cached session has ended', () => {
       expect(message.info).not.toHaveBeenCalled();
     });
 
+    /** Heads for a protected page held at its guard; resolves to a function letting it land. */
+    async function headForSlowPage(): Promise<() => Promise<void>> {
+      await open('/account/profile');
+      const slow = router.navigateByUrl('/slow');
+      await new Promise((r) => setTimeout(r));
+      TestBed.tick();
+      await new Promise((r) => setTimeout(r));
+      return async () => {
+        slowGate.next(true);
+        slowGate.complete();
+        await slow;
+        await new Promise((r) => setTimeout(r));
+      };
+    }
+
+    it('waits for a sign-in from another tab that is still being checked', async () => {
+      // Arrange
+      const auth = TestBed.inject(AuthService);
+      const land = await headForSlowPage();
+      const session = new Subject<AuthenticatedResponse>();
+      headless.getSession.and.returnValue(session);
+
+      // Act — sign-out, then a sign-in whose check answers only after the page has landed
+      signOutInAnotherTab(auth);
+      localStorage.setItem('sessionToken', 'new-token');
+      tokenChangedInAnotherTab(auth, null, 'new-token');
+      await land();
+      session.next({
+        status: 200,
+        data: {
+          user: { id: 4, display: 'Cached', email: 'c@example.com', has_usable_password: true },
+          methods: [],
+        },
+        meta: { is_authenticated: true },
+      } as unknown as AuthenticatedResponse);
+      session.complete();
+      await new Promise((r) => setTimeout(r));
+
+      // Assert
+      expect(router.url).toBe('/slow');
+      expect(message.info).not.toHaveBeenCalled();
+    });
+
+    it('still sends to sign in when that sign-in turns out not to hold', async () => {
+      // Arrange
+      const auth = TestBed.inject(AuthService);
+      const land = await headForSlowPage();
+      const session = new Subject<never>();
+      headless.getSession.and.returnValue(session);
+
+      // Act
+      signOutInAnotherTab(auth);
+      localStorage.setItem('sessionToken', 'new-token');
+      tokenChangedInAnotherTab(auth, null, 'new-token');
+      await land();
+      session.error(new HttpErrorResponse({ status: 401 }));
+      await new Promise((r) => setTimeout(r));
+
+      // Assert
+      expect(router.url).toBe('/account/login?next=%2Fslow');
+      expect(message.info).toHaveBeenCalledOnceWith('AUTH.SIGNED_OUT_IN_ANOTHER_TAB');
+    });
+
     it('says nothing in a tab that was not signed in', async () => {
       // Arrange — no login cached in this tab
       localStorage.removeItem('user');
