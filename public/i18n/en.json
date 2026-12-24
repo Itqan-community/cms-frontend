@@ -4367,6 +4367,7 @@
       "HINT": "Protect the account that owns your API keys.",
       "TWO_FACTOR": "Two-factor authentication",
       "SESSIONS": "Active sessions"
-    }
+    },
+    "PROFILE_LINK": "Developer dashboard"
   }
 }

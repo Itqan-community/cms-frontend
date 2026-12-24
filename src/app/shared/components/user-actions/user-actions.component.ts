@@ -15,7 +15,7 @@ import { UserAvatarComponent } from '../../components/user-avatar/user-avatar.co
     @if (authService.isAuthenticated()) {
       <div class="user-actions">
         <a
-          [routerLink]="['/account/profile']"
+          [routerLink]="['/account']"
           class="user-actions__avatar-link"
           [title]="'NAVIGATION.ACCOUNT_PROFILE' | translate"
           [attr.aria-label]="'NAVIGATION.ACCOUNT_PROFILE' | translate"
