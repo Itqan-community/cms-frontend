@@ -141,6 +141,30 @@ describe('DeveloperReportDetailPage', () => {
     expect(box().disabled).toBeTrue();
   });
 
+  it('focuses the reply box once it is enabled again after an async reply', async () => {
+    const pending = new Subject<unknown>();
+    reply.and.returnValue(pending);
+    const root = render();
+    document.body.appendChild(root);
+    const box = () => root.querySelector('[data-test="reply-box"]') as HTMLTextAreaElement;
+    type(root, 'Thanks');
+    send(root);
+    expect(box().disabled).toBeTrue();
+    pending.next({
+      id: 3,
+      body: 'Thanks',
+      created_at: '2026-12-03T10:00:00Z',
+      is_mine: true,
+      author_label: null,
+    });
+    pending.complete();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(box().disabled).toBeFalse();
+    expect(document.activeElement).toBe(box());
+    root.remove();
+  });
+
   it('does not send an empty reply and shows the 2000 character counter', () => {
     const root = render();
     expect((root.querySelector('[data-test="send"]') as HTMLButtonElement).disabled).toBeTrue();
@@ -245,6 +269,51 @@ describe('DeveloperReportDetailPage', () => {
       params.next(convertToParamMap({ id: '2' }));
       expect(report).toHaveBeenCalledWith(2);
       expect(fixture.componentInstance.report()?.id).toBe(2);
+    });
+
+    it("restores each report's unsent draft when switching back, and clears it once confirmed", () => {
+      report.and.callFake((id: number) => of(detail({ id, comments: [], comment_count: 0 })));
+      const root = render();
+      const box = () => root.querySelector('[data-test="reply-box"]') as HTMLTextAreaElement;
+      type(root, 'Draft for one');
+      params.next(convertToParamMap({ id: '2' }));
+      fixture.detectChanges();
+      expect(box().value).toBe('');
+      type(root, 'Draft for two');
+      params.next(convertToParamMap({ id: '1' }));
+      fixture.detectChanges();
+      expect(box().value).toBe('Draft for one');
+
+      reply.and.returnValue(
+        of({
+          id: 9,
+          body: 'Draft for one',
+          created_at: '2026-12-03T10:00:00Z',
+          is_mine: true,
+          author_label: null,
+        })
+      );
+      send(root);
+      params.next(convertToParamMap({ id: '2' }));
+      fixture.detectChanges();
+      expect(box().value).toBe('Draft for two');
+      params.next(convertToParamMap({ id: '1' }));
+      fixture.detectChanges();
+      expect(box().value).toBe('');
+    });
+
+    it('keeps the draft of a reply dropped before it was confirmed', () => {
+      report.and.callFake((id: number) => of(detail({ id, comments: [], comment_count: 0 })));
+      reply.and.returnValue(new Subject<unknown>());
+      const root = render();
+      type(root, 'Unconfirmed');
+      send(root);
+      params.next(convertToParamMap({ id: '2' }));
+      params.next(convertToParamMap({ id: '1' }));
+      fixture.detectChanges();
+      expect((root.querySelector('[data-test="reply-box"]') as HTMLTextAreaElement).value).toBe(
+        'Unconfirmed'
+      );
     });
 
     it('drops a reply still in flight so it never lands on the next report', () => {
