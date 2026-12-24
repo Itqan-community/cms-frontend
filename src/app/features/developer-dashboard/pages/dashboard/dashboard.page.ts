@@ -162,6 +162,7 @@ export class DeveloperDashboardPage implements OnInit {
     }
     const lang = this.lang();
     const label = this.translate.instant('USAGE.METRICS.api_calls');
+    const times = series[0].points.map((point) => point.t);
     const options = buildTrendOptions([{ ...series[0], label }], {
       rtl: lang === 'ar',
       lang,
@@ -170,12 +171,19 @@ export class DeveloperDashboardPage implements OnInit {
         unknown: this.translate.instant('USAGE.UNKNOWN'),
         previous: '',
       },
+      // The card is half the page: day and month on the axis, the full date in the tooltip.
+      buckets: {
+        axis: times.map((time) => shortDay(time, lang)),
+        titles: times.map((time) => formatPeriod(time, lang)),
+      },
     });
-    // One series in a small card: no legend, a tighter frame.
+    const xAxis = options['xAxis'] as { axisLabel: Record<string, unknown> };
+    // One series in a small card: no legend, a tighter frame, and no overlapping dates.
     return {
       ...options,
       legend: { show: false },
       grid: { top: 8, bottom: 8, left: 8, right: 8, containLabel: true },
+      xAxis: { ...xAxis, axisLabel: { ...xAxis.axisLabel, hideOverlap: true } },
     };
   });
   readonly trendRows = computed<UsageTableRow[]>(() => {
@@ -323,4 +331,13 @@ export class DeveloperDashboardPage implements OnInit {
 
 function locale(lang: string): string {
   return lang === 'ar' ? 'ar-u-nu-latn' : 'en';
+}
+
+/** "Dec 1" for an API day (`2026-12-01`), in the same calendar and digits as `formatPeriod`. */
+function shortDay(day: string, lang: string): string {
+  return new Intl.DateTimeFormat(lang === 'ar' ? 'ar' : 'en', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(new Date(`${day}T00:00:00Z`));
 }
