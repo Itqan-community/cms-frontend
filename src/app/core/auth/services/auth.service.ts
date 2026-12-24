@@ -286,8 +286,9 @@ export class AuthService {
 
   /**
    * Sync auth state when another tab sets or clears the shared session token. A token cleared
-   * elsewhere (sign-out, or a session that ended) sends this tab to sign in only from a page that
-   * needs a login, as {@link invalidateClientAuthAndGoLogin} does.
+   * elsewhere (sign-out, or a session that ended) tells a signed-in tab it was signed out there,
+   * and sends it to sign in only from a page that needs a login, as
+   * {@link invalidateClientAuthAndGoLogin} does.
    */
   private handleCrossTabSessionTokenChange(event: StorageEvent): void {
     if (event.storageArea !== localStorage || event.key !== ALLAUTH_SESSION_TOKEN_STORAGE_KEY) {
@@ -297,18 +298,20 @@ export class AuthService {
       return;
     }
     if (!event.newValue) {
+      const wasSignedIn = this.canActivateAsLoggedIn() || !!this.currentUser();
       this.tokenStore.blockSessionCookieFallback();
       this.clearLocalAuthUi({ preserveSessionStorageToken: false });
       this.authSnapshot.set(undefined);
       this.prevAuthForRedirect = undefined;
-      // Signed out elsewhere: a public page stays, signed out; one that needs a login goes to
-      // sign in. A page still loading is judged once it has landed.
-      // A sign-in adopted meanwhile (the other tab signed in again) keeps the page.
+      // Signed out elsewhere: this tab says so; a public page stays, signed out, and one that
+      // needs a login goes to sign in. A page still loading is judged once it has landed. A
+      // sign-in adopted meanwhile (the other tab signed in again) keeps the page, unannounced.
       this.afterNavigationSettles(() => {
-        if (
-          !this.canActivateAsLoggedIn() &&
-          routeRequiresLogin(this.router.routerState.snapshot.root)
-        ) {
+        if (!wasSignedIn || this.canActivateAsLoggedIn()) {
+          return;
+        }
+        this.message.info(this.translate.instant('AUTH.SIGNED_OUT_IN_ANOTHER_TAB'));
+        if (routeRequiresLogin(this.router.routerState.snapshot.root)) {
           void this.goToLoginAndComeBack();
         }
       });

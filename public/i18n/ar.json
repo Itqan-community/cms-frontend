@@ -16,6 +16,7 @@
   "AUTH": {
     "MUST_LOGIN_TO_VIEW": "يجب تسجيل الدخول لعرض هذه الصفحة.",
     "SESSION_EXPIRED": "انتهت صلاحية جلستك. يرجى تسجيل الدخول مرة أخرى.",
+    "SIGNED_OUT_IN_ANOTHER_TAB": "تم تسجيل خروجك في تبويب آخر.",
     "ERRORS": {
       "CODES": {
         "ACCOUNT_INACTIVE": "هذا الحساب غير نشط حالياً.",
