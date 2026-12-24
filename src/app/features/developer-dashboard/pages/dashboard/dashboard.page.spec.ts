@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { UsageApiService } from '../../../usage/services/usage-api.service';
@@ -65,11 +65,14 @@ describe('DeveloperDashboardPage', () => {
   beforeEach(async () => {
     queryParams = new BehaviorSubject(convertToParamMap({}));
     dashboard = jasmine.createSpy('dashboard');
-    summary = jasmine
-      .createSpy('summary')
-      .and.returnValue(
-        of({ metrics: { api_calls: { value: 12430, previous: 11500, change: 0.08 } } })
-      );
+    summary = jasmine.createSpy('summary').and.returnValue(
+      of({
+        metrics: { api_calls: { value: 12430, previous: 11500, change: 0.08 } },
+        definitions: {},
+        disclaimers: [],
+        data_updated_at: null,
+      })
+    );
     timeseries = jasmine.createSpy('timeseries').and.returnValue(
       of({
         metric: 'api_calls',
@@ -109,136 +112,16 @@ describe('DeveloperDashboardPage', () => {
     TestBed.inject(TranslateService).use('en');
   });
 
-  it('loads the last 30 days of API calls for the developer and shows their errors itself', () => {
+  it('shows the full developer usage report on the Statistics tab', () => {
     openTab('stats');
-    render(emptyDashboard());
-    const quiet = { callerShowsErrors: true };
-    const [scope, filters, opts] = summary.calls.mostRecent().args;
-    expect(scope).toBe('developer');
-    expect(opts).toEqual(quiet);
-    const days = (Date.parse(filters.end_date) - Date.parse(filters.start_date)) / 86_400_000 + 1;
-    expect(days).toBe(30);
-    expect(timeseries).toHaveBeenCalledWith(
-      'developer',
-      filters,
-      { metric: 'api_calls', granularity: 'day' },
-      quiet
+    const root = render(emptyDashboard());
+    const usage = root.querySelector('app-usage-dashboard[data-test="usage"]');
+    expect(usage).not.toBeNull();
+    expect(summary.calls.mostRecent().args[0]).toBe('developer');
+    const panels = breakdown.calls.allArgs().map((args) => args[2].by);
+    expect(panels).toEqual(
+      jasmine.arrayContaining(['asset', 'country', 'channel', 'hour_of_week'])
     );
-    expect(breakdown).toHaveBeenCalledWith(
-      'developer',
-      filters,
-      { metric: 'api_calls', by: 'asset', limit: 3 },
-      quiet
-    );
-  });
-
-  it('lists the top assets with links, keeping the privacy floor as the API sends it', () => {
-    openTab('stats');
-    const root = render(emptyDashboard());
-    const top = root.querySelector('[data-test="top-assets"]') as HTMLElement;
-    expect(top.querySelectorAll('li').length).toBe(2);
-    expect(links(top)).toEqual(['/gallery/asset/7']);
-    expect(top.textContent).toContain('Tafsir Al-Sadi');
-    expect(top.textContent).toContain('120');
-    expect(top.textContent).toContain('<3');
-  });
-
-  it('shows an empty state when no asset was used', () => {
-    openTab('stats');
-    breakdown.and.returnValue(of({ items: [], other: null, total: null }));
-    const root = render(emptyDashboard());
-    const top = root.querySelector('[data-test="top-assets"]') as HTMLElement;
-    expect(top.textContent).toContain('DEVELOPER_DASHBOARD.USAGE.TOP_EMPTY');
-  });
-
-  it('degrades a failed summary to a dash and shows a failed trend in the chart only', () => {
-    openTab('stats');
-    const failure = new HttpErrorResponse({ status: 500, error: { message: 'Usage is down' } });
-    summary.and.returnValue(throwError(() => failure));
-    timeseries.and.returnValue(throwError(() => failure));
-    const root = render(emptyDashboard());
-    const tiles = root.querySelector('[data-test="tiles"]')?.textContent ?? '';
-    expect(tiles).toContain('—');
-    const usage = root.querySelector('[data-test="usage"]') as HTMLElement;
-    expect(usage.querySelector('.usage-chart__error')?.textContent).toContain('Usage is down');
-    expect((root.textContent ?? '').split('Usage is down').length - 1).toBe(1);
-  });
-
-  it('labels the narrow chart with day and month, keeps the full date in the tooltip', () => {
-    openTab('stats');
-    timeseries.and.returnValue(
-      of({
-        metric: 'api_calls',
-        granularity: 'day',
-        partial_buckets: [],
-        series: [{ key: 'all', label: null, points: [{ t: '2026-12-23', value: 4 }] }],
-        previous: null,
-        data_updated_at: null,
-      })
-    );
-    render(emptyDashboard());
-    const options = fixture.componentInstance.trendOptions() as unknown as {
-      xAxis: { data: string[]; axisLabel: { hideOverlap: boolean } };
-      tooltip: { formatter: (params: unknown[]) => string };
-    };
-    expect(options.xAxis.data).toEqual(['Dec 23']);
-    expect(options.xAxis.axisLabel.hideOverlap).toBeTrue();
-    const html = options.tooltip.formatter([
-      { marker: '', seriesName: 'x', seriesIndex: 0, dataIndex: 0, value: 4, axisValueLabel: '' },
-    ]);
-    expect(html).toContain('Dec 23, 2026');
-  });
-
-  it('shows one error with one retry when both usage requests fail', () => {
-    openTab('stats');
-    const failure = new HttpErrorResponse({ status: 500, error: { message: 'Usage is down' } });
-    timeseries.and.returnValue(throwError(() => failure));
-    breakdown.and.returnValue(throwError(() => failure));
-    const root = render(emptyDashboard());
-    const usage = root.querySelector('[data-test="usage"]') as HTMLElement;
-    expect(usage.querySelectorAll('[role="alert"]').length).toBe(1);
-    expect(usage.querySelectorAll('button').length).toBe(1);
-    expect(usage.querySelector('[data-test="top-assets"]')).toBeNull();
-
-    timeseries.calls.reset();
-    breakdown.calls.reset();
-    (usage.querySelector('.usage-chart__error button') as HTMLButtonElement).click();
-    expect(timeseries).toHaveBeenCalledTimes(1);
-    expect(breakdown).toHaveBeenCalledTimes(1);
-  });
-
-  it('ignores a stale usage error after a retry succeeded', () => {
-    openTab('stats');
-    const failure = new HttpErrorResponse({ status: 500, error: { message: 'Old is down' } });
-    const stale = new Subject<never>();
-    timeseries.and.returnValue(throwError(() => failure));
-    breakdown.and.returnValue(stale);
-    const root = render(emptyDashboard());
-    const usage = root.querySelector('[data-test="usage"]') as HTMLElement;
-
-    timeseries.and.returnValue(of({ series: [], previous: null }));
-    breakdown.and.returnValue(of({ items: [], other: null, total: null }));
-    (usage.querySelector('.usage-chart__error button') as HTMLButtonElement).click();
-    expect(stale.observed).toBeFalse();
-    stale.error(failure);
-    fixture.detectChanges();
-    expect(fixture.componentInstance.topAssets().error).toBe('');
-    expect(root.textContent).not.toContain('Old is down');
-  });
-
-  it('gives a failed top-assets list its own error and retry when the chart loaded', () => {
-    openTab('stats');
-    const failure = new HttpErrorResponse({ status: 500, error: { message: 'Top is down' } });
-    breakdown.and.returnValue(throwError(() => failure));
-    const root = render(emptyDashboard());
-    const usage = root.querySelector('[data-test="usage"]') as HTMLElement;
-    const alerts = usage.querySelectorAll('[role="alert"]');
-    expect(alerts.length).toBe(1);
-    expect(alerts[0].textContent).toContain('Top is down');
-    breakdown.and.returnValue(of({ items: [], other: null, total: null }));
-    (usage.querySelector('[data-test="top-retry"]') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    expect(usage.querySelectorAll('[role="alert"]').length).toBe(0);
   });
 
   it('formats the failed-request counts like the tiles', () => {
@@ -504,16 +387,17 @@ describe('DeveloperDashboardPage', () => {
     );
   });
 
-  it('shows the tiles from the counts and the 30-day API calls with their change', () => {
+  it('shows the tiles from the counts', () => {
     openTab('stats');
     const root = render({
       ...emptyDashboard(),
-      counts: { assets_with_access: 6, pending_requests: 1, open_reports: 2, active_keys: 2 },
+      counts: { assets_with_access: 1206, pending_requests: 1, open_reports: 2, active_keys: 2 },
     });
-    const tiles = root.querySelector('[data-test="tiles"]')?.textContent ?? '';
-    expect(tiles).toContain('12,430');
-    expect(tiles).toContain('+8%');
-    expect(tiles).toContain('6');
+    const tiles = root.querySelectorAll('[data-test="tiles"] .dev-dash__tile');
+    expect(tiles.length).toBe(3);
+    const text = root.querySelector('[data-test="tiles"]')?.textContent ?? '';
+    expect(text).toContain('1,206');
+    expect(text).not.toContain('DEVELOPER_DASHBOARD.TILES.CALLS');
   });
 
   it('lists the active keys with their last use', () => {
@@ -556,25 +440,41 @@ describe('DeveloperDashboardPage', () => {
       const root = render(emptyDashboard());
       expect(root.querySelector('[data-test="attention"], [data-test="access"]')).not.toBeNull();
       expect(root.querySelector('[data-test="tiles"]')).toBeNull();
+      expect(root.querySelector('app-usage-dashboard')).toBeNull();
       expect(summary).not.toHaveBeenCalled();
       expect(timeseries).not.toHaveBeenCalled();
       expect(breakdown).not.toHaveBeenCalled();
       expect(dashboard).toHaveBeenCalledTimes(1);
     });
 
-    it('opens Statistics from ?tab=stats and loads usage once', () => {
+    it('opens Statistics from ?tab=stats and keeps the report when the tab is shown again', async () => {
       openTab('stats');
       const root = render(emptyDashboard());
+      // The tab set marks a tab as opened in a microtask; only then is its content kept.
+      await fixture.whenStable();
       expect(root.querySelector('[data-test="tiles"]')).not.toBeNull();
       expect(root.querySelector('[data-test="access"]')).toBeNull();
       expect(summary).toHaveBeenCalledTimes(1);
+      const report = root.querySelector('app-usage-dashboard');
       openTab(null);
       fixture.detectChanges();
+      await fixture.whenStable();
       openTab('stats');
       fixture.detectChanges();
+      await fixture.whenStable();
+      // Shown again on the same (empty) URL view: the same report, nothing reloads.
+      expect(root.querySelector('app-usage-dashboard')).toBe(report);
       expect(summary).toHaveBeenCalledTimes(1);
       expect(timeseries).toHaveBeenCalledTimes(1);
-      expect(breakdown).toHaveBeenCalledTimes(1);
+    });
+
+    it('applies usage filters from the URL next to tab=stats', () => {
+      queryParams.next(convertToParamMap({ tab: 'stats', range: '7d', channel: 'web' }));
+      render(emptyDashboard());
+      const filters = summary.calls.mostRecent().args[1];
+      expect(filters.channel).toBe('web');
+      const days = (Date.parse(filters.end_date) - Date.parse(filters.start_date)) / 86_400_000 + 1;
+      expect(days).toBe(7);
     });
 
     it('loads usage when Statistics is first opened later', () => {
@@ -594,7 +494,7 @@ describe('DeveloperDashboardPage', () => {
       expect(summary).not.toHaveBeenCalled();
     });
 
-    it('puts the tab in the URL, none for the overview', () => {
+    it('puts the tab in the URL, none for the overview, and leaves the usage filters alone', () => {
       const root = render(emptyDashboard());
       const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
       const tabs = root.querySelectorAll<HTMLElement>('[role="tab"]');
@@ -606,6 +506,18 @@ describe('DeveloperDashboardPage', () => {
       fixture.detectChanges();
       fixture.componentInstance.onTabChange(0);
       expect(navigate.calls.mostRecent().args[1]?.queryParams).toEqual({ tab: null });
+      expect(navigate.calls.mostRecent().args[1]?.queryParamsHandling).toBe('merge');
+    });
+
+    it('ignores usage filters while on the overview and applies them when Statistics opens', async () => {
+      queryParams.next(convertToParamMap({ range: '7d', channel: 'web' }));
+      render(emptyDashboard());
+      expect(summary).not.toHaveBeenCalled();
+      queryParams.next(convertToParamMap({ tab: 'stats', range: '7d', channel: 'web' }));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(summary).toHaveBeenCalledTimes(1);
+      expect(summary.calls.mostRecent().args[1].channel).toBe('web');
     });
   });
 });

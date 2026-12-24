@@ -212,7 +212,7 @@
 
   &__tiles {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
     gap: 16px;
   }
 
@@ -238,19 +238,6 @@
     font-size: 24px;
     font-weight: 700;
     color: var(--color-text-strong, var(--color-neutral-800));
-  }
-
-  &__change {
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--admin-text-600);
-
-    &--up {
-      color: var(--color-success-text, var(--admin-accent-600));
-    }
-    &--down {
-      color: var(--color-danger-text, var(--color-red-600));
-    }
   }
 
   &__columns {
@@ -286,36 +273,6 @@
     word-break: break-all;
   }
 
-  &__top {
-    margin-block-start: 16px;
-  }
-
-  &__h3 {
-    margin: 0 0 4px;
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--color-text-strong, var(--color-neutral-800));
-  }
-
-  &__inline-error {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-    padding: 8px 0;
-    font-size: 14px;
-    color: var(--color-danger-text, var(--color-red-600));
-
-    p {
-      margin: 0;
-    }
-
-    .ant-btn {
-      border-radius: var(--radius-md);
-    }
-  }
-
   &__empty {
     margin: 0;
     padding: 8px 0;
@@ -338,18 +295,6 @@
     p {
       margin: 0;
     }
-  }
-
-  // The usage chart brings its own card; flatten it inside ours.
-  app-usage-chart ::ng-deep .usage-chart {
-    padding: 0;
-    border: 0;
-  }
-}
-
-@media (max-width: 991.98px) {
-  .dev-dash__tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
