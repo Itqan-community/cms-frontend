@@ -165,7 +165,9 @@
                   <div class="dev-dash__row-main">
                     <app-report-status-chip [status]="row.status" />
                     <a [routerLink]="['/account/reports', row.id]">{{
-                      row.asset?.name || row.context_label
+                      row.asset?.name ||
+                        row.context_label ||
+                        ('DEVELOPER_DASHBOARD.REPORT_DETAIL.TITLE' | translate)
                     }}</a>
                     @if (row.awaiting_reply) {
                       <span class="dev-dash__badge">{{
