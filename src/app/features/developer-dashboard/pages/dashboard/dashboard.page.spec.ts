@@ -149,6 +149,30 @@ describe('DeveloperDashboardPage', () => {
     expect((root.textContent ?? '').split('Usage is down').length - 1).toBe(1);
   });
 
+  it('labels the narrow chart with day and month, keeps the full date in the tooltip', () => {
+    timeseries.and.returnValue(
+      of({
+        metric: 'api_calls',
+        granularity: 'day',
+        partial_buckets: [],
+        series: [{ key: 'all', label: null, points: [{ t: '2026-12-23', value: 4 }] }],
+        previous: null,
+        data_updated_at: null,
+      })
+    );
+    render(emptyDashboard());
+    const options = fixture.componentInstance.trendOptions() as unknown as {
+      xAxis: { data: string[]; axisLabel: { hideOverlap: boolean } };
+      tooltip: { formatter: (params: unknown[]) => string };
+    };
+    expect(options.xAxis.data).toEqual(['Dec 23']);
+    expect(options.xAxis.axisLabel.hideOverlap).toBeTrue();
+    const html = options.tooltip.formatter([
+      { marker: '', seriesName: 'x', seriesIndex: 0, dataIndex: 0, value: 4, axisValueLabel: '' },
+    ]);
+    expect(html).toContain('Dec 23, 2026');
+  });
+
   it('renders each attention item with its action link', () => {
     const root = render({
       ...emptyDashboard(),
