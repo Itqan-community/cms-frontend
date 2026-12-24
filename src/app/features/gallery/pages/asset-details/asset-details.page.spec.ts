@@ -3,7 +3,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { provideRouter, Router } from '@angular/router';
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NzModalService } from 'ng-zorro-antd/modal';
 import { of } from 'rxjs';
@@ -39,7 +39,7 @@ describe('AssetDetailsPage actions', () => {
     };
   }
 
-  function render(details: AssetDetails, loggedIn: boolean) {
+  function render(details: AssetDetails, loggedIn: boolean, fragment: string | null = null) {
     TestBed.configureTestingModule({
       imports: [AssetDetailsPage, TranslateModule.forRoot()],
       providers: [
@@ -61,6 +61,9 @@ describe('AssetDetailsPage actions', () => {
     });
     TestBed.overrideProvider(NzModalService, {
       useValue: jasmine.createSpyObj<NzModalService>('NzModalService', ['confirm']),
+    });
+    Object.defineProperty(TestBed.inject(ActivatedRoute).snapshot, 'fragment', {
+      value: fragment,
     });
     const fixture = TestBed.createComponent(AssetDetailsPage);
     fixture.detectChanges();
@@ -106,6 +109,25 @@ describe('AssetDetailsPage actions', () => {
 
     expect(el.querySelector('[class*="download"]')).toBeNull();
     expect(el.textContent).not.toContain('DOWNLOAD');
+  });
+
+  it('scrolls to the #get-asset fragment once the asset has loaded', () => {
+    const scrolled: string[] = [];
+    spyOn(HTMLElement.prototype, 'scrollIntoView').and.callFake(function (this: HTMLElement) {
+      scrolled.push(this.id);
+    });
+
+    render(asset(), true, 'get-asset');
+
+    expect(scrolled).toEqual(['get-asset']);
+  });
+
+  it('does not scroll when the URL has no fragment', () => {
+    const scroll = spyOn(HTMLElement.prototype, 'scrollIntoView');
+
+    render(asset(), true);
+
+    expect(scroll).not.toHaveBeenCalled();
   });
 
   it('shows the install command with a copy button', () => {
