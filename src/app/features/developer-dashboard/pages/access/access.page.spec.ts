@@ -26,6 +26,7 @@ function row(over: Partial<DeveloperAccess> = {}): DeveloperAccess {
     },
     latest_version: null,
     updated_since_grant: false,
+    install_name: null,
     ...over,
   };
 }
@@ -140,6 +141,46 @@ describe('DeveloperAccessPage', () => {
     expect(howToGet?.textContent).toContain('DEVELOPER_DASHBOARD.ACCESS_PAGE.HOW_TO_GET');
     expect(root.querySelector('[data-test="new-version"]')).not.toBeNull();
     expect(root.querySelector('[data-test="expired"]')).not.toBeNull();
+  });
+
+  it('shows the quran-pm command on an approved row the CLI can install', () => {
+    access.and.returnValue(
+      of({
+        results: [
+          row({ id: 1, install_name: 'tafsir-house/main/al-sadi' }),
+          row({ id: 2, status: 'pending', access: null, install_name: 'hafs-mushaf' }),
+          row({ id: 3 }),
+        ],
+        count: 3,
+      })
+    );
+    const root = render();
+    const installs = root.querySelectorAll('[data-test="install"]');
+    expect(installs.length).toBe(1);
+    expect(installs[0].querySelector('code')?.textContent).toBe(
+      'quran-pm add tafsir-house/main/al-sadi'
+    );
+  });
+
+  it('hides the quran-pm command once the access expired', () => {
+    access.and.returnValue(
+      of({
+        results: [
+          row({
+            install_name: 'hafs-mushaf',
+            access: {
+              granted_at: '2026-12-02T10:00:00Z',
+              expires_at: '2026-12-20T00:00:00Z',
+              is_active: false,
+              is_expired: true,
+              effective_license: 'CC-BY-4.0',
+            },
+          }),
+        ],
+        count: 1,
+      })
+    );
+    expect(render().querySelector('[data-test="install"]')).toBeNull();
   });
 
   it('names the category with the gallery label, not the raw slug', () => {

@@ -6,6 +6,8 @@ import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzPaginationModule } from 'ng-zorro-antd/pagination';
 import { NzSkeletonModule } from 'ng-zorro-antd/skeleton';
 import { Subscription } from 'rxjs';
+import { QuranPmAddCommandComponent } from '../../../gallery/components/quran-pm-add-command/quran-pm-add-command.component';
+import type { AssetPackage } from '../../../gallery/models/assets.model';
 import { LangSwitchComponent } from '../../../../shared/components/lang-switch/lang-switch.component';
 import { resolveApiErrorMessage } from '../../../../shared/utils/api-error-resolver.util';
 import { AccessStatusChipComponent } from '../../components/access-status-chip/access-status-chip.component';
@@ -29,6 +31,7 @@ const STATUSES: AccessStatus[] = ['pending', 'approved', 'rejected'];
     LangSwitchComponent,
     AccessStatusChipComponent,
     RelativeTimePipe,
+    QuranPmAddCommandComponent,
   ],
   templateUrl: './access.page.html',
   styleUrl: './access.page.less',
@@ -51,6 +54,11 @@ export class DeveloperAccessPage implements OnInit {
   readonly rows = signal<DeveloperAccess[]>([]);
   readonly total = signal(0);
   readonly empty = computed(() => !this.loading() && !this.error() && this.rows().length === 0);
+
+  /** The install name as the CLI command block expects it: the source language, no shelf prefix to add. */
+  packageOf(installName: string): AssetPackage {
+    return { slug: installName, languages: [] };
+  }
 
   ngOnInit(): void {
     this.translate.onLangChange

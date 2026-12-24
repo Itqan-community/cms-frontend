@@ -128,6 +128,13 @@
                   >{{ 'DEVELOPER_DASHBOARD.ACCESS_PAGE.HOW_TO_GET' | translate }}</a
                 >
               </div>
+              @if (row.install_name && !row.access?.is_expired) {
+                <app-quran-pm-add-command
+                  class="access-page__install"
+                  data-test="install"
+                  [package]="packageOf(row.install_name)"
+                />
+              }
             }
           </li>
         }
