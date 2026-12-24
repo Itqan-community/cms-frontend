@@ -60,7 +60,7 @@ describe('usage-chart-options', () => {
     expect(options.series[0].data).toEqual([3, 0]);
     expect(options.series[1].data).toEqual([1, null]);
     expect(options.xAxis.data).toEqual(['Oct 1, 2026', 'Oct 2, 2026']);
-    expect(options.xAxis.inverse).toBeFalse();
+    expect(options.xAxis.inverse).toBeUndefined();
     expect(options.yAxis.position).toBe('left');
   });
 
@@ -76,14 +76,17 @@ describe('usage-chart-options', () => {
       })
     );
 
-    expect(options.xAxis.inverse).toBeTrue();
+    // RTL reverses the data (newest on the left), not the axis: see `dateAxisOrder`.
+    expect(options.xAxis.inverse).toBeUndefined();
+    expect(options.xAxis.data).toEqual(['Oct 2, 2026', 'Oct 1, 2026']);
     expect(options.yAxis.position).toBe('right');
     expect(options.legend?.right).toBeDefined();
     expect(options.series.map((s) => s.name)).toEqual([
       'SA',
       'Previous period (Sep 29, 2026 – Sep 30, 2026)',
     ]);
-    expect(options.series[1].data).toEqual([2, 4]);
+    expect(options.series[0].data).toEqual([0, 3]);
+    expect(options.series[1].data).toEqual([4, 2]);
   });
 
   it('buildTrendOptions shows each comparison point with its own date and escapes names', () => {
@@ -216,7 +219,7 @@ describe('usage-chart-options', () => {
     it('formats the trend dates and values in the active language and lays out RTL', () => {
       const built = buildTrendOptions(series.slice(0, 1), { rtl: true, lang: 'ar', labels });
 
-      expect(asBuilt(built).xAxis.data).toEqual([day('2026-10-01', 'ar'), day('2026-10-02', 'ar')]);
+      expect(asBuilt(built).xAxis.data).toEqual([day('2026-10-02', 'ar'), day('2026-10-01', 'ar')]);
       expect(tooltipOf(built).valueFormatter(12345)).toBe(
         new Intl.NumberFormat('ar').format(12345)
       );
@@ -364,15 +367,88 @@ describe('usage-chart-options', () => {
       expect(options.xAxis.axisLabel.formatter(8000)).toBe('8K');
     });
 
-    it('date axes use an explicit label interval (auto collapses reversed RTL axes)', () => {
+    it('date axes use an explicit label interval that labels the same dates in RTL', () => {
       expect(timeLabelInterval(7)).toBe(0);
       expect(timeLabelInterval(90)).toBe(11);
       const points = Array.from({ length: 90 }, (_, day) => ({ t: '2026-07-25', value: day }));
+      const build = (rtl: boolean) =>
+        buildTrendOptions([{ key: 'all', label: null, points }], {
+          rtl,
+          labels: { other: 'o', unknown: 'u', previous: 'p' },
+        }) as { xAxis: { axisLabel: { interval: number | ((index: number) => boolean) } } };
+      expect(build(false).xAxis.axisLabel.interval).toBe(11);
+      // Screen index 89 is the oldest day (data index 0), labelled like LTR's first label.
+      const rtl = build(true).xAxis.axisLabel.interval as (index: number) => boolean;
+      expect(rtl(89)).toBeTrue();
+      expect(rtl(77)).toBeTrue();
+      expect(rtl(88)).toBeFalse();
+    });
+
+    it('maps RTL spikes and tooltip titles back to their own day', () => {
+      const points = [1, 1, 1, 1, 1, 1, 1, 10].map((value, day) => ({
+        t: `2026-10-0${day + 1}`,
+        value,
+      }));
+      const titles = points.map((point) => `title ${point.t}`);
       const options = buildTrendOptions([{ key: 'all', label: null, points }], {
         rtl: true,
-        labels: { other: 'o', unknown: 'u', previous: 'p' },
-      }) as { xAxis: { axisLabel: { interval: number } } };
-      expect(options.xAxis.axisLabel.interval).toBe(11);
+        labels: { other: 'o', unknown: 'u', previous: 'p', spike: 'Spike' },
+        spikes: true,
+        buckets: { axis: points.map((point) => point.t), titles },
+      }) as {
+        series: { markPoint: { data: { coord: number[] }[] } }[];
+        tooltip: { formatter: (params: unknown[]) => string };
+      };
+      // The spike (data index 7, the newest day) sits at screen index 0 in RTL.
+      expect(options.series[0].markPoint.data).toEqual([{ coord: [0, 10] }]);
+      const html = options.tooltip.formatter([
+        {
+          marker: '',
+          seriesName: 'x',
+          seriesIndex: 0,
+          dataIndex: 0,
+          value: 10,
+          axisValueLabel: '',
+        },
+      ]);
+      expect(html).toContain('title 2026-10-08');
+    });
+
+    it('keeps an Arabic date chart wide in a narrow card (ECharts collapsed inverse axes)', async () => {
+      const echarts = (await import('../usage-echarts')).default;
+      const points = Array.from({ length: 30 }, (_, day) => ({
+        t: new Date(Date.UTC(2026, 10, 25 + day)).toISOString().slice(0, 10),
+        value: day * 100,
+      }));
+      const host = document.createElement('div');
+      host.style.width = '400px';
+      host.style.height = '160px';
+      document.body.appendChild(host);
+      const chart = echarts.init(host);
+      try {
+        chart.setOption(
+          buildTrendOptions([{ key: 'all', label: 'Calls', points }], {
+            rtl: true,
+            lang: 'ar',
+            labels: { other: 'o', unknown: 'u', previous: 'p' },
+          })
+        );
+        const grid = (
+          chart as unknown as {
+            getModel(): {
+              getComponent(type: string): { coordinateSystem: { getRect(): { width: number } } };
+            };
+          }
+        )
+          .getModel()
+          .getComponent('grid')
+          .coordinateSystem.getRect();
+        // With `xAxis.inverse` the plot shrank to 0px here.
+        expect(grid.width).toBeGreaterThan(250);
+      } finally {
+        chart.dispose();
+        host.remove();
+      }
     });
 
     it('formatPeriod labels a day in the Hijri calendar when asked', () => {
@@ -395,21 +471,23 @@ describe('usage-chart-options', () => {
         }
       ) as {
         series: { name: string; stack?: string; yAxisIndex?: number; data: number[] }[];
-        xAxis: { inverse: boolean };
+        xAxis: { inverse?: boolean; data: string[] };
         tooltip: { formatter: (params: unknown[]) => string };
       };
       expect(options.series.map((item) => item.name)).toEqual(['New', 'Back', 'All']);
       expect(options.series[0].stack).toBe('active');
-      expect(options.series[1].data).toEqual([1, 3]);
+      // RTL reverses the data (newest on the left), not the axis.
+      expect(options.series[1].data).toEqual([3, 1]);
       expect(options.series[2].yAxisIndex).toBe(1);
-      expect(options.xAxis.inverse).toBeTrue();
+      expect(options.xAxis.inverse).toBeUndefined();
+      expect(options.xAxis.data).toEqual(['Oct 13, 2026', 'Oct 12, 2026']);
       // The tooltip sums the bars and shows the running total separately.
       const html = options.tooltip.formatter([
         {
           marker: '',
           seriesName: 'New',
           seriesIndex: 0,
-          dataIndex: 1,
+          dataIndex: 0,
           value: 1,
           axisValueLabel: 'Oct 13',
         },
@@ -417,7 +495,7 @@ describe('usage-chart-options', () => {
           marker: '•',
           seriesName: 'All',
           seriesIndex: 2,
-          dataIndex: 1,
+          dataIndex: 0,
           value: 6,
           axisValueLabel: 'Oct 13',
         },
