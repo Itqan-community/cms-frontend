@@ -3,7 +3,7 @@ import { ManagedApiKey } from '../../../core/auth/models/api-keys.model';
 /** Developer dashboard payloads, snake_case as `/cms-api/developers/*` returns them. */
 
 export type AccessStatus = 'pending' | 'approved' | 'rejected';
-export type ReportStatus = 'open' | 'in_progress' | 'resolved' | 'dismissed';
+export type ReportStatus = 'pending' | 'under_review' | 'resolved' | 'dismissed';
 
 export interface Page<T> {
   results: T[];
@@ -29,7 +29,7 @@ export interface DeveloperAccessGrant {
 export interface DeveloperAccess {
   id: number;
   status: AccessStatus;
-  intended_use: string;
+  intended_use: 'commercial' | 'non-commercial';
   purpose: string;
   created_at: string;
   decided_at: string | null;
@@ -94,14 +94,9 @@ export interface DeveloperChecklist {
 
 export interface FailedRequestRow {
   endpoint: string;
-  status_class: string;
+  status_class: 'client_error' | 'server_error';
   count: number;
   last_seen_at: string;
-}
-
-/** Raw dashboard response; `keys` are normalized by the service. */
-export interface DeveloperDashboardResponse extends Omit<DeveloperDashboard, 'keys'> {
-  keys: unknown[];
 }
 
 export interface DeveloperDashboard {
@@ -117,6 +112,11 @@ export interface DeveloperDashboard {
   recent_reports: DeveloperReport[];
   keys: ManagedApiKey[];
   failed_requests: { total: number; top: FailedRequestRow[] };
+}
+
+/** Raw dashboard response; `keys` are normalized by the service. */
+export interface DeveloperDashboardResponse extends Omit<DeveloperDashboard, 'keys'> {
+  keys: unknown[];
 }
 
 export interface ListParams<S extends string> {
