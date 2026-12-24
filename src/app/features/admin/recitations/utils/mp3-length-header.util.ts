@@ -70,13 +70,34 @@ function frameAt(data: Uint8Array, offset: number): Frame | null {
   return { length, sideEnd, crc, kbps, rate, samples: mpeg1 ? 1152 : 576 };
 }
 
-/** Whether the frame at `offset` is a length header. Writers disagree on whether a CRC moves the tag. */
-function isLengthHeader(data: Uint8Array, offset: number, frame: Frame): boolean {
-  const tags = [
-    ascii(data, offset + frame.sideEnd),
-    ascii(data, offset + frame.sideEnd - frame.crc),
-  ];
-  return tags.some((t) => t === 'Xing' || t === 'Info') || ascii(data, offset + 36) === 'VBRI';
+const readUint32 = (data: Uint8Array, at: number): number =>
+  ((data[at] << 24) | (data[at + 1] << 16) | (data[at + 2] << 8) | data[at + 3]) >>> 0;
+
+/** Whether the Xing/Info or VBRI tag at `tagAt` holds a frame count; a marker alone says no length. */
+function countsFrames(data: Uint8Array, tagAt: number, frameEnd: number): boolean {
+  const tag = ascii(data, tagAt);
+  if (tag === 'Xing' || tag === 'Info') {
+    // Flags, then the fields they announce in order; bit 0 is the frame count.
+    return (
+      tagAt + 12 <= frameEnd &&
+      (readUint32(data, tagAt + 4) & 1) === 1 &&
+      readUint32(data, tagAt + 8) > 0
+    );
+  }
+  // VBRI: version, delay, quality (2 bytes each), byte count, then the frame count.
+  return tag === 'VBRI' && tagAt + 18 <= frameEnd && readUint32(data, tagAt + 14) > 0;
+}
+
+/**
+ * The length tag of the frame at `offset`: one that counts the frames, a marker with no count, or none.
+ * Writers disagree on whether a CRC moves the Xing/Info tag, so both places count; VBRI sits at byte 36.
+ */
+function lengthTag(data: Uint8Array, offset: number, frame: Frame): 'counts' | 'marker' | 'none' {
+  const places = [frame.sideEnd, frame.sideEnd - frame.crc, 36].map((at) => offset + at);
+  const frameEnd = offset + frame.length;
+  if (places.some((at) => countsFrames(data, at, frameEnd))) return 'counts';
+  const marker = places.some((at) => ['Xing', 'Info', 'VBRI'].includes(ascii(data, at)));
+  return marker ? 'marker' : 'none';
 }
 
 /** Whether the first audio frame of `audioHead` (the file from the end of its ID3 tag) is a length header. */
@@ -85,14 +106,12 @@ export function lengthHeader(audioHead: Uint8Array): Mp3LengthHeader {
   for (let offset = 0; offset < scanEnd; offset++) {
     const frame = frameAt(audioHead, offset);
     if (!frame) continue;
-    // A frame header is real when another one follows it (or the bytes read end first).
-    if (
-      offset + frame.length + 4 <= audioHead.length &&
-      !frameAt(audioHead, offset + frame.length)
-    ) {
-      continue;
-    }
-    return isLengthHeader(audioHead, offset, frame) ? 'present' : 'missing';
+    // A whole frame followed by another frame header (or by the last few bytes read): not a cut-off
+    // candidate at the end of a short file, nor stray sync bytes in leftover tag data.
+    const frameEnd = offset + frame.length;
+    if (frameEnd > audioHead.length) continue;
+    if (frameEnd + 4 <= audioHead.length && !frameAt(audioHead, frameEnd)) continue;
+    return lengthTag(audioHead, offset, frame) === 'counts' ? 'present' : 'missing';
   }
   return 'not_mp3';
 }
@@ -118,7 +137,8 @@ const bytesOf = async (file: Blob, start: number, end: number): Promise<Uint8Arr
 /**
  * The file to upload, with a length header added when it has none. A file with a header, or that is not MP3
  * audio, goes as it is (the server judges the rest). Without a header, a constant-bitrate file gets one; a
- * variable-bitrate one, or one whose bitrate is too low to hold the header, is `unfixable`. Only the first
+ * variable-bitrate one, one whose bitrate is too low to hold the header, or one with a length marker that holds
+ * no frame count, is `unfixable`. Only the first
  * ~136 KB is read for a file that has its header; one without is read once, in chunks, to count its frames.
  */
 export async function prepareMp3ForUpload(file: Blob): Promise<PreparedMp3> {
@@ -145,7 +165,10 @@ export async function prepareMp3ForUpload(file: Blob): Promise<PreparedMp3> {
     }
   }
   if (!first) return { status: 'as_is', file };
-  if (isLengthHeader(head, at - start, first)) return { status: 'as_is', file };
+  // A marker with no count can't be fixed by adding a frame before it: that frame would then play as silence.
+  const tag = lengthTag(head, at - start, first);
+  if (tag === 'counts') return { status: 'as_is', file };
+  if (tag === 'marker') return { status: 'unfixable' };
 
   const { frames, bitrates } = await countFrames(file, at, end);
   if (!frames || bitrates.size !== 1) return { status: 'unfixable' };
