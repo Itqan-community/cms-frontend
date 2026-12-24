@@ -24,7 +24,7 @@ export const TIMING_LEVEL_FILTERS: readonly TimingLevelFilter[] = [
   'word',
   'none',
 ];
-export const MIN_BITRATE_OPTIONS: readonly number[] = [64, 128, 256];
+export const MIN_BITRATE_OPTIONS: readonly number[] = [192, 256, 320];
 
 /** `GET /recitation-filters/`: riwayahs and qiraahs the gallery's recitations use. */
 export interface RecitationFilterOptions {
