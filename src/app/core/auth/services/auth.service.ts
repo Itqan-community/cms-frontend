@@ -309,7 +309,7 @@ export class AuthService {
           !this.canActivateAsLoggedIn() &&
           routeRequiresLogin(this.router.routerState.snapshot.root)
         ) {
-          void this.router.navigate([ALLAUTH_LOGIN_URL]);
+          void this.goToLoginAndComeBack();
         }
       });
       return;
@@ -543,8 +543,13 @@ export class AuthService {
         this.message.warning(this.translate.instant('AUTH.SESSION_EXPIRED'));
       }
       this.goingToLogin = true;
-      void this.router.navigate([ALLAUTH_LOGIN_URL]).finally(() => (this.goingToLogin = false));
+      void this.goToLoginAndComeBack().finally(() => (this.goingToLogin = false));
     });
+  }
+
+  /** Opens the login page; the next sign-in comes back to the page the visitor is on. */
+  private goToLoginAndComeBack(): Promise<boolean> {
+    return this.router.navigate([ALLAUTH_LOGIN_URL], { queryParams: { next: this.router.url } });
   }
 
   /**
