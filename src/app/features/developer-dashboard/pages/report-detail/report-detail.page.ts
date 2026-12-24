@@ -46,6 +46,7 @@ export class DeveloperReportDetailPage implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
   private request: Subscription | null = null;
+  private replyRequest: Subscription | null = null;
   private readonly box = viewChild<ElementRef<HTMLTextAreaElement>>('replyBox');
 
   readonly maxLength = REPLY_MAX_LENGTH;
@@ -70,7 +71,10 @@ export class DeveloperReportDetailPage implements OnInit {
     this.translate.onLangChange
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((event) => this.lang.set(event.lang));
-    this.destroyRef.onDestroy(() => this.request?.unsubscribe());
+    this.destroyRef.onDestroy(() => {
+      this.request?.unsubscribe();
+      this.replyRequest?.unsubscribe();
+    });
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       this.id.set(Number(params.get('id')));
       this.load();
@@ -79,6 +83,8 @@ export class DeveloperReportDetailPage implements OnInit {
 
   load(): void {
     this.request?.unsubscribe();
+    this.replyRequest?.unsubscribe();
+    this.sending.set(false);
     this.loading.set(true);
     this.error.set('');
     this.notFound.set(false);
@@ -118,7 +124,7 @@ export class DeveloperReportDetailPage implements OnInit {
     }
     this.sending.set(true);
     this.replyError.set('');
-    this.api.reply(report.id, this.draft().trim()).subscribe({
+    this.replyRequest = this.api.reply(report.id, this.draft().trim()).subscribe({
       next: (comment) => {
         this.report.update((r) =>
           r
@@ -132,11 +138,7 @@ export class DeveloperReportDetailPage implements OnInit {
         );
         this.draft.set('');
         this.sending.set(false);
-        const el = this.box()?.nativeElement;
-        if (el) {
-          el.value = '';
-          el.focus();
-        }
+        this.box()?.nativeElement.focus();
       },
       error: (err: unknown) => {
         this.replyError.set(

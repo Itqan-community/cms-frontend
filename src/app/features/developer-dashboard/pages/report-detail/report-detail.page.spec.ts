@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { DeveloperReportDetail } from '../../models/developer-dashboard.models';
 import { DeveloperDashboardApiService } from '../../services/developer-dashboard-api.service';
 import { DeveloperReportDetailPage } from './report-detail.page';
@@ -46,6 +46,7 @@ describe('DeveloperReportDetailPage', () => {
   let fixture: ComponentFixture<DeveloperReportDetailPage>;
   let report: jasmine.Spy;
   let reply: jasmine.Spy;
+  let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
 
   function render(): HTMLElement {
     fixture = TestBed.createComponent(DeveloperReportDetailPage);
@@ -68,12 +69,13 @@ describe('DeveloperReportDetailPage', () => {
   beforeEach(async () => {
     report = jasmine.createSpy('report').and.returnValue(of(detail()));
     reply = jasmine.createSpy('reply');
+    params = new BehaviorSubject(convertToParamMap({ id: '5' }));
     await TestBed.configureTestingModule({
       imports: [DeveloperReportDetailPage, TranslateModule.forRoot()],
       providers: [
         provideRouter([]),
         { provide: DeveloperDashboardApiService, useValue: { report, reply } },
-        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: '5' })) } },
+        { provide: ActivatedRoute, useValue: { paramMap: params } },
       ],
     }).compileComponents();
     TestBed.inject(TranslateService).use('en');
@@ -180,5 +182,41 @@ describe('DeveloperReportDetailPage', () => {
     (root.querySelector('[data-test="retry"]') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(root.querySelectorAll('[data-test="comment"]').length).toBe(2);
+  });
+
+  describe('when the route id changes', () => {
+    beforeEach(() => params.next(convertToParamMap({ id: '1' })));
+
+    it('loads the report for the new id', () => {
+      report.and.callFake((id: number) => of(detail({ id })));
+      render();
+      expect(report).toHaveBeenCalledWith(1);
+      params.next(convertToParamMap({ id: '2' }));
+      expect(report).toHaveBeenCalledWith(2);
+      expect(fixture.componentInstance.report()?.id).toBe(2);
+    });
+
+    it('drops a reply still in flight so it never lands on the next report', () => {
+      const pending = new Subject<unknown>();
+      report.and.callFake((id: number) => of(detail({ id, comments: [], comment_count: 0 })));
+      reply.and.returnValue(pending);
+      const root = render();
+      type(root, 'Hello');
+      send(root);
+      expect(fixture.componentInstance.sending()).toBeTrue();
+      params.next(convertToParamMap({ id: '2' }));
+      fixture.detectChanges();
+      expect(fixture.componentInstance.sending()).toBeFalse();
+      expect(pending.observed).toBeFalse();
+      pending.next({
+        id: 9,
+        body: 'Hello',
+        created_at: '2026-12-03T10:00:00Z',
+        is_mine: true,
+        author_label: null,
+      });
+      expect(fixture.componentInstance.report()?.id).toBe(2);
+      expect(root.querySelectorAll('[data-test="comment"]').length).toBe(0);
+    });
   });
 });
