@@ -102,4 +102,12 @@ describe('DeveloperReportsPage', () => {
     fixture.detectChanges();
     expect(root.querySelectorAll('[data-test="row"]').length).toBe(1);
   });
+
+  it('falls back to the generic title when a row has neither asset nor context', () => {
+    reports.and.returnValue(of({ results: [row({ asset: null, context_label: '' })], count: 1 }));
+    const root = render();
+    expect(root.querySelector('[data-test="row"] a')?.textContent?.trim()).toBe(
+      'DEVELOPER_DASHBOARD.REPORT_DETAIL.TITLE'
+    );
+  });
 });
