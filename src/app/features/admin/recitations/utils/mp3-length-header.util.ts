@@ -20,6 +20,8 @@ const AUDIO_HEAD_BYTES = FIRST_FRAME_SCAN_BYTES + 8 * 1024;
 const BITRATES_V1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
 const BITRATES_V2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
 const SAMPLE_RATES = [44100, 48000, 32000];
+/** Tags that may follow the last audio frame (ID3v1, APEv2, Lyrics3): a one-frame file ends in one of these. */
+const TRAILER_TAGS = ['TAG', 'APETAGEX', 'LYRICSBEGIN'];
 const ascii = (bytes: Uint8Array, at: number): string =>
   String.fromCharCode(...bytes.subarray(at, at + 4));
 
@@ -106,11 +108,14 @@ export function lengthHeader(audioHead: Uint8Array): Mp3LengthHeader {
   for (let offset = 0; offset < scanEnd; offset++) {
     const frame = frameAt(audioHead, offset);
     if (!frame) continue;
-    // A whole frame followed by another frame header (or by the last few bytes read): not a cut-off
+    // A whole frame followed by another frame header, a trailing tag or the last few bytes read: not a cut-off
     // candidate at the end of a short file, nor stray sync bytes in leftover tag data.
     const frameEnd = offset + frame.length;
     if (frameEnd > audioHead.length) continue;
-    if (frameEnd + 4 <= audioHead.length && !frameAt(audioHead, frameEnd)) continue;
+    if (frameEnd + 4 <= audioHead.length && !frameAt(audioHead, frameEnd)) {
+      const after = String.fromCharCode(...audioHead.subarray(frameEnd, frameEnd + 11));
+      if (!TRAILER_TAGS.some((tag) => after.startsWith(tag))) continue;
+    }
     return lengthTag(audioHead, offset, frame) === 'counts' ? 'present' : 'missing';
   }
   return 'not_mp3';
