@@ -1,0 +1,38 @@
+/**
+ * A status as a coloured dot plus its word (never colour alone). The status tokens are dark-only
+ * in theme.less, so light mode falls back to the literals the account pages use.
+ */
+:host {
+  display: inline-flex;
+}
+
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-strong, #333333);
+  white-space: nowrap;
+
+  &__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: var(--color-neutral-400);
+  }
+
+  &--success &__dot {
+    background: var(--color-success-text, #15803d);
+  }
+  &--warning &__dot {
+    background: var(--color-warning-600);
+  }
+  &--danger &__dot {
+    background: var(--color-danger-text, var(--color-red-600));
+  }
+  &--info &__dot {
+    background: var(--color-info-text, #1d4ed8);
+  }
+}
