@@ -54,14 +54,19 @@ export class DeveloperDashboardApiService {
     });
   }
 
+  /** The page shows the error inline (the caller shows errors). */
   reports(params: ListParams<ReportStatus>): Observable<Page<DeveloperReport>> {
     return this.http.get<Page<DeveloperReport>>(`${this.base}/issue-reports/`, {
       params: toParams(params),
+      context: callerShowsErrors(),
     });
   }
 
+  /** The page shows the error inline (the caller shows errors). */
   report(id: number): Observable<DeveloperReportDetail> {
-    return this.http.get<DeveloperReportDetail>(`${this.base}/issue-reports/${id}/`);
+    return this.http.get<DeveloperReportDetail>(`${this.base}/issue-reports/${id}/`, {
+      context: callerShowsErrors(),
+    });
   }
 
   reply(id: number, body: string): Observable<DeveloperReportComment> {
