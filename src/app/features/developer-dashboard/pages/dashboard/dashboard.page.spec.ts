@@ -5,7 +5,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NzMessageService } from 'ng-zorro-antd/message';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, finalize, of, throwError } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { McpConsentService } from '../../../../core/services/mcp-consent.service';
@@ -491,10 +491,38 @@ describe('DeveloperDashboardPage', () => {
     expect(root.querySelector('[data-test="tiles"]')).toBeNull();
 
     dashboard.and.returnValue(of(emptyDashboard()));
-    (root.querySelector('[data-test="retry"]') as HTMLButtonElement).click();
+    (root.querySelector('[data-test="retry-stats"]') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(root.querySelector('[data-test="tiles"]')).not.toBeNull();
     expect(dashboard).toHaveBeenCalledTimes(2);
+  });
+
+  describe('when the dashboard call fails', () => {
+    function failDashboard(): HTMLElement {
+      dashboard.and.returnValue(
+        throwError(() => new HttpErrorResponse({ status: 500, error: { message: 'Down' } }))
+      );
+      fixture = TestBed.createComponent(DeveloperDashboardPage);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    it('keeps the tab bar and shows the error with a retry on Overview', () => {
+      const root = failDashboard();
+      expect(root.querySelector('.ant-tabs-nav')).not.toBeNull();
+      expect(root.querySelector('[data-test="overview-error"]')?.textContent).toContain('Down');
+      expect(root.querySelector('[data-test="retry"]')).not.toBeNull();
+    });
+
+    it('still shows the usage report on Statistics, with inline errors for the rest', () => {
+      openTab('stats');
+      const root = failDashboard();
+      expect(root.querySelector('[data-test="usage"]')).not.toBeNull();
+      expect(summary).toHaveBeenCalled();
+      expect(root.querySelector('[data-test="tiles"]')).toBeNull();
+      expect(root.querySelector('[data-test="tiles-error"]')?.textContent).toContain('Down');
+      expect(root.querySelector('[data-test="failed-error"]')).not.toBeNull();
+    });
   });
 
   describe('overview layout', () => {
@@ -556,6 +584,43 @@ describe('DeveloperDashboardPage', () => {
       (root.querySelector('[data-test="reset-password"]') as HTMLButtonElement).click();
       expect(logout).toHaveBeenCalledTimes(1);
       expect(navigate).toHaveBeenCalledWith(['/account/password/reset']);
+    });
+
+    it('finishes the sign-out when the page is left, without navigating', () => {
+      const pending = new Subject<void>();
+      let completed = false;
+      logout.and.returnValue(
+        pending.asObservable().pipe(
+          finalize(() => {
+            completed = true;
+          })
+        )
+      );
+      const root = render(emptyDashboard());
+      const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+      (root.querySelector('[data-test="reset-password"]') as HTMLButtonElement).click();
+      fixture.destroy();
+      expect(completed).toBeFalse();
+      pending.next();
+      pending.complete();
+      expect(completed).toBeTrue();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('shows the unknown hint, not 0 devices, when the sessions reply is unreadable', () => {
+      getSessions.and.returnValue(of({ status: 200, data: { unexpected: true } }));
+      render(emptyDashboard());
+      expect(fixture.componentInstance.sessionCount()).toBeNull();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-test="sessions-status"]')
+          ?.textContent
+      ).toContain('DEVELOPER_DASHBOARD.SECURITY.SESSIONS_HINT');
+    });
+
+    it('counts zero for a recognised empty sessions list', () => {
+      getSessions.and.returnValue(of({ status: 200, data: [] }));
+      render(emptyDashboard());
+      expect(fixture.componentInstance.sessionCount()).toBe(0);
     });
 
     it('says two-factor is off and offers to set it up', () => {
