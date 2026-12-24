@@ -107,6 +107,22 @@ export const accountAuthRoutes: Routes = [
     canActivate: [authGuard],
   },
   {
+    path: 'account/reports',
+    loadComponent: () =>
+      import('../../features/developer-dashboard/pages/reports/reports.page').then(
+        (m) => m.DeveloperReportsPage
+      ),
+    canActivate: [authGuard],
+  },
+  {
+    path: 'account/reports/:id',
+    loadComponent: () =>
+      import('../../features/developer-dashboard/pages/report-detail/report-detail.page').then(
+        (m) => m.DeveloperReportDetailPage
+      ),
+    canActivate: [authGuard],
+  },
+  {
     path: 'account/profile',
     loadComponent: () => import('./pages/profile/profile.page').then((m) => m.AccountProfilePage),
     canActivate: [authGuard],

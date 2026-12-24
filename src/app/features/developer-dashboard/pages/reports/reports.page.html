@@ -1,0 +1,113 @@
+<div class="reports-page">
+  <div class="reports-page__topbar">
+    <a routerLink="/account" class="reports-page__back">{{
+      'DEVELOPER_DASHBOARD.REPORTS_PAGE.BACK' | translate
+    }}</a>
+    <app-lang-switch></app-lang-switch>
+  </div>
+
+  <div class="reports-page__container">
+    <header>
+      <h1 class="reports-page__title">{{ 'DEVELOPER_DASHBOARD.REPORTS.TITLE' | translate }}</h1>
+      <p class="reports-page__subtitle">
+        {{ 'DEVELOPER_DASHBOARD.REPORTS_PAGE.SUBTITLE' | translate }}
+      </p>
+    </header>
+
+    <div
+      class="reports-page__filters"
+      role="group"
+      [attr.aria-label]="'DEVELOPER_DASHBOARD.REPORTS_PAGE.FILTER' | translate"
+    >
+      @for (f of filters; track f ?? 'all') {
+        <button
+          type="button"
+          class="reports-page__filter"
+          [class.reports-page__filter--active]="status() === f"
+          [attr.aria-pressed]="status() === f"
+          [attr.data-test]="'filter-' + (f ?? 'all')"
+          (click)="setStatus(f)"
+        >
+          {{
+            f
+              ? ('DEVELOPER_DASHBOARD.REPORT_STATUS.' + f | translate)
+              : ('DEVELOPER_DASHBOARD.REPORTS_PAGE.ALL' | translate)
+          }}
+        </button>
+      }
+    </div>
+
+    @if (loading()) {
+      <nz-skeleton class="reports-page__card" [nzActive]="true" [nzParagraph]="{ rows: 6 }" />
+    } @else if (error()) {
+      <div class="reports-page__error" role="alert" data-test="error">
+        <p>{{ error() }}</p>
+        <button nz-button data-test="retry" (click)="load()">
+          {{ 'DEVELOPER_DASHBOARD.RETRY' | translate }}
+        </button>
+      </div>
+    } @else if (empty()) {
+      <div class="reports-page__card reports-page__empty" data-test="empty">
+        <p>
+          {{
+            (status()
+              ? 'DEVELOPER_DASHBOARD.REPORTS_PAGE.EMPTY_FILTERED'
+              : 'DEVELOPER_DASHBOARD.REPORTS.EMPTY'
+            ) | translate
+          }}
+        </p>
+        <a nz-button nzType="primary" routerLink="/gallery">{{
+          'DEVELOPER_DASHBOARD.ACCESS.EMPTY_ACTION' | translate
+        }}</a>
+      </div>
+    } @else {
+      <ul class="reports-page__list">
+        @for (row of rows(); track row.id) {
+          <li class="reports-page__item" data-test="row">
+            <div class="reports-page__item-head">
+              <a class="reports-page__asset" [routerLink]="['/account/reports', row.id]">{{
+                row.asset?.name || row.context_label
+              }}</a>
+              <app-report-status-chip [status]="row.status" />
+              @if (row.awaiting_reply) {
+                <span class="reports-page__badge" data-test="awaiting">{{
+                  'DEVELOPER_DASHBOARD.REPORTS_PAGE.AWAITING' | translate
+                }}</span>
+              }
+            </div>
+            @if (row.asset && row.context_label) {
+              <p class="reports-page__meta" dir="auto">{{ row.context_label }}</p>
+            }
+            <p class="reports-page__meta">
+              {{
+                'DEVELOPER_DASHBOARD.REPORTS_PAGE.CREATED'
+                  | translate: { when: row.created_at | relativeTime: lang() }
+              }}
+              ·
+              {{
+                'DEVELOPER_DASHBOARD.REPORTS_PAGE.LAST_ACTIVITY'
+                  | translate: { when: row.last_activity_at | relativeTime: lang() }
+              }}
+              ·
+              {{
+                pluralKey('DEVELOPER_DASHBOARD.REPORTS.REPLIES', row.comment_count, lang())
+                  | translate: { count: row.comment_count }
+              }}
+            </p>
+          </li>
+        }
+      </ul>
+
+      @if (total() > pageSize) {
+        <div class="admin-pagination reports-page__pagination">
+          <nz-pagination
+            [nzPageIndex]="page()"
+            [nzTotal]="total()"
+            [nzPageSize]="pageSize"
+            (nzPageIndexChange)="setPage($event)"
+          />
+        </div>
+      }
+    }
+  </div>
+</div>
