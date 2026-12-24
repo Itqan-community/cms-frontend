@@ -298,10 +298,22 @@
   }
 
   &__inline-error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
     margin: 0;
     padding: 8px 0;
     font-size: 14px;
     color: var(--color-danger-text, var(--color-red-600));
+
+    p {
+      margin: 0;
+    }
+
+    .ant-btn {
+      border-radius: var(--radius-md);
+    }
   }
 
   &__empty {

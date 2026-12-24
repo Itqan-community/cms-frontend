@@ -265,29 +265,39 @@
             [height]="chartHeight"
             (retry)="loadUsage()"
           />
-          <div class="dev-dash__top" data-test="top-assets">
-            <h3 class="dev-dash__h3">{{ 'DEVELOPER_DASHBOARD.USAGE.TOP_TITLE' | translate }}</h3>
-            @if (topAssets().loading) {
-              <nz-skeleton [nzActive]="true" [nzTitle]="false" [nzParagraph]="{ rows: 3 }" />
-            } @else if (topAssets().error) {
-              <p class="dev-dash__inline-error" role="alert">{{ topAssets().error }}</p>
-            } @else if (topAssetRows().length) {
-              <ol class="dev-dash__list">
-                @for (row of topAssetRows(); track row.id ?? $index) {
-                  <li class="dev-dash__row">
-                    @if (row.id) {
-                      <a [routerLink]="['/gallery/asset', row.id]">{{ row.label }}</a>
-                    } @else {
-                      <span>{{ row.label }}</span>
-                    }
-                    <bdi class="dev-dash__muted">{{ row.value }}</bdi>
-                  </li>
-                }
-              </ol>
-            } @else {
-              <p class="dev-dash__empty">{{ 'DEVELOPER_DASHBOARD.USAGE.TOP_EMPTY' | translate }}</p>
-            }
-          </div>
+          <!-- When both usage requests fail the chart's error (and retry) speaks for both. -->
+          @if (!(trend().error && topAssets().error)) {
+            <div class="dev-dash__top" data-test="top-assets">
+              <h3 class="dev-dash__h3">{{ 'DEVELOPER_DASHBOARD.USAGE.TOP_TITLE' | translate }}</h3>
+              @if (topAssets().loading) {
+                <nz-skeleton [nzActive]="true" [nzTitle]="false" [nzParagraph]="{ rows: 3 }" />
+              } @else if (topAssets().error) {
+                <div class="dev-dash__inline-error" role="alert">
+                  <p>{{ topAssets().error }}</p>
+                  <button nz-button nzSize="small" data-test="top-retry" (click)="loadUsage()">
+                    {{ 'DEVELOPER_DASHBOARD.RETRY' | translate }}
+                  </button>
+                </div>
+              } @else if (topAssetRows().length) {
+                <ol class="dev-dash__list">
+                  @for (row of topAssetRows(); track row.id ?? $index) {
+                    <li class="dev-dash__row">
+                      @if (row.id) {
+                        <a [routerLink]="['/gallery/asset', row.id]">{{ row.label }}</a>
+                      } @else {
+                        <span>{{ row.label }}</span>
+                      }
+                      <bdi class="dev-dash__muted">{{ row.value }}</bdi>
+                    </li>
+                  }
+                </ol>
+              } @else {
+                <p class="dev-dash__empty">
+                  {{ 'DEVELOPER_DASHBOARD.USAGE.TOP_EMPTY' | translate }}
+                </p>
+              }
+            </div>
+          }
         </section>
 
         <section class="dev-dash__card" data-test="failed">

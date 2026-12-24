@@ -173,6 +173,37 @@ describe('DeveloperDashboardPage', () => {
     expect(html).toContain('Dec 23, 2026');
   });
 
+  it('shows one error with one retry when both usage requests fail', () => {
+    const failure = new HttpErrorResponse({ status: 500, error: { message: 'Usage is down' } });
+    timeseries.and.returnValue(throwError(() => failure));
+    breakdown.and.returnValue(throwError(() => failure));
+    const root = render(emptyDashboard());
+    const usage = root.querySelector('[data-test="usage"]') as HTMLElement;
+    expect(usage.querySelectorAll('[role="alert"]').length).toBe(1);
+    expect(usage.querySelectorAll('button').length).toBe(1);
+    expect(usage.querySelector('[data-test="top-assets"]')).toBeNull();
+
+    timeseries.calls.reset();
+    breakdown.calls.reset();
+    (usage.querySelector('.usage-chart__error button') as HTMLButtonElement).click();
+    expect(timeseries).toHaveBeenCalledTimes(1);
+    expect(breakdown).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives a failed top-assets list its own error and retry when the chart loaded', () => {
+    const failure = new HttpErrorResponse({ status: 500, error: { message: 'Top is down' } });
+    breakdown.and.returnValue(throwError(() => failure));
+    const root = render(emptyDashboard());
+    const usage = root.querySelector('[data-test="usage"]') as HTMLElement;
+    const alerts = usage.querySelectorAll('[role="alert"]');
+    expect(alerts.length).toBe(1);
+    expect(alerts[0].textContent).toContain('Top is down');
+    breakdown.and.returnValue(of({ items: [], other: null, total: null }));
+    (usage.querySelector('[data-test="top-retry"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(usage.querySelectorAll('[role="alert"]').length).toBe(0);
+  });
+
   it('renders each attention item with its action link', () => {
     const root = render({
       ...emptyDashboard(),
