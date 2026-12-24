@@ -527,6 +527,7 @@ export class RecitationDetailComponent implements OnInit {
               phase: 'cancelled',
               errorMessage: undefined,
               errorHelpUrl: undefined,
+              lengthHeaderAdded: undefined,
               progress: 0,
             }
           : r
@@ -547,6 +548,7 @@ export class RecitationDetailComponent implements OnInit {
               phase: 'cancelled',
               errorMessage: undefined,
               errorHelpUrl: undefined,
+              lengthHeaderAdded: undefined,
               progress: 0,
               uploadedBytes: 0,
             }
@@ -1660,6 +1662,7 @@ export class RecitationDetailComponent implements OnInit {
         uploadedBytes: 0,
         errorMessage: undefined,
         errorHelpUrl: undefined,
+        lengthHeaderAdded: undefined,
       });
     });
 
@@ -1686,8 +1689,18 @@ export class RecitationDetailComponent implements OnInit {
       const failed = toUpload.length - ok;
 
       if (failed === 0) {
+        const headersAdded = toUpload.filter(
+          (r) => rowsAfter.find((x) => x.filename === r.filename)?.lengthHeaderAdded
+        ).length;
         this.message.success(
-          this.translate.instant('ADMIN.RECITATIONS.TRACKS.MESSAGES.UPLOAD_ALL_OK', { count: ok })
+          headersAdded
+            ? this.translate.instant(
+                'ADMIN.RECITATIONS.TRACKS.MESSAGES.UPLOAD_ALL_OK_HEADERS_ADDED',
+                { count: ok, added: headersAdded }
+              )
+            : this.translate.instant('ADMIN.RECITATIONS.TRACKS.MESSAGES.UPLOAD_ALL_OK', {
+                count: ok,
+              })
         );
         void this.router.navigate(['/gallery/asset', rec.id]);
       } else {
@@ -1785,6 +1798,7 @@ export class RecitationDetailComponent implements OnInit {
       uploadedBytes: 0,
       errorMessage: undefined,
       errorHelpUrl: undefined,
+      lengthHeaderAdded: undefined,
     });
     const task = this.uploadOrchestrator.uploadAllFiles(
       rec.id,

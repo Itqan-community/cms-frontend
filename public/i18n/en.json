@@ -1782,8 +1782,9 @@
           "MISSING_ETAG": "Storage upload completed without a valid response.",
           "CANCELLED": "Upload cancelled.",
           "GENERIC": "Upload failed. Please try again.",
-          "LENGTH_HEADER_MISSING": "This MP3 file has no length header (Xing/Info), so players show a wrong length and the ayah timings drift from the audio. Add the header (Raqim does it without re-encoding) or export the file again with it, then upload it again.",
-          "LENGTH_HEADER_FIX_LINK": "How to fix this file"
+          "LENGTH_HEADER_MISSING": "This MP3 file has no length header (Xing/Info), and one can't be added here because its bitrate varies. Without it, players show a wrong length and the ayah timings drift from the audio. Export the file again with the header, then upload it again.",
+          "LENGTH_HEADER_FIX_LINK": "How to fix this file",
+          "LENGTH_HEADER_ADDED": "Length header added (the audio is unchanged)."
         },
         "NAV_LEAVE_TITLE": "Uploads in progress",
         "NAV_LEAVE_CONTENT": "If you leave this page, any in-progress uploads will stop and their temporary multipart data will be cleaned up. Successfully uploaded audio will remain.",
@@ -1799,6 +1800,7 @@
           "MAX_FILES": "You can select at most {{max}} files.",
           "VALIDATE_ERROR": "Could not validate files. Try again.",
           "UPLOAD_ALL_OK": "{{count}} file(s) uploaded successfully.",
+          "UPLOAD_ALL_OK_HEADERS_ADDED": "{{count}} file(s) uploaded successfully. {{added}} of them had no MP3 length header, so one was added before uploading (the audio is unchanged).",
           "UPLOAD_PARTIAL": "{{ok}} uploaded, {{failed}} failed. You can retry failed rows.",
           "DELETE_OK": "Audio file deleted.",
           "DELETE_ERROR": "Could not delete the audio file."

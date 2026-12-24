@@ -1,10 +1,13 @@
 /**
- * Whether an MP3 starts with a length header (Xing/Info or VBRI), checked in the browser before uploading.
+ * MP3 length headers (Xing/Info or VBRI), checked and added in the browser before uploading.
  *
  * Without one, players reckon the length from the file size and bitrate: Sound Forge exports come out 0.23%
  * short, so seeking, and with it the ayah highlight, drifts from the audio. The server refuses such files when
- * the upload finishes (`mp3_length_header_missing`); checking here first saves uploading a file only to have it
- * refused. Same parsing as the backend's `apps/content/services/mp3_length_header.py`.
+ * the upload finishes (`mp3_length_header_missing`; same parsing as the backend's
+ * `apps/content/services/mp3_length_header.py`). Here a constant-bitrate file gets the header added before it is
+ * uploaded, the way the fix tool and Raqim 1.2.0 ("length header only") do it, byte for byte: one Info frame
+ * (frame count, byte count, seek table, no LAME fields) goes before the first audio frame, and every audio frame
+ * and tag stays as it was, so playback starts on the same sample and the ayah timings stay exact.
  */
 
 /** Raqim adds the missing header without re-encoding ("length header only"). */
@@ -28,8 +31,18 @@ export function id3v2Size(head: Uint8Array): number {
   return 10 + size + (head[5] & 0x10 ? 10 : 0);
 }
 
-/** [frame length, side-info end, CRC bytes] of the MPEG Layer III frame header at `offset`, or null. */
-function frameAt(data: Uint8Array, offset: number): [number, number, number] | null {
+interface Frame {
+  length: number;
+  /** Where the side info ends: a Xing/Info tag starts here. */
+  sideEnd: number;
+  crc: number;
+  kbps: number;
+  rate: number;
+  samples: number;
+}
+
+/** The MPEG Layer III frame header at `offset`, or null. */
+function frameAt(data: Uint8Array, offset: number): Frame | null {
   if (offset + 4 > data.length || data[offset] !== 0xff || (data[offset + 1] & 0xe0) !== 0xe0) {
     return null;
   }
@@ -53,7 +66,17 @@ function frameAt(data: Uint8Array, offset: number): [number, number, number] | n
   const crc = data[offset + 1] & 1 ? 0 : 2;
   const sideEnd = 4 + crc + (mpeg1 ? (mono ? 17 : 32) : mono ? 9 : 17);
   const padding = (data[offset + 2] >> 1) & 1;
-  return [Math.floor(((mpeg1 ? 144 : 72) * kbps * 1000) / rate) + padding, sideEnd, crc];
+  const length = Math.floor(((mpeg1 ? 144 : 72) * kbps * 1000) / rate) + padding;
+  return { length, sideEnd, crc, kbps, rate, samples: mpeg1 ? 1152 : 576 };
+}
+
+/** Whether the frame at `offset` is a length header. Writers disagree on whether a CRC moves the tag. */
+function isLengthHeader(data: Uint8Array, offset: number, frame: Frame): boolean {
+  const tags = [
+    ascii(data, offset + frame.sideEnd),
+    ascii(data, offset + frame.sideEnd - frame.crc),
+  ];
+  return tags.some((t) => t === 'Xing' || t === 'Info') || ascii(data, offset + 36) === 'VBRI';
 }
 
 /** Whether the first audio frame of `audioHead` (the file from the end of its ID3 tag) is a length header. */
@@ -62,15 +85,14 @@ export function lengthHeader(audioHead: Uint8Array): Mp3LengthHeader {
   for (let offset = 0; offset < scanEnd; offset++) {
     const frame = frameAt(audioHead, offset);
     if (!frame) continue;
-    const [length, sideEnd, crc] = frame;
     // A frame header is real when another one follows it (or the bytes read end first).
-    if (offset + length + 4 <= audioHead.length && !frameAt(audioHead, offset + length)) continue;
-    // Writers disagree on whether a CRC moves the tag (ffmpeg's reader ignores the CRC): accept either place.
-    const tags = [ascii(audioHead, offset + sideEnd), ascii(audioHead, offset + sideEnd - crc)];
-    return tags.some((t) => t === 'Xing' || t === 'Info') ||
-      ascii(audioHead, offset + 36) === 'VBRI'
-      ? 'present'
-      : 'missing';
+    if (
+      offset + frame.length + 4 <= audioHead.length &&
+      !frameAt(audioHead, offset + frame.length)
+    ) {
+      continue;
+    }
+    return isLengthHeader(audioHead, offset, frame) ? 'present' : 'missing';
   }
   return 'not_mp3';
 }
@@ -80,4 +102,109 @@ export async function readMp3LengthHeader(file: Blob): Promise<Mp3LengthHeader> 
   const tag = id3v2Size(new Uint8Array(await file.slice(0, 10).arrayBuffer()));
   const head = await file.slice(tag, tag + AUDIO_HEAD_BYTES).arrayBuffer();
   return lengthHeader(new Uint8Array(head));
+}
+
+/** What to upload: the file as it is, the file with a length header added, or nothing (it can't get one). */
+export type PreparedMp3 =
+  | { status: 'as_is'; file: Blob }
+  | { status: 'header_added'; file: Blob; durationMs: number }
+  | { status: 'unfixable' };
+
+const COUNT_CHUNK_BYTES = 8 * 1024 * 1024;
+
+const bytesOf = async (file: Blob, start: number, end: number): Promise<Uint8Array<ArrayBuffer>> =>
+  new Uint8Array(await file.slice(start, end).arrayBuffer());
+
+/**
+ * The file to upload, with a length header added when it has none. A file with a header, or that is not MP3
+ * audio, goes as it is (the server judges the rest). Without a header, a constant-bitrate file gets one; a
+ * variable-bitrate one, or one whose bitrate is too low to hold the header, is `unfixable`. Only the first
+ * ~136 KB is read for a file that has its header; one without is read once, in chunks, to count its frames.
+ */
+export async function prepareMp3ForUpload(file: Blob): Promise<PreparedMp3> {
+  if ((await readMp3LengthHeader(file)) !== 'missing') return { status: 'as_is', file };
+
+  // The sound runs from the end of the ID3v2 tag to the start of an ID3v1 tag ("TAG", the last 128 bytes).
+  const end =
+    file.size >= 128 &&
+    ascii(await bytesOf(file, file.size - 128, file.size - 125), 0).startsWith('TAG')
+      ? file.size - 128
+      : file.size;
+  const start = Math.min(id3v2Size(await bytesOf(file, 0, 10)), end);
+
+  // The first frame, found as the fix tool finds it: a frame header followed by another within the first 128 KB.
+  const head = await bytesOf(file, start, Math.min(end, start + FIRST_FRAME_SCAN_BYTES));
+  let at = -1;
+  let first: Frame | null = null;
+  for (let i = 0; i < head.length - 3; i++) {
+    const frame = frameAt(head, i);
+    if (frame && (i + frame.length + 4 > head.length || frameAt(head, i + frame.length))) {
+      at = start + i;
+      first = frame;
+      break;
+    }
+  }
+  if (!first) return { status: 'as_is', file };
+  if (isLengthHeader(head, at - start, first)) return { status: 'as_is', file };
+
+  const { frames, bitrates } = await countFrames(file, at, end);
+  if (!frames || bitrates.size !== 1) return { status: 'unfixable' };
+  const info = infoFrame(head.subarray(at - start, at - start + 4), frames, end - at);
+  if (!info) return { status: 'unfixable' };
+  return {
+    status: 'header_added',
+    file: new Blob([file.slice(0, at), info, file.slice(at)], { type: 'audio/mpeg' }),
+    durationMs: Math.round((frames * first.samples * 1000) / first.rate),
+  };
+}
+
+/** Every audio frame from `at` to `end`, skipping bytes that are not a frame (as the fix tool does). */
+async function countFrames(
+  file: Blob,
+  at: number,
+  end: number
+): Promise<{ frames: number; bitrates: Set<number> }> {
+  const bitrates = new Set<number>();
+  let frames = 0;
+  let chunk: Uint8Array = new Uint8Array(0);
+  let chunkStart = at;
+  for (let o = at; o + 4 <= end; ) {
+    if (o + 4 > chunkStart + chunk.length) {
+      chunkStart = o;
+      chunk = await bytesOf(file, o, Math.min(end, o + COUNT_CHUNK_BYTES));
+    }
+    const frame = frameAt(chunk, o - chunkStart);
+    if (!frame) {
+      o += 1;
+      continue;
+    }
+    if (o + frame.length > end) break;
+    frames += 1;
+    bitrates.add(frame.kbps);
+    o += frame.length;
+  }
+  return { frames, bitrates };
+}
+
+/** The Info frame for a stream whose first frame header is `header`: the fix tool's, byte for byte. */
+function infoFrame(
+  header: Uint8Array,
+  frames: number,
+  soundBytes: number
+): Uint8Array<ArrayBuffer> | null {
+  // Same stream, no CRC, no padding.
+  const h = new Uint8Array([0xff, header[1] | 1, header[2] & ~2 & 0xff, header[3]]);
+  const frame = frameAt(h, 0);
+  if (!frame || frame.length < frame.sideEnd + 116) return null;
+  const out = new Uint8Array(frame.length);
+  const view = new DataView(out.buffer);
+  const s = frame.sideEnd;
+  out.set(h);
+  out.set([0x49, 0x6e, 0x66, 0x6f], s); // "Info"
+  view.setUint32(s + 4, 7); // flags: frames, bytes, seek table
+  view.setUint32(s + 8, frames);
+  view.setUint32(s + 12, soundBytes + frame.length);
+  // Constant bitrate: time and bytes go together.
+  for (let i = 0; i < 100; i++) out[s + 16 + i] = Math.min(255, Math.floor((i * 256) / 100));
+  return out;
 }
