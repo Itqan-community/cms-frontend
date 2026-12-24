@@ -297,6 +297,29 @@ describe('DeveloperDashboardPage', () => {
     expect(rows[1].textContent).toContain('DEVELOPER_DASHBOARD.KEYS.EXPIRES');
   });
 
+  it('shows the description of each recent report on one dir=auto line', () => {
+    const root = render({
+      ...emptyDashboard(),
+      recent_reports: [
+        {
+          id: 5,
+          status: 'pending',
+          description: 'The ayah text is missing a word',
+          context_label: 'Al-Mulk, ayah 3',
+          created_at: '2026-12-01T10:00:00Z',
+          last_activity_at: '2026-12-02T10:00:00Z',
+          comment_count: 0,
+          awaiting_reply: false,
+          asset: null,
+        },
+      ],
+    });
+    const line = root.querySelector('[data-test="report-summary"]') as HTMLElement;
+    expect(line.getAttribute('dir')).toBe('auto');
+    expect(line.textContent?.trim()).toBe('The ayah text is missing a word');
+    expect(getComputedStyle(line).whiteSpace).toBe('nowrap');
+  });
+
   it('hides the attention section when nothing needs attention', () => {
     const root = render(emptyDashboard());
     expect(root.querySelector('[data-test="attention"]')).toBeNull();

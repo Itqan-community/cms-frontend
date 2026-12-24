@@ -80,6 +80,11 @@
             @if (row.asset && row.context_label) {
               <p class="reports-page__meta" dir="auto">{{ row.context_label }}</p>
             }
+            @if (row.description) {
+              <p class="reports-page__summary" dir="auto" data-test="summary">
+                {{ row.description }}
+              </p>
+            }
             <p class="reports-page__meta">
               {{
                 'DEVELOPER_DASHBOARD.REPORTS_PAGE.CREATED'
