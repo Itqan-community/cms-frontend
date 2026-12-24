@@ -142,6 +142,12 @@ describe('DeveloperAccessPage', () => {
     expect(root.querySelector('[data-test="expired"]')).not.toBeNull();
   });
 
+  it('names the category with the gallery label, not the raw slug', () => {
+    const root = render();
+    const meta = root.querySelector('.access-page__meta')?.textContent ?? '';
+    expect(meta).toContain('Itqan · CATEGORIES.tafsir');
+  });
+
   it('teaches with a browse-the-catalog action when there are no requests', () => {
     access.and.returnValue(of({ results: [], count: 0 }));
     const root = render();
