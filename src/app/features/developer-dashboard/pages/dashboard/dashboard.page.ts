@@ -112,6 +112,9 @@ export class DeveloperDashboardPage implements OnInit {
   private requests = new Subscription();
 
   readonly pluralKey = pluralKey;
+  /** A count formatted like the tiles (grouping, Western digits in Arabic). */
+  readonly count = (value: number, lang: string) =>
+    new Intl.NumberFormat(locale(lang)).format(value);
   readonly lang = signal(this.translate.currentLang || 'ar');
   readonly loading = signal(true);
   readonly error = signal('');

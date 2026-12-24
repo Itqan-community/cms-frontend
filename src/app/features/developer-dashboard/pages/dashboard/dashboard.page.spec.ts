@@ -204,6 +204,26 @@ describe('DeveloperDashboardPage', () => {
     expect(usage.querySelectorAll('[role="alert"]').length).toBe(0);
   });
 
+  it('formats the failed-request counts like the tiles', () => {
+    const root = render({
+      ...emptyDashboard(),
+      failed_requests: {
+        total: 12345,
+        top: [
+          {
+            endpoint: '/api/v1/assets/',
+            status_class: 'client_error',
+            count: 4321,
+            last_seen_at: '2026-12-01T10:00:00Z',
+          },
+        ],
+      },
+    });
+    const failed = root.querySelector('[data-test="failed"]') as HTMLElement;
+    expect(failed.querySelector('[data-test="failed-total"]')?.textContent?.trim()).toBe('12,345');
+    expect(failed.querySelector('li')?.textContent).toContain('4,321');
+  });
+
   it('renders each attention item with its action link', () => {
     const root = render({
       ...emptyDashboard(),
