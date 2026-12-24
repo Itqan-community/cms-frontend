@@ -1782,7 +1782,7 @@
           "MISSING_ETAG": "Storage upload completed without a valid response.",
           "CANCELLED": "Upload cancelled.",
           "GENERIC": "Upload failed. Please try again.",
-          "LENGTH_HEADER_MISSING": "This MP3 file has no length header (Xing/Info), and one can't be added here because its bitrate varies. Without it, players show a wrong length and the ayah timings drift from the audio. Export the file again with the header, then upload it again.",
+          "LENGTH_HEADER_MISSING": "This MP3 file has no usable length header (Xing/Info), and one can't be added here. Without it, players show a wrong length and the ayah timings drift from the audio. Export the file again with the header, then upload it again.",
           "LENGTH_HEADER_FIX_LINK": "How to fix this file",
           "LENGTH_HEADER_ADDED": "Length header added (the audio is unchanged)."
         },
