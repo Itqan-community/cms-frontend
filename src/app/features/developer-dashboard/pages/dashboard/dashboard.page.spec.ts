@@ -41,6 +41,7 @@ describe('DeveloperDashboardPage', () => {
   let dashboard: jasmine.Spy;
   let summary: jasmine.Spy;
   let timeseries: jasmine.Spy;
+  let breakdown: jasmine.Spy;
 
   function render(data: DeveloperDashboard): HTMLElement {
     dashboard.and.returnValue(of(data));
@@ -71,28 +72,81 @@ describe('DeveloperDashboardPage', () => {
       })
     );
 
+    breakdown = jasmine.createSpy('breakdown').and.returnValue(
+      of({
+        metric: 'api_calls',
+        by: 'asset',
+        items: [
+          { key: '7', label: 'Tafsir Al-Sadi', value: 120, previous: null },
+          { key: '', label: null, value: '<3', previous: null },
+        ],
+        other: null,
+        total: null,
+        data_updated_at: null,
+      })
+    );
+
     await TestBed.configureTestingModule({
       imports: [DeveloperDashboardPage, TranslateModule.forRoot()],
       providers: [
         provideRouter([]),
         { provide: DeveloperDashboardApiService, useValue: { dashboard } },
-        { provide: UsageApiService, useValue: { summary, timeseries } },
+        { provide: UsageApiService, useValue: { summary, timeseries, breakdown } },
         { provide: AuthService, useValue: { currentUser: signal({ name: 'Abdullah' }) } },
       ],
     }).compileComponents();
     TestBed.inject(TranslateService).use('en');
   });
 
-  it('loads the last 30 days of API calls for the developer', () => {
+  it('loads the last 30 days of API calls for the developer and shows their errors itself', () => {
     render(emptyDashboard());
-    const [scope, filters] = summary.calls.mostRecent().args;
+    const quiet = { callerShowsErrors: true };
+    const [scope, filters, opts] = summary.calls.mostRecent().args;
     expect(scope).toBe('developer');
+    expect(opts).toEqual(quiet);
     const days = (Date.parse(filters.end_date) - Date.parse(filters.start_date)) / 86_400_000 + 1;
     expect(days).toBe(30);
-    expect(timeseries).toHaveBeenCalledWith('developer', filters, {
-      metric: 'api_calls',
-      granularity: 'day',
-    });
+    expect(timeseries).toHaveBeenCalledWith(
+      'developer',
+      filters,
+      { metric: 'api_calls', granularity: 'day' },
+      quiet
+    );
+    expect(breakdown).toHaveBeenCalledWith(
+      'developer',
+      filters,
+      { metric: 'api_calls', by: 'asset', limit: 3 },
+      quiet
+    );
+  });
+
+  it('lists the top assets with links, keeping the privacy floor as the API sends it', () => {
+    const root = render(emptyDashboard());
+    const top = root.querySelector('[data-test="top-assets"]') as HTMLElement;
+    expect(top.querySelectorAll('li').length).toBe(2);
+    expect(links(top)).toEqual(['/gallery/asset/7']);
+    expect(top.textContent).toContain('Tafsir Al-Sadi');
+    expect(top.textContent).toContain('120');
+    expect(top.textContent).toContain('<3');
+  });
+
+  it('shows an empty state when no asset was used', () => {
+    breakdown.and.returnValue(of({ items: [], other: null, total: null }));
+    const root = render(emptyDashboard());
+    const top = root.querySelector('[data-test="top-assets"]') as HTMLElement;
+    expect(top.textContent).toContain('DEVELOPER_DASHBOARD.USAGE.TOP_EMPTY');
+  });
+
+  it('degrades a failed summary to a dash and shows a failed trend in the chart only', () => {
+    const failure = new HttpErrorResponse({ status: 500, error: { message: 'Usage is down' } });
+    summary.and.returnValue(throwError(() => failure));
+    timeseries.and.returnValue(throwError(() => failure));
+    const root = render(emptyDashboard());
+    const tiles = root.querySelector('[data-test="tiles"]')?.textContent ?? '';
+    expect(tiles).toContain('—');
+    const usage = root.querySelector('[data-test="usage"]') as HTMLElement;
+    expect(usage.querySelector('.usage-chart__error')?.textContent).toContain('Usage is down');
+    expect((root.textContent ?? '').split('Usage is down').length - 1).toBe(1);
   });
 
   it('renders each attention item with its action link', () => {

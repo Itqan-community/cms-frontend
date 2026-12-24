@@ -4352,7 +4352,9 @@
     },
     "USAGE": {
       "TITLE": "Usage, last 30 days",
-      "FULL_REPORT": "Full report"
+      "FULL_REPORT": "Full report",
+      "TOP_TITLE": "Top assets",
+      "TOP_EMPTY": "No asset was used with your API keys in the last 30 days."
     },
     "FAILED": {
       "TITLE": "Failed requests, last 7 days",
