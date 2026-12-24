@@ -152,7 +152,7 @@ describe('AuthService when a cached session has ended', () => {
     await new Promise((r) => setTimeout(r));
 
     // Assert
-    expect(router.url).toBe('/account/login');
+    expect(router.url).toBe('/account/login?next=%2Faccount%2Fprofile');
     expect(message.warning).toHaveBeenCalledOnceWith('AUTH.SESSION_EXPIRED');
     expect(auth.getCurrentUser()).toBeNull();
   });
@@ -174,7 +174,7 @@ describe('AuthService when a cached session has ended', () => {
     await new Promise((r) => setTimeout(r));
 
     // Assert — it went to sign in once, from the protected page
-    expect(router.url).toBe('/account/login');
+    expect(router.url).toBe('/account/login?next=%2Fslow');
     expect(message.warning).toHaveBeenCalledOnceWith('AUTH.SESSION_EXPIRED');
   });
 
@@ -218,7 +218,7 @@ describe('AuthService when a cached session has ended', () => {
     await new Promise((r) => setTimeout(r));
 
     // Assert
-    expect(router.url).toBe('/account/login');
+    expect(router.url).toBe('/account/login?next=%2Fslow');
     expect(message.warning).toHaveBeenCalledOnceWith('AUTH.SESSION_EXPIRED');
     expect(navigate).toHaveBeenCalledTimes(1);
   });
@@ -229,7 +229,7 @@ describe('AuthService when a cached session has ended', () => {
     await open('/account/profile');
     await auth.bootstrapOnce();
     await new Promise((r) => setTimeout(r));
-    expect(router.url).toBe('/account/login');
+    expect(router.url).toBe('/account/login?next=%2Faccount%2Fprofile');
     message.warning.calls.reset();
 
     // Act — a request sent before the session ended reports it late, then the visitor
@@ -258,7 +258,7 @@ describe('AuthService when a cached session has ended', () => {
     await new Promise((r) => setTimeout(r));
 
     // Assert
-    expect(router.url).toBe('/account/login');
+    expect(router.url).toBe('/account/login?next=%2Feditor');
     expect(message.warning).toHaveBeenCalledOnceWith('AUTH.SESSION_EXPIRED');
   });
 
@@ -305,7 +305,7 @@ describe('AuthService when a cached session has ended', () => {
       await new Promise((r) => setTimeout(r));
 
       // Assert
-      expect(router.url).toBe('/account/login');
+      expect(router.url).toBe('/account/login?next=%2Faccount%2Fprofile');
       expect(message.warning).toHaveBeenCalledOnceWith('AUTH.SESSION_EXPIRED');
     });
 
@@ -370,7 +370,7 @@ describe('AuthService when a cached session has ended', () => {
       await new Promise((r) => setTimeout(r));
 
       // Assert
-      expect(router.url).toBe('/account/login');
+      expect(router.url).toBe('/account/login?next=%2Faccount%2Fprofile');
       expect(auth.currentUser()).toBeNull();
     });
 

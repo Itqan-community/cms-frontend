@@ -653,10 +653,14 @@ describe('AuthService (app / headless)', () => {
   it('invalidateClientAuthAndGoLogin goes to login for a caller that knew someone was signed in', () => {
     // On a page that needs a login
     routerMock.routerState.snapshot.root = { routeConfig: { canActivate: [authGuard] } };
+    routerMock.url = '/account/profile?tab=keys';
 
     service.invalidateClientAuthAndGoLogin({ sessionExpired: true, wasSignedIn: true });
 
-    expect(routerMock.navigate).toHaveBeenCalledWith([ALLAUTH_LOGIN_URL]);
+    // The next sign-in comes back to the page
+    expect(routerMock.navigate).toHaveBeenCalledWith([ALLAUTH_LOGIN_URL], {
+      queryParams: { next: '/account/profile?tab=keys' },
+    });
   });
 
   it('logout clears client auth before server session delete', async () => {
