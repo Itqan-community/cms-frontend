@@ -397,6 +397,8 @@ describe('AuthService (app / headless)', () => {
 
   it('handleCrossTabSessionTokenChange logs out when token cleared in another tab', () => {
     tokenStore.setSessionToken('shared');
+    // Signed in until the other tab clears the token
+    spyOn(service, 'canActivateAsLoggedIn').and.returnValues(true, false);
     routerMock.routerState.snapshot.root = { routeConfig: { canActivate: [authGuard] } };
     const fn = (
       service as unknown as { handleCrossTabSessionTokenChange: (e: StorageEvent) => void }
