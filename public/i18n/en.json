@@ -4331,6 +4331,22 @@
       "EMPTY": "You have not requested access to any asset yet.",
       "EMPTY_ACTION": "Browse the catalog"
     },
+    "ACCESS_PAGE": {
+      "BACK": "Back to dashboard",
+      "SUBTITLE": "Every access request you made to a Fanar asset.",
+      "FILTER": "Filter by status",
+      "ALL": "All",
+      "EMPTY_FILTERED": "No requests with this status.",
+      "LOAD_ERROR": "Could not load your access requests.",
+      "REQUESTED": "Requested {{when}}",
+      "DECIDED": "Decided {{when}}",
+      "REASON": "Reason for rejection",
+      "NO_REASON": "No reason was given.",
+      "REQUEST_AGAIN": "Request again",
+      "LICENSE": "License: {{license}}",
+      "INSTALL": "Install with quran-pm",
+      "EXPIRED": "Expired"
+    },
     "REPORTS": {
       "TITLE": "My reports",
       "NEW_REPLY": "New reply",

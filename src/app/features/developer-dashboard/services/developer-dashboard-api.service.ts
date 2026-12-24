@@ -46,9 +46,11 @@ export class DeveloperDashboardApiService {
       );
   }
 
+  /** The page shows the error inline (the caller shows errors). */
   access(params: ListParams<AccessStatus>): Observable<Page<DeveloperAccess>> {
     return this.http.get<Page<DeveloperAccess>>(`${this.base}/access/`, {
       params: toParams(params),
+      context: callerShowsErrors(),
     });
   }
 

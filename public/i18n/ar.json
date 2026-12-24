@@ -4331,6 +4331,22 @@
       "EMPTY": "لم تطلب الوصول إلى أي أصل بعد.",
       "EMPTY_ACTION": "تصفّح الكتالوج"
     },
+    "ACCESS_PAGE": {
+      "BACK": "العودة إلى اللوحة",
+      "SUBTITLE": "كل طلبات الوصول التي قدمتها إلى أصول فنار.",
+      "FILTER": "صفِّ حسب الحالة",
+      "ALL": "الكل",
+      "EMPTY_FILTERED": "لا توجد طلبات بهذه الحالة.",
+      "LOAD_ERROR": "تعذّر تحميل طلبات الوصول.",
+      "REQUESTED": "طُلب {{when}}",
+      "DECIDED": "تم البت {{when}}",
+      "REASON": "سبب الرفض",
+      "NO_REASON": "لم يُذكر سبب.",
+      "REQUEST_AGAIN": "اطلب مجددًا",
+      "LICENSE": "الرخصة: {{license}}",
+      "INSTALL": "ثبّت باستخدام quran-pm",
+      "EXPIRED": "منتهي"
+    },
     "REPORTS": {
       "TITLE": "بلاغاتي",
       "NEW_REPLY": "رد جديد",
