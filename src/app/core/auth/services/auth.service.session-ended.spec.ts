@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { CanActivateFn, CanDeactivateFn, provideRouter, Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { NzMessageService } from 'ng-zorro-antd/message';
-import { Observable, Subject, of, throwError } from 'rxjs';
+import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { authGuard } from '../guards/auth.guard';
 import type { AuthenticatedResponse, ConfigurationResponse } from '../headless/headless-api.types';
 import { AllauthAuthChangeBus } from '../headless/allauth-auth-change.bus';
@@ -98,6 +98,8 @@ describe('AuthService when a cached session has ended', () => {
             canDeactivate: [editorGuard],
             component: BlankComponent,
           },
+          // A public page held by a guard that isn't a login check.
+          { path: 'slow-public', canActivate: [slowGuard], component: BlankComponent },
           { path: 'account/login', component: BlankComponent },
         ]),
         { provide: HeadlessAuthApiService, useValue: headless },
@@ -366,20 +368,189 @@ describe('AuthService when a cached session has ended', () => {
       expect(message.warning).not.toHaveBeenCalled();
     });
 
-    it('keeps a newer sign-in that another tab stored before this tab heard of the sign-out', async () => {
+    /** allauth's answer for a signed-in session of user `id`. */
+    function signedInAs(id: number): AuthenticatedResponse {
+      return {
+        status: 200,
+        data: {
+          user: {
+            id,
+            display: `User ${id}`,
+            email: `u${id}@example.com`,
+            has_usable_password: true,
+          },
+          methods: [],
+        },
+        meta: { is_authenticated: true },
+      } as unknown as AuthenticatedResponse;
+    }
+
+    it('adopts a newer sign-in that another tab stored before this tab heard of the sign-out', async () => {
       // Arrange
       const auth = TestBed.inject(AuthService);
       await open('/account/profile');
+      headless.getSession.and.returnValue(of(signedInAs(5)));
 
       // Act — one tab signs out, another signs in; this tab hears of the sign-out last
       localStorage.setItem('sessionToken', 'new-token');
       signOutInAnotherTab(auth);
       await new Promise((r) => setTimeout(r));
 
-      // Assert — the new token stays for the sign-in event that follows
+      // Assert — the new token stays and its account replaces the old one
       expect(localStorage.getItem('sessionToken')).toBe('new-token');
+      expect(auth.currentUser()?.id).toBe('5');
       expect(router.url).toBe('/account/profile');
       expect(message.info).not.toHaveBeenCalled();
+    });
+
+    it('drops the old account at once, and signs out if the newer sign-in cannot be checked', async () => {
+      // Arrange
+      const auth = TestBed.inject(AuthService);
+      await open('/account/profile');
+      const session = new Subject<never>();
+      headless.getSession.and.returnValue(session);
+
+      // Act — the newer session's check is under way
+      localStorage.setItem('sessionToken', 'new-token');
+      signOutInAnotherTab(auth);
+      await new Promise((r) => setTimeout(r));
+
+      // Assert — the old account no longer stands in while the check runs
+      expect(auth.currentUser()).toBeNull();
+      expect(auth.canActivateAsLoggedIn()).toBeFalse();
+      expect(localStorage.getItem('sessionToken')).toBe('new-token');
+      expect(router.url).toBe('/account/profile');
+
+      // Act — the check fails with no answer from allauth
+      session.error(new HttpErrorResponse({ status: 0 }));
+      await new Promise((r) => setTimeout(r));
+
+      // Assert
+      expect(router.url).toBe('/account/login?next=%2Faccount%2Fprofile');
+      expect(message.info).toHaveBeenCalledOnceWith('AUTH.SIGNED_OUT_IN_ANOTHER_TAB');
+    });
+
+    it('does not send a public page to the gallery when the newer session is not signed in', async () => {
+      // Arrange — signed in and confirmed, on a public page
+      headless.getAuth.and.returnValue(of(signedInAs(4)));
+      headless.getSession.and.returnValue(of(signedInAs(4)));
+      (TestBed.inject(HttpClient) as jasmine.SpyObj<HttpClient>).get.and.returnValue(
+        of({ id: '4', name: 'User 4', email: 'u4@example.com', permissions: [] })
+      );
+      const auth = TestBed.inject(AuthService);
+      await auth.bootstrapOnce();
+      await open('/for-publishers');
+      headless.getSession.and.callFake(notSignedIn);
+
+      // Act — the newer token is a session that isn't signed in; its 401 reaches the auth bus
+      localStorage.setItem('sessionToken', 'new-token');
+      signOutInAnotherTab(auth);
+      TestBed.inject(AllauthAuthChangeBus).emit({
+        status: 401,
+        data: { flows: [] },
+        meta: { is_authenticated: false },
+      });
+      await new Promise((r) => setTimeout(r));
+
+      // Assert
+      expect(router.url).toBe('/for-publishers');
+    });
+
+    it('waits for the latest sign-in from another tab, not only the first', async () => {
+      // Arrange
+      const auth = TestBed.inject(AuthService);
+      await open('/account/profile');
+      const first = new Subject<never>();
+      const second = new Subject<AuthenticatedResponse>();
+      headless.getSession.and.returnValues(first, second);
+
+      // Act — sign-out heard after a first sign-in, then a second; the first isn't signed in
+      localStorage.setItem('sessionToken', 'code-token');
+      signOutInAnotherTab(auth);
+      localStorage.setItem('sessionToken', 'new-token');
+      tokenChangedInAnotherTab(auth, 'code-token', 'new-token');
+      first.error(new HttpErrorResponse({ status: 401 }));
+      await new Promise((r) => setTimeout(r));
+
+      // Assert — nothing decided while the second is checked
+      expect(router.url).toBe('/account/profile');
+      expect(message.info).not.toHaveBeenCalled();
+
+      // Act
+      second.next(signedInAs(4));
+      second.complete();
+      await new Promise((r) => setTimeout(r));
+
+      // Assert
+      expect(router.url).toBe('/account/profile');
+      expect(message.info).not.toHaveBeenCalled();
+    });
+
+    it('judges the page a navigation started during the check lands on', async () => {
+      // Arrange — the check of another tab's sign-in is pending
+      const auth = TestBed.inject(AuthService);
+      await open('/account/profile');
+      const session = new Subject<never>();
+      headless.getSession.and.returnValue(session);
+      localStorage.setItem('sessionToken', 'new-token');
+      signOutInAnotherTab(auth);
+
+      // Act — the visitor heads for a public page that is slow to load; the check then fails
+      const toPublic = router.navigateByUrl('/slow-public');
+      await new Promise((r) => setTimeout(r));
+      session.error(new HttpErrorResponse({ status: 401 }));
+      await new Promise((r) => setTimeout(r));
+      slowGate.next(true);
+      slowGate.complete();
+      await toPublic;
+      await new Promise((r) => setTimeout(r));
+
+      // Assert — it landed on the public page and stays there
+      expect(router.url).toBe('/slow-public');
+    });
+
+    it('ignores a late answer about a session another tab has signed out of since', async () => {
+      // Arrange — another tab's sign-in is being checked
+      const auth = TestBed.inject(AuthService);
+      await open('/for-publishers');
+      signOutInAnotherTab(auth);
+      const session = new Subject<AuthenticatedResponse>();
+      headless.getSession.and.returnValue(session);
+      localStorage.setItem('sessionToken', 'new-token');
+      tokenChangedInAnotherTab(auth, null, 'new-token');
+
+      // Act — that tab signs out before the answer comes
+      localStorage.removeItem('sessionToken');
+      tokenChangedInAnotherTab(auth, 'new-token', null);
+      session.next(signedInAs(5));
+      session.complete();
+      await new Promise((r) => setTimeout(r));
+
+      // Assert
+      expect(auth.currentUser()).toBeNull();
+      expect(auth.isLoggedIn()).toBeFalse();
+    });
+
+    it("decides after a while when the check of another tab's sign-in never answers", async () => {
+      // Arrange
+      const auth = TestBed.inject(AuthService);
+      await open('/account/profile');
+      jasmine.clock().install();
+      try {
+        headless.getSession.and.returnValue(NEVER);
+        localStorage.setItem('sessionToken', 'new-token');
+        signOutInAnotherTab(auth);
+
+        // Act
+        jasmine.clock().tick(15_001);
+      } finally {
+        jasmine.clock().uninstall();
+      }
+      await new Promise((r) => setTimeout(r));
+
+      // Assert
+      expect(router.url).toBe('/account/login?next=%2Faccount%2Fprofile');
+      expect(message.info).toHaveBeenCalledOnceWith('AUTH.SIGNED_OUT_IN_ANOTHER_TAB');
     });
 
     /** Heads for a protected page held at its guard; resolves to a function letting it land. */
