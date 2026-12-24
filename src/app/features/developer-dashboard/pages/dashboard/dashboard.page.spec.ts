@@ -320,6 +320,27 @@ describe('DeveloperDashboardPage', () => {
     expect(getComputedStyle(line).whiteSpace).toBe('nowrap');
   });
 
+  it('falls back to the generic report title when a recent report has no asset or context', () => {
+    const root = render({
+      ...emptyDashboard(),
+      recent_reports: [
+        {
+          id: 5,
+          status: 'pending',
+          description: '',
+          context_label: '',
+          created_at: '2026-12-01T10:00:00Z',
+          last_activity_at: '2026-12-02T10:00:00Z',
+          comment_count: 0,
+          awaiting_reply: false,
+          asset: null,
+        },
+      ],
+    });
+    const link = root.querySelector('[data-test="reports"] li a') as HTMLElement;
+    expect(link.textContent?.trim()).toBe('DEVELOPER_DASHBOARD.REPORT_DETAIL.TITLE');
+  });
+
   it('hides the attention section when nothing needs attention', () => {
     const root = render(emptyDashboard());
     expect(root.querySelector('[data-test="attention"]')).toBeNull();
