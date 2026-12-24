@@ -153,6 +153,8 @@ export class AuthService {
   private sessionEnded = false;
   /** A redirect to sign in for an ended session is under way. */
   private goingToLogin = false;
+  /** A session another tab stored is being checked; settles when the check is done. */
+  private crossTabAdoption: Promise<void> | null = null;
 
   constructor() {
     this.hydrateProvisionalSession();
@@ -311,7 +313,8 @@ export class AuthService {
       // Signed out elsewhere: this tab says so; a public page stays, signed out, and one that
       // needs a login goes to sign in. A page still loading is judged once it has landed. A
       // sign-in adopted meanwhile (the other tab signed in again) keeps the page, unannounced.
-      this.afterNavigationSettles(() => {
+      // A session from another tab still being checked is waited for, then decides.
+      const decide = (): void => {
         if (!wasSignedIn || this.canActivateAsLoggedIn()) {
           return;
         }
@@ -319,12 +322,23 @@ export class AuthService {
         if (routeRequiresLogin(this.router.routerState.snapshot.root)) {
           void this.goToLoginAndComeBack();
         }
+      };
+      this.afterNavigationSettles(() => {
+        const adoption = this.crossTabAdoption;
+        if (adoption) {
+          void adoption.then(decide);
+        } else {
+          decide();
+        }
       });
       return;
     }
     if (event.oldValue === event.newValue) {
       return;
     }
+    let done!: () => void;
+    const adoption = new Promise<void>((resolve) => (done = resolve));
+    this.crossTabAdoption = adoption;
     this.headless
       .getSession()
       .pipe(
@@ -345,7 +359,13 @@ export class AuthService {
             catchError(() => of(void 0))
           );
         }),
-        catchError(() => of(void 0))
+        catchError(() => of(void 0)),
+        finalize(() => {
+          if (this.crossTabAdoption === adoption) {
+            this.crossTabAdoption = null;
+          }
+          done();
+        })
       )
       .subscribe();
   }
