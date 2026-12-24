@@ -239,6 +239,24 @@ describe('usage-chart-options', () => {
       }
     });
 
+    it('shows the privacy floor, not 0, for a floored heatmap cell', () => {
+      const built = buildHourOfWeekOptions(
+        [
+          { key: '1-0', label: null, value: '<3', previous: null },
+          { key: '2-5', label: null, value: 1200, previous: null },
+        ],
+        { rtl: false, lang: 'en', dayLabels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] }
+      );
+      const data = asBuilt(built).series[0].data as [number, number, number][];
+      expect(data).toContain([0, 0, 0]);
+
+      const floored = tooltipOf(built).formatter!({ value: [0, 0, 0] });
+      const numeric = tooltipOf(built).formatter!({ value: [5, 1, 1200] });
+      expect(floored).toContain('<3');
+      expect(floored).not.toContain('— 0');
+      expect(numeric).toContain(new Intl.NumberFormat('en').format(1200));
+    });
+
     it('names the day and hour in the heatmap tooltip', () => {
       const built = buildHourOfWeekOptions([], {
         rtl: true,
