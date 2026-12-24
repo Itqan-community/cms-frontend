@@ -187,6 +187,53 @@ describe('DeveloperDashboardPage', () => {
     ]);
   });
 
+  it('labels failed requests without an endpoint as file downloads', () => {
+    const root = render({
+      ...emptyDashboard(),
+      failed_requests: {
+        total: 3,
+        top: [
+          {
+            endpoint: '',
+            status_class: 'client_error',
+            count: 2,
+            last_seen_at: '2026-12-23T10:00:00Z',
+          },
+          {
+            endpoint: '/packages/',
+            status_class: 'server_error',
+            count: 1,
+            last_seen_at: '2026-12-23T10:00:00Z',
+          },
+        ],
+      },
+    });
+    const failed = root.querySelector('[data-test="failed"]') as HTMLElement;
+    expect(failed.querySelector('[data-test="file-endpoint"]')?.textContent).toContain(
+      'DEVELOPER_DASHBOARD.FAILED.FILE_DOWNLOADS'
+    );
+    expect(failed.querySelectorAll('code').length).toBe(1);
+  });
+
+  it('words an expiring key from its expires_at, not created_at', () => {
+    const root = render({
+      ...emptyDashboard(),
+      attention: [
+        {
+          type: 'key_expiring',
+          created_at: '2020-01-01T00:00:00Z',
+          key: { id: 'k', name: 'prod-app' },
+          expires_at: new Date(Date.now() + 5 * 86_400_000 + 3_600_000).toISOString(),
+        },
+      ],
+    });
+    // Translate keys are untranslated in this spec, so assert on the computed params instead.
+    const rows = (root.querySelector('[data-test="attention"]') as HTMLElement).textContent;
+    expect(rows).toContain('DEVELOPER_DASHBOARD.ATTENTION.key_expiring.TEXT');
+    const row = fixture.componentInstance.attention()[0];
+    expect(row.params['when']).toBe('in 5 days');
+  });
+
   it('hides the attention section when nothing needs attention', () => {
     const root = render(emptyDashboard());
     expect(root.querySelector('[data-test="attention"]')).toBeNull();
