@@ -5,9 +5,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideFingerprint,
-  lucideLink,
   lucideLockKeyhole,
-  lucideMail,
   lucideMonitorSmartphone,
   lucideShieldCheck,
 } from '@ng-icons/lucide';
@@ -108,9 +106,7 @@ type DashboardTab = (typeof TABS)[number];
   viewProviders: [
     provideIcons({
       lucideFingerprint,
-      lucideLink,
       lucideLockKeyhole,
-      lucideMail,
       lucideMonitorSmartphone,
       lucideShieldCheck,
     }),

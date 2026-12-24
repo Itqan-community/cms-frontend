@@ -4419,11 +4419,7 @@
       "SESSIONS_COUNT": {
         "one": "{{count}} device signed in",
         "other": "{{count}} devices signed in"
-      },
-      "SIGN_IN_METHODS": "Sign-in methods",
-      "SIGN_IN_METHODS_HINT": "Google or GitHub accounts you can sign in with.",
-      "EMAILS": "Email addresses",
-      "EMAILS_HINT": "Where we send sign-in codes and account notices."
+      }
     },
     "PROFILE_LINK": "Developer dashboard",
     "REPORTS_PAGE": {

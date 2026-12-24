@@ -520,7 +520,7 @@ describe('DeveloperDashboardPage', () => {
           .not.toBeNull();
       }
       expect(root.querySelector('app-connected-apps')).not.toBeNull();
-      expect(root.querySelectorAll('[data-test="security"] > li').length).toBe(6);
+      expect(root.querySelectorAll('[data-test="security"] > li').length).toBe(4);
     });
 
     it('hides the agents card and widens the keys card when MCP is off', () => {
@@ -539,8 +539,8 @@ describe('DeveloperDashboardPage', () => {
       expect(row('2fa')).toEqual(['/account/2fa']);
       expect(row('passkeys')).toEqual(['/account/2fa/webauthn']);
       expect(row('sessions')).toEqual(['/account/sessions']);
-      expect(row('providers')).toEqual(['/account/providers']);
-      expect(row('emails')).toEqual(['/account/email']);
+      expect(root.querySelector('[data-test="security-providers"]')).toBeNull();
+      expect(root.querySelector('[data-test="security-emails"]')).toBeNull();
     });
 
     it('signs out, then opens the reset-by-email form', () => {
@@ -604,7 +604,7 @@ describe('DeveloperDashboardPage', () => {
       expect(root.querySelector('[data-test="sessions-status"]')?.textContent).toContain(
         'DEVELOPER_DASHBOARD.SECURITY.SESSIONS_HINT'
       );
-      expect(links(root.querySelector('[data-test="security"]') as HTMLElement).length).toBe(6);
+      expect(links(root.querySelector('[data-test="security"]') as HTMLElement).length).toBe(4);
       expect(root.querySelector('[data-test="access"]')).not.toBeNull();
       expect(message.error).not.toHaveBeenCalled();
     });
