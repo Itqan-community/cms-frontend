@@ -66,7 +66,9 @@
           <li class="reports-page__item" data-test="row">
             <div class="reports-page__item-head">
               <a class="reports-page__asset" [routerLink]="['/account/reports', row.id]">{{
-                row.asset?.name || row.context_label
+                row.asset?.name ||
+                  row.context_label ||
+                  ('DEVELOPER_DASHBOARD.REPORT_DETAIL.TITLE' | translate)
               }}</a>
               <app-report-status-chip [status]="row.status" />
               @if (row.awaiting_reply) {
