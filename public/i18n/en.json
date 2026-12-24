@@ -4386,6 +4386,32 @@
       "TWO_FACTOR": "Two-factor authentication",
       "SESSIONS": "Active sessions"
     },
-    "PROFILE_LINK": "Developer dashboard"
+    "PROFILE_LINK": "Developer dashboard",
+    "REPORTS_PAGE": {
+      "BACK": "Back to dashboard",
+      "SUBTITLE": "Every problem you reported on a Fanar asset.",
+      "FILTER": "Filter by status",
+      "ALL": "All",
+      "EMPTY_FILTERED": "No reports with this status.",
+      "LOAD_ERROR": "Could not load your reports.",
+      "AWAITING": "Awaiting your reply",
+      "CREATED": "Reported {{when}}",
+      "LAST_ACTIVITY": "Last activity {{when}}"
+    },
+    "REPORT_DETAIL": {
+      "BACK": "Back to my reports",
+      "TITLE": "Report",
+      "NOT_FOUND": "This report does not exist or is not yours.",
+      "LOAD_ERROR": "Could not load this report.",
+      "DESCRIPTION": "What you reported",
+      "THREAD": "Replies",
+      "NO_REPLIES": "No replies yet.",
+      "YOU": "You",
+      "REPLY": "Your reply",
+      "SEND": "Send reply",
+      "REPLY_ERROR": "Could not send your reply.",
+      "CLOSED": "This report is closed.",
+      "REPORT_NEW": "Report a new issue on the asset page"
+    }
   }
 }

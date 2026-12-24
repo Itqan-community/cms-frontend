@@ -59,6 +59,7 @@ describe('DeveloperDashboardApiService', () => {
     const req = http.expectOne((r) => r.url === `${base}/issue-reports/`);
     expect(req.request.params.has('status')).toBeFalse();
     expect(req.request.params.get('page')).toBe('1');
+    expect(req.request.context.get(CALLER_SHOWS_ERRORS)).toBeTrue();
     req.flush({ results: [], count: 0 });
   });
 
@@ -66,6 +67,7 @@ describe('DeveloperDashboardApiService', () => {
     service.report(7).subscribe();
     const req = http.expectOne(`${base}/issue-reports/7/`);
     expect(req.request.method).toBe('GET');
+    expect(req.request.context.get(CALLER_SHOWS_ERRORS)).toBeTrue();
     req.flush({});
   });
 

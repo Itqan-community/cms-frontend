@@ -1,0 +1,137 @@
+<div class="report-detail">
+  <div class="report-detail__topbar">
+    <a routerLink="/account/reports" class="report-detail__back">{{
+      'DEVELOPER_DASHBOARD.REPORT_DETAIL.BACK' | translate
+    }}</a>
+    <app-lang-switch></app-lang-switch>
+  </div>
+
+  <div class="report-detail__container">
+    @if (loading()) {
+      <nz-skeleton class="report-detail__card" [nzActive]="true" [nzParagraph]="{ rows: 6 }" />
+    } @else if (notFound()) {
+      <div class="report-detail__card report-detail__empty" data-test="not-found">
+        <p>{{ 'DEVELOPER_DASHBOARD.REPORT_DETAIL.NOT_FOUND' | translate }}</p>
+        <a nz-button nzType="primary" routerLink="/account/reports">{{
+          'DEVELOPER_DASHBOARD.REPORT_DETAIL.BACK' | translate
+        }}</a>
+      </div>
+    } @else if (error()) {
+      <div class="report-detail__error" role="alert" data-test="error">
+        <p>{{ error() }}</p>
+        <button nz-button data-test="retry" (click)="load()">
+          {{ 'DEVELOPER_DASHBOARD.RETRY' | translate }}
+        </button>
+      </div>
+    } @else if (report(); as r) {
+      <header class="report-detail__head">
+        <h1 class="report-detail__title">
+          @if (r.asset) {
+            <a [routerLink]="['/gallery/asset', r.asset.id]" data-test="asset-link">{{
+              r.asset.name
+            }}</a>
+          } @else {
+            {{ 'DEVELOPER_DASHBOARD.REPORT_DETAIL.TITLE' | translate }}
+          }
+        </h1>
+        <div class="report-detail__item-head">
+          <app-report-status-chip [status]="r.status" />
+          @if (r.awaiting_reply) {
+            <span class="report-detail__badge" data-test="awaiting">{{
+              'DEVELOPER_DASHBOARD.REPORTS_PAGE.AWAITING' | translate
+            }}</span>
+          }
+        </div>
+        @if (r.context_label) {
+          <p class="report-detail__meta" dir="auto" data-test="context">{{ r.context_label }}</p>
+        }
+        <p class="report-detail__meta">
+          {{
+            'DEVELOPER_DASHBOARD.REPORTS_PAGE.CREATED'
+              | translate: { when: r.created_at | relativeTime: lang() }
+          }}
+        </p>
+      </header>
+
+      <section class="report-detail__card">
+        <h2 class="report-detail__section">
+          {{ 'DEVELOPER_DASHBOARD.REPORT_DETAIL.DESCRIPTION' | translate }}
+        </h2>
+        <p class="report-detail__text" dir="auto" data-test="description">{{ r.description }}</p>
+      </section>
+
+      <section>
+        <h2 class="report-detail__section">
+          {{ 'DEVELOPER_DASHBOARD.REPORT_DETAIL.THREAD' | translate }}
+        </h2>
+        @if (r.comments.length) {
+          <ul class="report-detail__thread">
+            @for (c of r.comments; track c.id) {
+              <li
+                class="report-detail__comment"
+                [class.report-detail__comment--mine]="c.is_mine"
+                data-test="comment"
+              >
+                <span class="report-detail__author" data-test="author">{{
+                  c.author_label ?? ('DEVELOPER_DASHBOARD.REPORT_DETAIL.YOU' | translate)
+                }}</span>
+                <span class="report-detail__meta">{{ c.created_at | relativeTime: lang() }}</span>
+                <p class="report-detail__text" dir="auto">{{ c.body }}</p>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="report-detail__meta">
+            {{ 'DEVELOPER_DASHBOARD.REPORT_DETAIL.NO_REPLIES' | translate }}
+          </p>
+        }
+      </section>
+
+      @if (closed()) {
+        <div class="report-detail__card report-detail__closed" data-test="closed">
+          <p>{{ 'DEVELOPER_DASHBOARD.REPORT_DETAIL.CLOSED' | translate }}</p>
+          @if (r.asset) {
+            <a [routerLink]="['/gallery/asset', r.asset.id]">{{
+              'DEVELOPER_DASHBOARD.REPORT_DETAIL.REPORT_NEW' | translate
+            }}</a>
+          }
+        </div>
+      } @else {
+        <form class="report-detail__reply" (submit)="$event.preventDefault(); send()">
+          <label class="report-detail__section" for="report-reply">{{
+            'DEVELOPER_DASHBOARD.REPORT_DETAIL.REPLY' | translate
+          }}</label>
+          <textarea
+            #replyBox
+            id="report-reply"
+            class="report-detail__box"
+            rows="4"
+            dir="auto"
+            data-test="reply-box"
+            [attr.maxlength]="maxLength"
+            [value]="draft()"
+            (input)="onInput($any($event.target).value)"
+          ></textarea>
+          <span class="report-detail__counter" data-test="counter"
+            >{{ draft().length }} / {{ maxLength }}</span
+          >
+          @if (replyError()) {
+            <p class="report-detail__reply-error" role="alert" data-test="reply-error">
+              {{ replyError() }}
+            </p>
+          }
+          <button
+            nz-button
+            nzType="primary"
+            type="submit"
+            data-test="send"
+            [disabled]="!canSend()"
+            [nzLoading]="sending()"
+          >
+            {{ 'DEVELOPER_DASHBOARD.REPORT_DETAIL.SEND' | translate }}
+          </button>
+        </form>
+      }
+    }
+  </div>
+</div>

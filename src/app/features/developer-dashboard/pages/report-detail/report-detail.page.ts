@@ -1,0 +1,153 @@
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { NzButtonModule } from 'ng-zorro-antd/button';
+import { NzSkeletonModule } from 'ng-zorro-antd/skeleton';
+import { Subscription } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { LangSwitchComponent } from '../../../../shared/components/lang-switch/lang-switch.component';
+import { resolveApiErrorMessage } from '../../../../shared/utils/api-error-resolver.util';
+import { ReportStatusChipComponent } from '../../components/report-status-chip/report-status-chip.component';
+import { DeveloperReportDetail } from '../../models/developer-dashboard.models';
+import { RelativeTimePipe } from '../../pipes/relative-time.pipe';
+import { DeveloperDashboardApiService } from '../../services/developer-dashboard-api.service';
+
+export const REPLY_MAX_LENGTH = 2000;
+
+/** `/account/reports/:id`: one report with its thread and a reply box while it is open. */
+@Component({
+  selector: 'app-developer-report-detail-page',
+  standalone: true,
+  imports: [
+    RouterLink,
+    TranslatePipe,
+    NzButtonModule,
+    NzSkeletonModule,
+    LangSwitchComponent,
+    ReportStatusChipComponent,
+    RelativeTimePipe,
+  ],
+  templateUrl: './report-detail.page.html',
+  styleUrl: './report-detail.page.less',
+})
+export class DeveloperReportDetailPage implements OnInit {
+  private readonly api = inject(DeveloperDashboardApiService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly translate = inject(TranslateService);
+  private readonly destroyRef = inject(DestroyRef);
+  private request: Subscription | null = null;
+  private readonly box = viewChild<ElementRef<HTMLTextAreaElement>>('replyBox');
+
+  readonly maxLength = REPLY_MAX_LENGTH;
+  readonly lang = signal(this.translate.currentLang || 'ar');
+  readonly id = signal(0);
+  readonly loading = signal(true);
+  readonly error = signal('');
+  readonly notFound = signal(false);
+  readonly report = signal<DeveloperReportDetail | null>(null);
+  readonly draft = signal('');
+  readonly sending = signal(false);
+  readonly replyError = signal('');
+  readonly closed = computed(() => {
+    const status = this.report()?.status;
+    return status === 'resolved' || status === 'dismissed';
+  });
+  readonly canSend = computed(
+    () => !this.sending() && this.draft().trim().length > 0 && this.draft().length <= this.maxLength
+  );
+
+  ngOnInit(): void {
+    this.translate.onLangChange
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => this.lang.set(event.lang));
+    this.destroyRef.onDestroy(() => this.request?.unsubscribe());
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      this.id.set(Number(params.get('id')));
+      this.load();
+    });
+  }
+
+  load(): void {
+    this.request?.unsubscribe();
+    this.loading.set(true);
+    this.error.set('');
+    this.notFound.set(false);
+    this.request = this.api.report(this.id()).subscribe({
+      next: (report) => {
+        this.report.set(report);
+        this.draft.set('');
+        this.replyError.set('');
+        this.loading.set(false);
+      },
+      error: (err: unknown) => {
+        this.report.set(null);
+        if (err instanceof HttpErrorResponse && err.status === 404) {
+          this.notFound.set(true);
+        } else {
+          this.error.set(
+            resolveApiErrorMessage(
+              err,
+              { fallbackKey: 'DEVELOPER_DASHBOARD.REPORT_DETAIL.LOAD_ERROR' },
+              this.translate
+            )
+          );
+        }
+        this.loading.set(false);
+      },
+    });
+  }
+
+  onInput(value: string): void {
+    this.draft.set(value);
+  }
+
+  send(): void {
+    const report = this.report();
+    if (!report || !this.canSend()) {
+      return;
+    }
+    this.sending.set(true);
+    this.replyError.set('');
+    this.api.reply(report.id, this.draft().trim()).subscribe({
+      next: (comment) => {
+        this.report.update((r) =>
+          r
+            ? {
+                ...r,
+                comments: [...r.comments, comment],
+                comment_count: r.comment_count + 1,
+                awaiting_reply: false,
+              }
+            : r
+        );
+        this.draft.set('');
+        this.sending.set(false);
+        const el = this.box()?.nativeElement;
+        if (el) {
+          el.value = '';
+          el.focus();
+        }
+      },
+      error: (err: unknown) => {
+        this.replyError.set(
+          resolveApiErrorMessage(
+            err,
+            { fallbackKey: 'DEVELOPER_DASHBOARD.REPORT_DETAIL.REPLY_ERROR' },
+            this.translate
+          )
+        );
+        this.sending.set(false);
+      },
+    });
+  }
+}
