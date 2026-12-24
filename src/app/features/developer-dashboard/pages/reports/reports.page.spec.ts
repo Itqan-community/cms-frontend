@@ -79,6 +79,15 @@ describe('DeveloperReportsPage', () => {
     expect(item.querySelector('[data-test="awaiting"]')).not.toBeNull();
   });
 
+  it('shows the description summary on one dir=auto line', () => {
+    const root = render();
+    const summary = root.querySelector('[data-test="row"] [data-test="summary"]') as HTMLElement;
+    expect(summary.getAttribute('dir')).toBe('auto');
+    expect(summary.textContent?.trim()).toBe('Wrong text');
+    expect(getComputedStyle(summary).whiteSpace).toBe('nowrap');
+    expect(getComputedStyle(summary).textOverflow).toBe('ellipsis');
+  });
+
   it('hides the awaiting-reply tag when nothing is waiting', () => {
     reports.and.returnValue(of({ results: [row({ awaiting_reply: false })], count: 1 }));
     const root = render();
