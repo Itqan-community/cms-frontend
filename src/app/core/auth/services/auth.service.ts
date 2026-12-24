@@ -298,6 +298,11 @@ export class AuthService {
       return;
     }
     if (!event.newValue) {
+      if (localStorage.getItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY)) {
+        // Another tab has signed in since: its own event follows and adopts that session.
+        // Clearing now would remove the newer token.
+        return;
+      }
       const wasSignedIn = this.canActivateAsLoggedIn() || !!this.currentUser();
       this.tokenStore.blockSessionCookieFallback();
       this.clearLocalAuthUi({ preserveSessionStorageToken: false });

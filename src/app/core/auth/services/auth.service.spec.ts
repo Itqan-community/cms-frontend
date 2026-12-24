@@ -399,6 +399,7 @@ describe('AuthService (app / headless)', () => {
     tokenStore.setSessionToken('shared');
     // Signed in until the other tab clears the token
     spyOn(service, 'canActivateAsLoggedIn').and.returnValues(true, false);
+    localStorage.removeItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY); // the other tab's removal
     routerMock.routerState.snapshot.root = { routeConfig: { canActivate: [authGuard] } };
     const fn = (
       service as unknown as { handleCrossTabSessionTokenChange: (e: StorageEvent) => void }
