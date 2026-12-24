@@ -320,9 +320,16 @@ describe('DeveloperDashboardPage', () => {
       'DEVELOPER_DASHBOARD.KEYS.MORE.other'
     );
     expect(links(card)).toEqual(['/account/api-keys', '/account/api-keys']);
-    expect(card.querySelector('[data-test="create-key"]')?.textContent).toContain(
+    const head = card.querySelector('.dev-dash__card-head') as HTMLElement;
+    expect(head.querySelector('[data-test="create-key"]')?.textContent).toContain(
       'DEVELOPER_DASHBOARD.KEYS.CREATE'
     );
+    expect(head.querySelector('[data-test="create-key"]')?.className).toContain('ant-btn-primary');
+    expect(head.querySelector('[data-test="manage-keys"]')?.textContent).toContain(
+      'DEVELOPER_DASHBOARD.KEYS.MANAGE'
+    );
+    expect(card.querySelectorAll('[data-test="create-key"]').length).toBe(1);
+    expect(card.querySelector('.dev-dash__card-foot')).toBeNull();
   });
 
   it('shows the description of each recent report on one dir=auto line', () => {
@@ -559,6 +566,12 @@ describe('DeveloperDashboardPage', () => {
       expect(root.querySelector('[data-test="2fa-action"]')?.textContent).toContain(
         'DEVELOPER_DASHBOARD.SECURITY.SET_UP'
       );
+      expect(root.querySelector('[data-test="2fa-action"]')?.className).toContain(
+        'ant-btn-primary'
+      );
+      expect(root.querySelector('[data-test="2fa-recommended"]')?.textContent).toContain(
+        'DEVELOPER_DASHBOARD.SECURITY.RECOMMENDED'
+      );
     });
 
     it('says two-factor is on with an authenticator app and counts passkeys', () => {
@@ -579,6 +592,10 @@ describe('DeveloperDashboardPage', () => {
       expect(root.querySelector('[data-test="2fa-action"]')?.textContent).toContain(
         'DEVELOPER_DASHBOARD.SECURITY.MANAGE'
       );
+      expect(root.querySelector('[data-test="2fa-action"]')?.className).not.toContain(
+        'ant-btn-primary'
+      );
+      expect(root.querySelector('[data-test="2fa-recommended"]')).toBeNull();
       expect(root.querySelector('[data-test="passkeys-status"]')?.textContent).toContain(
         'DEVELOPER_DASHBOARD.SECURITY.PASSKEYS_COUNT.other'
       );

@@ -4407,6 +4407,7 @@
       "ON": "On",
       "OFF": "Off",
       "SET_UP": "Set up",
+      "RECOMMENDED": "Recommended",
       "PASSKEYS": "Passkeys",
       "PASSKEYS_HINT": "Sign in with your fingerprint, face or device PIN.",
       "PASSKEYS_COUNT": {
