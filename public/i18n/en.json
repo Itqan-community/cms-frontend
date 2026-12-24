@@ -3498,9 +3498,6 @@
       "APPS": "apps"
     },
     "DEVELOPER": {
-      "TITLE": "API usage",
-      "SUBTITLE": "How your apps use Fanar: API calls, plays and downloads attributed to your API keys.",
-      "BACK_TO_KEYS": "Back to API keys",
       "VIEW_USAGE": "View the usage of your apps"
     },
     "RECITATION": {
@@ -4313,7 +4310,6 @@
       "installed_with_cli": "Install an asset with quran-pm"
     },
     "TILES": {
-      "CALLS": "Calls, last 30 days",
       "ASSETS": "Assets you can use",
       "PENDING": "Pending requests",
       "REPORTS": "Open reports"
@@ -4369,12 +4365,6 @@
       "NO_EXPIRY": "No expiry",
       "EMPTY": "You have no API keys yet.",
       "EMPTY_ACTION": "Create a key"
-    },
-    "USAGE": {
-      "TITLE": "Usage, last 30 days",
-      "FULL_REPORT": "Full report",
-      "TOP_TITLE": "Top assets",
-      "TOP_EMPTY": "No asset was used with your API keys in the last 30 days."
     },
     "FAILED": {
       "TITLE": "Failed requests, last 7 days",
