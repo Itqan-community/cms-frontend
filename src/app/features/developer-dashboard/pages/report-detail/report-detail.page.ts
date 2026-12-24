@@ -24,6 +24,7 @@ import { ReportStatusChipComponent } from '../../components/report-status-chip/r
 import { DeveloperReportDetail } from '../../models/developer-dashboard.models';
 import { RelativeTimePipe } from '../../pipes/relative-time.pipe';
 import { DeveloperDashboardApiService } from '../../services/developer-dashboard-api.service';
+import { ReportDraftsService } from '../../services/report-drafts.service';
 
 export const REPLY_MAX_LENGTH = 2000;
 
@@ -50,8 +51,8 @@ export class DeveloperReportDetailPage implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
-  /** Unsent reply text per report id, so moving between reports does not lose it. */
-  private readonly drafts = new Map<number, string>();
+  /** Unsent reply text per report, kept when the page is left and reopened. */
+  private readonly drafts = inject(ReportDraftsService);
   private request: Subscription | null = null;
   private replyRequest: Subscription | null = null;
   private readonly box = viewChild<ElementRef<HTMLTextAreaElement>>('replyBox');
@@ -102,7 +103,7 @@ export class DeveloperReportDetailPage implements OnInit {
     this.request = this.api.report(this.id()).subscribe({
       next: (report) => {
         this.report.set(report);
-        this.draft.set(this.drafts.get(report.id) ?? '');
+        this.draft.set(this.drafts.get(report.id));
         this.replyError.set('');
         this.replyStatus.set('');
         this.closedSinceLoad.set(false);
@@ -152,7 +153,7 @@ export class DeveloperReportDetailPage implements OnInit {
             : r
         );
         // Only a confirmed reply clears the draft.
-        this.drafts.delete(report.id);
+        this.drafts.clear(report.id);
         this.draft.set('');
         this.sending.set(false);
         this.replyStatus.set(
