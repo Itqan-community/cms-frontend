@@ -550,9 +550,17 @@ export class AuthService {
     });
   }
 
-  /** Opens the login page; the next sign-in comes back to the page the visitor is on. */
+  /**
+   * Opens the login page; the next sign-in comes back to the page the visitor is on. A login
+   * page that fails to open (e.g. its chunk didn't load) is logged; a later report can try again.
+   */
   private goToLoginAndComeBack(): Promise<boolean> {
-    return this.router.navigate([ALLAUTH_LOGIN_URL], { queryParams: { next: this.router.url } });
+    return this.router
+      .navigate([ALLAUTH_LOGIN_URL], { queryParams: { next: this.router.url } })
+      .catch((err: unknown) => {
+        console.error('[auth] Failed to open the login page', err);
+        return false;
+      });
   }
 
   /**
