@@ -38,6 +38,8 @@ export interface DeveloperAccess {
   access: DeveloperAccessGrant | null;
   latest_version: { name: string; published_at: string | null } | null;
   updated_since_grant: boolean;
+  /** The asset's name for `quran-pm add <name>`; null when the CLI can't install it. */
+  install_name: string | null;
 }
 
 export interface DeveloperReport {
