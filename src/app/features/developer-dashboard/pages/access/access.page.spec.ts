@@ -76,6 +76,22 @@ describe('DeveloperAccessPage', () => {
     expect(access.calls.mostRecent().args[0]).toEqual({ status: 'pending', page: 1, pageSize: 10 });
   });
 
+  it('removes the status param from the URL when "All" is chosen', () => {
+    query.next(convertToParamMap({ status: 'pending' }));
+    const navigate = spyOn(router, 'navigate').and.callFake(() => {
+      query.next(convertToParamMap({}));
+      return Promise.resolve(true);
+    });
+    const root = render();
+    (root.querySelector('[data-test="filter-all"]') as HTMLButtonElement).click();
+    expect(navigate.calls.mostRecent().args[1]?.queryParams).toEqual({ status: null });
+    expect(access.calls.mostRecent().args[0]).toEqual({
+      status: undefined,
+      page: 1,
+      pageSize: 10,
+    });
+  });
+
   it('shows the reason and a request-again link on a rejected row', () => {
     access.and.returnValue(
       of({
