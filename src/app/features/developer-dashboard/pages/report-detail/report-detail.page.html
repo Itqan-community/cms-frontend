@@ -89,6 +89,11 @@
 
       @if (closed()) {
         <div class="report-detail__card report-detail__closed" data-test="closed">
+          @if (replyError()) {
+            <p class="report-detail__reply-error" role="alert" data-test="reply-error">
+              {{ replyError() }}
+            </p>
+          }
           <p>{{ 'DEVELOPER_DASHBOARD.REPORT_DETAIL.CLOSED' | translate }}</p>
           @if (r.asset) {
             <a [routerLink]="['/gallery/asset', r.asset.id]">{{
