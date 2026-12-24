@@ -180,6 +180,28 @@ describe('DeveloperReportDetailPage', () => {
     expect(errors[0].textContent).toContain('Report is closed.');
   });
 
+  it('announces a sent reply politely and describes the box with its counter', () => {
+    reply.and.returnValue(
+      of({
+        id: 3,
+        body: 'Thanks',
+        created_at: '2026-12-03T10:00:00Z',
+        is_mine: true,
+        author_label: null,
+      })
+    );
+    const root = render();
+    const status = root.querySelector('[data-test="reply-status"]') as HTMLElement;
+    expect(status.getAttribute('aria-live')).toBe('polite');
+    expect(status.textContent?.trim()).toBe('');
+    const box = root.querySelector('[data-test="reply-box"]') as HTMLTextAreaElement;
+    const counter = root.querySelector('[data-test="counter"]') as HTMLElement;
+    expect(box.getAttribute('aria-describedby')).toBe(counter.id);
+    type(root, 'Thanks');
+    send(root);
+    expect(status.textContent).toContain('DEVELOPER_DASHBOARD.REPORT_DETAIL.REPLY_SENT');
+  });
+
   it('shows a not-found state with a link back to the list on a 404', () => {
     report.and.returnValue(throwError(() => httpError(404, 'report_not_found', 'Not found.')));
     const root = render();

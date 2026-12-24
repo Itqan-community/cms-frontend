@@ -4411,6 +4411,7 @@
       "REPLY": "Your reply",
       "SEND": "Send reply",
       "REPLY_ERROR": "Could not send your reply.",
+      "REPLY_SENT": "Reply sent.",
       "CLOSED": "This report is closed.",
       "REPORT_NEW": "Report a new issue on the asset page"
     }

@@ -61,6 +61,8 @@ export class DeveloperReportDetailPage implements OnInit {
   readonly draft = signal('');
   readonly sending = signal(false);
   readonly replyError = signal('');
+  /** Announced to screen readers (polite) after a reply is sent. */
+  readonly replyStatus = signal('');
   /** The backend refused a reply because the report was closed since it loaded. */
   readonly closedSinceLoad = signal(false);
   readonly closed = computed(() => {
@@ -97,6 +99,7 @@ export class DeveloperReportDetailPage implements OnInit {
         this.report.set(report);
         this.draft.set('');
         this.replyError.set('');
+        this.replyStatus.set('');
         this.closedSinceLoad.set(false);
         this.loading.set(false);
       },
@@ -129,6 +132,7 @@ export class DeveloperReportDetailPage implements OnInit {
     }
     this.sending.set(true);
     this.replyError.set('');
+    this.replyStatus.set('');
     this.replyRequest = this.api.reply(report.id, this.draft().trim()).subscribe({
       next: (comment) => {
         this.report.update((r) =>
@@ -143,6 +147,9 @@ export class DeveloperReportDetailPage implements OnInit {
         );
         this.draft.set('');
         this.sending.set(false);
+        this.replyStatus.set(
+          this.translate.instant('DEVELOPER_DASHBOARD.REPORT_DETAIL.REPLY_SENT')
+        );
         this.box()?.nativeElement.focus();
       },
       error: (err: unknown) => {

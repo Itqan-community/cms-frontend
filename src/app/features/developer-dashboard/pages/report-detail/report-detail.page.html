@@ -87,6 +87,8 @@
         }
       </section>
 
+      <p class="sr-only" aria-live="polite" data-test="reply-status">{{ replyStatus() }}</p>
+
       @if (closed()) {
         <div class="report-detail__card report-detail__closed" data-test="closed">
           @if (replyError()) {
@@ -114,11 +116,12 @@
             rows="4"
             dir="auto"
             data-test="reply-box"
+            aria-describedby="report-reply-counter"
             [attr.maxlength]="maxLength"
             [value]="draft()"
             (input)="onInput($any($event.target).value)"
           ></textarea>
-          <span class="report-detail__counter" data-test="counter"
+          <span id="report-reply-counter" class="report-detail__counter" data-test="counter"
             >{{ draft().length }} / {{ maxLength }}</span
           >
           @if (replyError()) {
