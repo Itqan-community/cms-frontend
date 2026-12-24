@@ -245,13 +245,8 @@ export class DeveloperDashboardPage implements OnInit {
    */
   resetPassword(): void {
     // Not tied to this page's lifetime: leaving it must not cancel revoking the server session.
-    let destroyed = false;
-    this.destroyRef.onDestroy(() => (destroyed = true));
-    this.auth.logout().subscribe(() => {
-      if (!destroyed) {
-        void this.router.navigate(['/account/password/reset']);
-      }
-    });
+    // The auth service opens the reset form only if the user is still here when it finishes.
+    this.auth.logout(undefined, '/account/password/reset').subscribe();
   }
 
   /**
