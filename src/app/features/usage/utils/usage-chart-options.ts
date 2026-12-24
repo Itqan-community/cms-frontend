@@ -211,12 +211,28 @@ function legend(rtl: boolean): Record<string, unknown> {
 /** Date labels shown on a time axis; the rest are skipped. */
 const TIME_LABELS = 8;
 
-/**
- * An explicit label interval for date axes. ECharts' automatic one collapses the plot to zero
- * width on a reversed (RTL) category axis with long labels (e.g. 90 Arabic dates).
- */
+/** An explicit label interval for date axes: about `TIME_LABELS` dates whatever the range. */
 export function timeLabelInterval(count: number): number {
   return Math.max(0, Math.ceil(count / TIME_LABELS) - 1);
+}
+
+/**
+ * A date axis that reads right to left. ECharts 6 sizes the grid around the axis labels
+ * assuming the scale runs left to right: on an `inverse` axis a label near the right edge
+ * divides its overflow by the wrong proportion and the plot collapses to a few pixels (any
+ * Arabic date chart narrower than ~1100px). So RTL reverses the data instead of the axis:
+ * `column` puts values in screen order, `source` maps a screen index back to the data, and
+ * `interval` labels the same dates as LTR (the oldest first).
+ */
+function dateAxisOrder(count: number, rtl: boolean) {
+  const step = timeLabelInterval(count) + 1;
+  const source = (index: number) => (rtl ? count - 1 - index : index);
+  return {
+    source,
+    column: <T>(values: T[]): (T | null)[] =>
+      Array.from({ length: count }, (_, index) => values[source(index)] ?? null),
+    interval: rtl ? (index: number) => source(index) % step === 0 : step - 1,
+  };
 }
 
 const SPIKE_WINDOW = 7;
@@ -269,12 +285,13 @@ export function buildTrendOptions(
     buckets?.axis ??
     series[0]?.points.map((point) => formatPeriod(point.t, lang, options.hijri)) ??
     [];
+  const order = dateAxisOrder(times.length, rtl);
   const lines: Record<string, unknown>[] = series.map((item) => ({
     name: seriesName(item, labels),
     type: 'line',
     smooth: true,
     showSymbol: times.length <= 31,
-    data: item.points.map((point) => point.value),
+    data: order.column(item.points.map((point) => point.value)),
   }));
   if (options.spikes && series.length === 1) {
     const values = series[0].points.map((point) => point.value);
@@ -282,7 +299,9 @@ export function buildTrendOptions(
       symbol: 'pin',
       symbolSize: 36,
       label: { formatter: labels.spike ?? '', fontSize: 9 },
-      data: spikeIndexes(values).map((index) => ({ coord: [index, values[index]] })),
+      data: spikeIndexes(values).map((index) => ({
+        coord: [order.source(index), values[index]],
+      })),
     };
   }
   // The comparison window can differ by a bucket (Hijri years); align it to the current one.
@@ -296,18 +315,20 @@ export function buildTrendOptions(
       smooth: true,
       showSymbol: false,
       lineStyle: { type: 'dashed', opacity: 0.6 },
-      data: compared.map((point) => point.value),
+      data: order.column(compared.map((point) => point.value)),
     });
   }
   const comparedIndex = compared.length ? lines.length - 1 : -1;
   // Each comparison point is labelled with its own date, which differs from the axis date.
   const formatter = (params: AxisTooltipParam[]) =>
     [
-      escapeHtml(buckets?.titles[params[0]?.dataIndex ?? -1] ?? params[0]?.axisValueLabel ?? ''),
+      escapeHtml(
+        buckets?.titles[order.source(params[0]?.dataIndex ?? -1)] ?? params[0]?.axisValueLabel ?? ''
+      ),
       ...params.map((param) => {
         const name =
           param.seriesIndex === comparedIndex
-            ? `${labels.previous} · ${comparedDates[param.dataIndex] ?? ''}`
+            ? `${labels.previous} · ${comparedDates[order.source(param.dataIndex)] ?? ''}`
             : param.seriesName;
         return `${param.marker}${escapeHtml(name)}: <b>${formatNumber(param.value, lang)}</b>`;
       }),
@@ -319,10 +340,9 @@ export function buildTrendOptions(
     grid: { top: 40, bottom: 30, left: 16, right: 16, containLabel: true },
     xAxis: {
       type: 'category',
-      data: times,
-      inverse: rtl,
+      data: order.column(times),
       boundaryGap: false,
-      axisLabel: { interval: timeLabelInterval(times.length) },
+      axisLabel: { interval: order.interval },
     },
     yAxis: { type: 'value', position: rtl ? 'right' : 'left', minInterval: 1 },
     series: lines,
@@ -457,15 +477,17 @@ export function buildListenersOptions(
   }
 ): EChartsCoreOption {
   const { rtl, lang, labels, buckets } = options;
+  const order = dateAxisOrder(points.length, rtl);
   // Active = new + returning; the cumulative line is a separate running total, so say so.
   const formatter = (params: AxisTooltipParam[]) => {
-    const point = points[params[0]?.dataIndex ?? 0];
+    const index = order.source(params[0]?.dataIndex ?? 0);
+    const point = points[index];
     if (!point) {
       return '';
     }
     const cumulative = params.find((param) => param.seriesIndex === 2);
     return [
-      escapeHtml(buckets?.titles[params[0].dataIndex] ?? params[0].axisValueLabel),
+      escapeHtml(buckets?.titles[index] ?? params[0].axisValueLabel),
       escapeHtml(
         options.activeLabel({
           total: formatNumber(point.new + point.returning, lang),
@@ -483,9 +505,10 @@ export function buildListenersOptions(
     grid: { top: 40, bottom: 30, left: 16, right: 16, containLabel: true },
     xAxis: {
       type: 'category',
-      inverse: rtl,
-      data: buckets?.axis ?? points.map((point) => formatPeriod(point.t, lang, options.hijri)),
-      axisLabel: { interval: timeLabelInterval(points.length) },
+      data: order.column(
+        buckets?.axis ?? points.map((point) => formatPeriod(point.t, lang, options.hijri))
+      ),
+      axisLabel: { interval: order.interval },
     },
     yAxis: [
       { type: 'value', position: rtl ? 'right' : 'left', minInterval: 1 },
@@ -499,12 +522,17 @@ export function buildListenersOptions(
       },
     ],
     series: [
-      { name: labels.new, type: 'bar', stack: 'active', data: points.map((point) => point.new) },
+      {
+        name: labels.new,
+        type: 'bar',
+        stack: 'active',
+        data: order.column(points.map((point) => point.new)),
+      },
       {
         name: labels.returning,
         type: 'bar',
         stack: 'active',
-        data: points.map((point) => point.returning),
+        data: order.column(points.map((point) => point.returning)),
       },
       {
         name: labels.cumulative,
@@ -512,7 +540,7 @@ export function buildListenersOptions(
         yAxisIndex: 1,
         smooth: true,
         showSymbol: points.length <= 31,
-        data: points.map((point) => point.cumulative),
+        data: order.column(points.map((point) => point.cumulative)),
       },
     ],
   };
