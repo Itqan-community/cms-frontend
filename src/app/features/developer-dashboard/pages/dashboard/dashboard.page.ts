@@ -2,11 +2,22 @@ import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import {
+  lucideFingerprint,
+  lucideLink,
+  lucideLockKeyhole,
+  lucideMail,
+  lucideMonitorSmartphone,
+  lucideShieldCheck,
+} from '@ng-icons/lucide';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzSkeletonModule } from 'ng-zorro-antd/skeleton';
 import { NzTabsModule } from 'ng-zorro-antd/tabs';
 import { Subscription } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
+import { parseSessionsEnvelope } from '../../../../core/auth/headless/headless-account-data.util';
+import { ConnectedAppsComponent } from '../../../../core/auth/pages/profile/connected-apps/connected-apps.component';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { LangSwitchComponent } from '../../../../shared/components/lang-switch/lang-switch.component';
 import { resolveApiErrorMessage } from '../../../../shared/utils/api-error-resolver.util';
@@ -51,6 +62,17 @@ interface Tile {
   value: string;
 }
 
+/** A key expiring within this many days reads "Expiring soon" (the backend's attention window). */
+const KEY_EXPIRY_WARNING_MS = 14 * 86_400_000;
+/** Keys the overview lists; the rest are on /account/api-keys. */
+const KEYS_SHOWN = 3;
+
+/** What the sign-in and security list knows about two-factor sign-in (null until it loads). */
+interface TwoFactorStatus {
+  on: boolean;
+  passkeys: number;
+}
+
 const CHECKLIST: ChecklistStep[] = [
   { key: 'profile_completed', route: '/account/profile' },
   { key: 'has_api_key', route: '/account/api-keys' },
@@ -63,7 +85,7 @@ const CHECKLIST: ChecklistStep[] = [
 const TABS = ['overview', 'stats'] as const;
 type DashboardTab = (typeof TABS)[number];
 
-/** `/account`: the signed-in developer's overview (access, reports, keys, usage, security). */
+/** `/account`: the signed-in developer's overview (access, reports, keys, agents, security) and usage. */
 @Component({
   selector: 'app-developer-dashboard-page',
   standalone: true,
@@ -73,7 +95,9 @@ type DashboardTab = (typeof TABS)[number];
     NzButtonModule,
     NzSkeletonModule,
     NzTabsModule,
+    NgIcon,
     LangSwitchComponent,
+    ConnectedAppsComponent,
     UsageDashboardComponent,
     AccessStatusChipComponent,
     ReportStatusChipComponent,
@@ -81,6 +105,16 @@ type DashboardTab = (typeof TABS)[number];
   ],
   templateUrl: './dashboard.page.html',
   styleUrl: './dashboard.page.less',
+  viewProviders: [
+    provideIcons({
+      lucideFingerprint,
+      lucideLink,
+      lucideLockKeyhole,
+      lucideMail,
+      lucideMonitorSmartphone,
+      lucideShieldCheck,
+    }),
+  ],
 })
 export class DeveloperDashboardPage implements OnInit {
   private readonly api = inject(DeveloperDashboardApiService);
@@ -103,6 +137,14 @@ export class DeveloperDashboardPage implements OnInit {
   readonly data = signal<DeveloperDashboard | null>(null);
 
   readonly userName = computed(() => this.auth.currentUser()?.name?.trim() ?? '');
+  readonly userEmail = computed(() => this.auth.currentUser()?.email?.trim() ?? '');
+
+  /** Two-factor and passkeys from the account's authenticators; null until (or unless) known. */
+  readonly twoFactor = signal<TwoFactorStatus | null>(null);
+  /** Signed-in sessions; null until (or unless) known. */
+  readonly sessionCount = signal<number | null>(null);
+  /** False once the backend says MCP is off: the agents card goes and the keys card widens. */
+  readonly agentsAvailable = signal(true);
 
   readonly checklist = computed(() => {
     const done = this.data()?.checklist;
@@ -141,16 +183,29 @@ export class DeveloperDashboardPage implements OnInit {
     ];
   });
 
-  /** Unrevoked keys; `expired` when their expiry has passed (the API still lists them). */
+  /**
+   * Unrevoked keys, each with a status: `expired` once its expiry has passed (the API still lists
+   * them), `expiring` within the backend's warning window, else `active`.
+   */
   readonly activeKeys = computed(() => {
     const now = Date.now();
     return (this.data()?.keys ?? [])
       .filter((key) => !key.isRevoked)
-      .map((key) => ({
-        ...key,
-        expired: !!key.expiresAt && Date.parse(key.expiresAt) < now,
-      }));
+      .map((key) => {
+        const expiry = key.expiresAt ? Date.parse(key.expiresAt) : null;
+        const status: 'active' | 'expiring' | 'expired' =
+          expiry == null
+            ? 'active'
+            : expiry < now
+              ? 'expired'
+              : expiry - now <= KEY_EXPIRY_WARNING_MS
+                ? 'expiring'
+                : 'active';
+        return { ...key, status };
+      });
   });
+  readonly shownKeys = computed(() => this.activeKeys().slice(0, KEYS_SHOWN));
+  readonly hiddenKeyCount = computed(() => this.activeKeys().length - this.shownKeys().length);
 
   /** The tab the URL names (`?tab=stats`); anything else is the overview. */
   readonly tab = signal<DashboardTab>('overview');
@@ -162,6 +217,7 @@ export class DeveloperDashboardPage implements OnInit {
       .subscribe((event) => this.lang.set(event.lang));
     this.destroyRef.onDestroy(() => this.requests.unsubscribe());
     this.load();
+    this.loadSecurityStatus();
     this.route.queryParamMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((params) => this.tab.set(params.get('tab') === 'stats' ? 'stats' : 'overview'));
@@ -182,6 +238,44 @@ export class DeveloperDashboardPage implements OnInit {
       queryParams: { tab: tab === 'overview' ? null : tab },
       queryParamsHandling: 'merge',
     });
+  }
+
+  /**
+   * Signs out, then opens the reset-by-email form (it is for signed-out users only). The new
+   * navigation replaces the sign-out's own one to the sign-in page.
+   */
+  resetPassword(): void {
+    this.auth
+      .logout()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => void this.router.navigate(['/account/password/reset']));
+  }
+
+  /**
+   * The security list's statuses, once per page and in parallel. They only add a word to rows
+   * that work without them, so a failure leaves the row as it is: headless auth errors raise no
+   * toast, and none is shown here.
+   */
+  private loadSecurityStatus(): void {
+    const headless = this.auth.headlessAuth;
+    headless
+      .listAuthenticators()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => {
+          const list = res.data ?? [];
+          const passkeys = list.filter((a) => a.type === 'webauthn').length;
+          this.twoFactor.set({ on: passkeys > 0 || list.some((a) => a.type === 'totp'), passkeys });
+        },
+        error: () => this.twoFactor.set(null),
+      });
+    headless
+      .getSessions()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (raw) => this.sessionCount.set(parseSessionsEnvelope(raw).length),
+        error: () => this.sessionCount.set(null),
+      });
   }
 
   load(): void {
