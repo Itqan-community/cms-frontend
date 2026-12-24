@@ -6,9 +6,16 @@ import {
 } from './mp3-length-header.util';
 
 /** One MPEG-1 Layer III frame (128 kbps, 44.1 kHz, stereo, no padding): 417 bytes. */
-function frame(tag = '', at = 36): Uint8Array {
+/** One frame; with a `tag` it is a length header counting `count` frames (0: a marker with no count). */
+function frame(tag = '', at = 36, count = 20): Uint8Array {
   const bytes = new Uint8Array(417);
   bytes.set([0xff, 0xfb, 0x90, 0x00]);
+  const view = new DataView(bytes.buffer);
+  if ((tag === 'Xing' || tag === 'Info') && count) {
+    view.setUint32(at + 4, 1); // flags: frame count
+    view.setUint32(at + 8, count);
+  }
+  if (tag === 'VBRI' && count) view.setUint32(at + 14, count);
   bytes.set(
     [...tag].map((c) => c.charCodeAt(0)),
     at
@@ -142,5 +149,27 @@ describe('mp3 length header', () => {
     const vbr = new File([mp3Bytes(), frame112, mp3Bytes()], '001.mp3');
 
     expect(await prepareMp3ForUpload(vbr)).toEqual({ status: 'unfixable' });
+  });
+
+  it('does not count a length marker that holds no frame count, and cannot fix that file', async () => {
+    const marker = new Uint8Array([...frame('Info', 36, 0), ...mp3Bytes()]);
+
+    expect(lengthHeader(marker)).toBe('missing');
+    expect(await prepareMp3ForUpload(new File([marker], '001.mp3'))).toEqual({
+      status: 'unfixable',
+    });
+  });
+
+  it('does not take a cut-off frame candidate at the end of a short file for audio', () => {
+    const data = new Uint8Array([
+      ...new Array(200).fill(0),
+      0xff,
+      0xfb,
+      0x90,
+      0x00,
+      ...new Array(50).fill(0),
+    ]);
+
+    expect(lengthHeader(data)).toBe('not_mp3');
   });
 });
