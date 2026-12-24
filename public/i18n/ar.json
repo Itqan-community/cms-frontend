@@ -4366,6 +4366,7 @@
       "LAST_USED": "آخر استخدام {{when}}",
       "NEVER_USED": "لم يُستخدم بعد",
       "EXPIRES": "ينتهي {{when}}",
+      "EXPIRED": "انتهى {{when}}",
       "NO_EXPIRY": "بلا تاريخ انتهاء",
       "EMPTY": "ليس لديك مفاتيح API بعد.",
       "EMPTY_ACTION": "أنشئ مفتاحًا"

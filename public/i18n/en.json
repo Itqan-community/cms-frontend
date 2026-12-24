@@ -4362,6 +4362,7 @@
       "LAST_USED": "Last used {{when}}",
       "NEVER_USED": "Never used",
       "EXPIRES": "Expires {{when}}",
+      "EXPIRED": "Expired {{when}}",
       "NO_EXPIRY": "No expiry",
       "EMPTY": "You have no API keys yet.",
       "EMPTY_ACTION": "Create a key"

@@ -258,6 +258,45 @@ describe('DeveloperDashboardPage', () => {
     expect(row.params['when']).toBe('in 5 days');
   });
 
+  it('words an expired key in danger from its expires_at', () => {
+    render({
+      ...emptyDashboard(),
+      attention: [
+        {
+          type: 'key_expired',
+          created_at: '2020-01-01T00:00:00Z',
+          key: { id: 'k', name: 'old-app' },
+          expires_at: new Date(Date.now() - 3 * 86_400_000 - 3_600_000).toISOString(),
+        },
+      ],
+    });
+    const row = fixture.componentInstance.attention()[0];
+    expect(row.tone).toBe('danger');
+    expect(row.textKey).toBe('DEVELOPER_DASHBOARD.ATTENTION.key_expired.TEXT');
+    expect(row.params).toEqual({ name: 'old-app', when: '3 days ago' });
+    expect(row.link).toEqual(['/account/api-keys']);
+  });
+
+  it('says an unrevoked key past its expiry has expired, with a danger dot', () => {
+    const past = new Date(Date.now() - 3 * 86_400_000 - 3_600_000).toISOString();
+    const future = new Date(Date.now() + 5 * 86_400_000 + 3_600_000).toISOString();
+    const root = render({
+      ...emptyDashboard(),
+      keys: [
+        { id: '1', name: 'old-app', maskedKey: 'm', isRevoked: false, expiresAt: past },
+        { id: '2', name: 'prod-app', maskedKey: 'm', isRevoked: false, expiresAt: future },
+      ],
+    });
+    const rows = root.querySelectorAll('[data-test="keys"] li');
+    const expired = rows[0].querySelector('[data-test="key-expired"]') as HTMLElement;
+    expect(expired.classList).toContain('dev-dash__status--danger');
+    expect(expired.querySelector('.dev-dash__dot')).not.toBeNull();
+    expect(expired.textContent).toContain('DEVELOPER_DASHBOARD.KEYS.EXPIRED');
+    expect(rows[0].textContent).not.toContain('DEVELOPER_DASHBOARD.KEYS.EXPIRES');
+    expect(rows[1].querySelector('[data-test="key-expired"]')).toBeNull();
+    expect(rows[1].textContent).toContain('DEVELOPER_DASHBOARD.KEYS.EXPIRES');
+  });
+
   it('hides the attention section when nothing needs attention', () => {
     const root = render(emptyDashboard());
     expect(root.querySelector('[data-test="attention"]')).toBeNull();

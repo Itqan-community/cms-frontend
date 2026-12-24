@@ -151,7 +151,16 @@ export class DeveloperDashboardPage implements OnInit {
     ];
   });
 
-  readonly activeKeys = computed(() => (this.data()?.keys ?? []).filter((key) => !key.isRevoked));
+  /** Unrevoked keys; `expired` when their expiry has passed (the API still lists them). */
+  readonly activeKeys = computed(() => {
+    const now = Date.now();
+    return (this.data()?.keys ?? [])
+      .filter((key) => !key.isRevoked)
+      .map((key) => ({
+        ...key,
+        expired: !!key.expiresAt && Date.parse(key.expiresAt) < now,
+      }));
+  });
 
   readonly trendPoints = computed(() => this.trend().data?.series[0]?.points ?? []);
   readonly trendEmpty = computed(() => !this.trendPoints().some((point) => (point.value ?? 0) > 0));

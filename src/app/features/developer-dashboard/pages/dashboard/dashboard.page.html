@@ -207,7 +207,18 @@
                       {{ 'DEVELOPER_DASHBOARD.KEYS.NEVER_USED' | translate }}
                     }
                     ·
-                    @if (key.expiresAt) {
+                    @if (key.expired) {
+                      <span
+                        class="dev-dash__status dev-dash__status--danger"
+                        data-test="key-expired"
+                      >
+                        <span class="dev-dash__dot" aria-hidden="true"></span>
+                        {{
+                          'DEVELOPER_DASHBOARD.KEYS.EXPIRED'
+                            | translate: { when: key.expiresAt | relativeTime: lang() }
+                        }}
+                      </span>
+                    } @else if (key.expiresAt) {
                       {{
                         'DEVELOPER_DASHBOARD.KEYS.EXPIRES'
                           | translate: { when: key.expiresAt | relativeTime: lang() }
