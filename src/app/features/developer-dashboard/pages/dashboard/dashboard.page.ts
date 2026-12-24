@@ -14,7 +14,10 @@ import { NzSkeletonModule } from 'ng-zorro-antd/skeleton';
 import { NzTabsModule } from 'ng-zorro-antd/tabs';
 import { Subscription } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
-import { parseSessionsEnvelope } from '../../../../core/auth/headless/headless-account-data.util';
+import {
+  isSessionsEnvelope,
+  parseSessionsEnvelope,
+} from '../../../../core/auth/headless/headless-account-data.util';
 import { ConnectedAppsComponent } from '../../../../core/auth/pages/profile/connected-apps/connected-apps.component';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { LangSwitchComponent } from '../../../../shared/components/lang-switch/lang-switch.component';
@@ -241,10 +244,14 @@ export class DeveloperDashboardPage implements OnInit {
    * navigation replaces the sign-out's own one to the sign-in page.
    */
   resetPassword(): void {
-    this.auth
-      .logout()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => void this.router.navigate(['/account/password/reset']));
+    // Not tied to this page's lifetime: leaving it must not cancel revoking the server session.
+    let destroyed = false;
+    this.destroyRef.onDestroy(() => (destroyed = true));
+    this.auth.logout().subscribe(() => {
+      if (!destroyed) {
+        void this.router.navigate(['/account/password/reset']);
+      }
+    });
   }
 
   /**
@@ -269,7 +276,9 @@ export class DeveloperDashboardPage implements OnInit {
       .getSessions()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (raw) => this.sessionCount.set(parseSessionsEnvelope(raw).length),
+        // A response the parser can't read is unknown, not "0 devices".
+        next: (raw) =>
+          this.sessionCount.set(isSessionsEnvelope(raw) ? parseSessionsEnvelope(raw).length : null),
         error: () => this.sessionCount.set(null),
       });
   }

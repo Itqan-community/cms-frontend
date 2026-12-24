@@ -4388,6 +4388,7 @@
       "HINT": "AI assistants like Claude that you connected to Fanar through MCP."
     },
     "FAILED": {
+      "UNAVAILABLE": "Failed requests could not be loaded. Try again from the Overview tab.",
       "TITLE": "Failed requests, last 7 days",
       "HINT": "Counts requests made with your API keys.",
       "client_error": "Client error (4xx)",
@@ -4403,7 +4404,7 @@
       "PASSWORD_HINT": "Change it any time with your current password.",
       "FORGOT": "Forgot it? Sign out and reset it by email",
       "TWO_FACTOR": "Two-factor authentication",
-      "TWO_FACTOR_HINT": "Asks for a code from an authenticator app or a passkey after your password.",
+      "TWO_FACTOR_HINT": "After your password, confirm with a code from an authenticator app or with a passkey.",
       "ON": "On",
       "OFF": "Off",
       "SET_UP": "Set up",
