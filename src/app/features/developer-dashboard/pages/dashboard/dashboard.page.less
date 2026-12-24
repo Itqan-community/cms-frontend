@@ -1,6 +1,6 @@
 // ITQAN DS rules on the app's tokens: containers radius-xl, controls radius-md, 4px grid,
-// logical properties, status = dot + word. Dark-only status tokens fall back to the account
-// pages' light literals.
+// logical properties, status = dot + word. Dark-only status tokens fall back to light tokens
+// (accent, red, secondary, neutral); no literal colours.
 
 .dev-dash {
   display: block;
@@ -50,7 +50,7 @@
     margin: 0 0 4px;
     font-size: 24px;
     font-weight: 700;
-    color: var(--color-text-strong, #333333);
+    color: var(--color-text-strong, var(--color-neutral-800));
   }
 
   &__greeting {
@@ -79,7 +79,7 @@
     margin: 0 0 8px;
     font-size: 16px;
     font-weight: 600;
-    color: var(--color-text-strong, #333333);
+    color: var(--color-text-strong, var(--color-neutral-800));
   }
 
   &__card-head &__h2 {
@@ -143,7 +143,7 @@
   }
 
   &__status--success &__dot {
-    background: var(--color-success-text, #15803d);
+    background: var(--color-success-text, var(--admin-accent-600));
   }
   &__status--warning &__dot {
     background: var(--color-warning-600);
@@ -152,7 +152,7 @@
     background: var(--color-danger-text, var(--color-red-600));
   }
   &__status--info &__dot {
-    background: var(--color-info-text, #1d4ed8);
+    background: var(--color-info-text, var(--color-secondary-500));
   }
 
   &__badge {
@@ -194,8 +194,8 @@
   }
 
   &__step--done &__check {
-    border-color: var(--color-success-text, #15803d);
-    background: var(--color-success-text, #15803d);
+    border-color: var(--color-success-text, var(--admin-accent-600));
+    background: var(--color-success-text, var(--admin-accent-600));
 
     &::after {
       content: '';
@@ -237,7 +237,7 @@
     gap: 8px;
     font-size: 24px;
     font-weight: 700;
-    color: var(--color-text-strong, #333333);
+    color: var(--color-text-strong, var(--color-neutral-800));
   }
 
   &__change {
@@ -246,7 +246,7 @@
     color: var(--admin-text-600);
 
     &--up {
-      color: var(--color-success-text, #15803d);
+      color: var(--color-success-text, var(--admin-accent-600));
     }
     &--down {
       color: var(--color-danger-text, var(--color-red-600));
@@ -266,7 +266,7 @@
   &__total {
     font-size: 20px;
     font-weight: 700;
-    color: var(--color-text-strong, #333333);
+    color: var(--color-text-strong, var(--color-neutral-800));
   }
 
   &__endpoint {
@@ -283,14 +283,14 @@
     margin: 0 0 4px;
     font-size: 14px;
     font-weight: 600;
-    color: var(--color-text-strong, #333333);
+    color: var(--color-text-strong, var(--color-neutral-800));
   }
 
   &__inline-error {
     margin: 0;
     padding: 8px 0;
     font-size: 14px;
-    color: var(--color-danger-text, #dc2626);
+    color: var(--color-danger-text, var(--color-red-600));
   }
 
   &__empty {
@@ -308,9 +308,9 @@
     gap: 12px;
     padding: 12px 16px;
     border-radius: var(--radius-xl);
-    background: var(--color-danger-bg, #fef2f2);
-    border: 1px solid var(--color-danger-border, #fecaca);
-    color: var(--color-danger-text, #dc2626);
+    background: var(--color-danger-bg, var(--color-red-50));
+    border: 1px solid var(--color-danger-border, var(--color-red-50));
+    color: var(--color-danger-text, var(--color-red-600));
 
     p {
       margin: 0;
