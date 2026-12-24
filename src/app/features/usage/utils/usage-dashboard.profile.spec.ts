@@ -149,10 +149,18 @@ describe('dashboardProfile', () => {
       ['surah', 'bar'],
       ['hour_of_week', 'heatmap'],
     ]);
-    // Reciters and surahs rank plays whatever the trend shows; the rest follow the trend's metric.
+    // Assets, reciters and surahs rank a fixed metric whatever the trend shows; the rest follow the trend's metric.
     const fixed = profile.panels.filter((panel) => panel.metric).map((panel) => panel.by);
-    expect(fixed).toEqual(['reciter', 'surah']);
-    expect(profile.panels.find((panel) => panel.by === 'surah')?.limit).toBe(20);
+    expect(fixed).toEqual(['asset', 'reciter', 'surah']);
+    expect(profile.panels.find((panel) => panel.by === 'surah')?.limit).toBe(10);
+    // API calls carry no asset: the asset panel ranks all use and drops the unattributed row.
+    const assets = profile.panels.find((panel) => panel.by === 'asset');
+    expect(assets?.metric).toBe('usage');
+    expect(assets?.skipUnattributed).toBeTrue();
+    expect(assets?.titleKey).toBe('USAGE.DEVELOPER_ASSET_PANEL');
+    expect(
+      dashboardProfile('publisher', null, null).panels.some((p) => p.skipUnattributed)
+    ).toBeFalse();
   });
 });
 
