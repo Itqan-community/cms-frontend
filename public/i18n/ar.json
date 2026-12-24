@@ -4260,6 +4260,10 @@
     "TITLE": "لوحة المطوّر",
     "GREETING": "مرحبًا بعودتك يا {{name}}",
     "GREETING_NO_NAME": "مرحبًا بعودتك",
+    "TABS": {
+      "OVERVIEW": "نظرة عامة",
+      "STATS": "الإحصاءات"
+    },
     "BROWSE_ASSETS": "تصفّح الأصول",
     "CREATE_KEY": "أنشئ مفتاح API",
     "LOAD_ERROR": "تعذّر تحميل لوحتك.",

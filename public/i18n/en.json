@@ -4260,6 +4260,10 @@
     "TITLE": "Developer dashboard",
     "GREETING": "Welcome back, {{name}}",
     "GREETING_NO_NAME": "Welcome back",
+    "TABS": {
+      "OVERVIEW": "Overview",
+      "STATS": "Statistics"
+    },
     "BROWSE_ASSETS": "Browse assets",
     "CREATE_KEY": "Create API key",
     "LOAD_ERROR": "Could not load your dashboard.",

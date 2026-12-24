@@ -36,331 +36,390 @@
         </button>
       </div>
     } @else if (data(); as d) {
-      @if (attention().length) {
-        <section class="dev-dash__card" data-test="attention">
-          <h2 class="dev-dash__h2">{{ 'DEVELOPER_DASHBOARD.ATTENTION.TITLE' | translate }}</h2>
-          <ul class="dev-dash__list">
-            @for (item of attention(); track $index) {
-              <li class="dev-dash__row">
-                <div class="dev-dash__row-main">
-                  <span class="dev-dash__status dev-dash__status--{{ item.tone }}">
-                    <span class="dev-dash__dot" aria-hidden="true"></span>
-                    {{ item.labelKey | translate }}
-                  </span>
-                  <span>{{ item.textKey | translate: item.params }}</span>
-                  @if (item.reason) {
-                    <q class="dev-dash__muted">{{ item.reason }}</q>
-                  }
-                </div>
-                <a
-                  class="dev-dash__link"
-                  [routerLink]="item.link"
-                  [queryParams]="item.queryParams"
-                  >{{ item.actionKey | translate }}</a
-                >
-              </li>
-            }
-          </ul>
-        </section>
-      }
-
-      @if (showChecklist()) {
-        <section class="dev-dash__card" data-test="checklist">
-          <div class="dev-dash__card-head">
-            <h2 class="dev-dash__h2">{{ 'DEVELOPER_DASHBOARD.CHECKLIST.TITLE' | translate }}</h2>
-            <span class="dev-dash__muted">{{
-              'DEVELOPER_DASHBOARD.CHECKLIST.PROGRESS'
-                | translate: { done: checklistDone(), total: checklist().length }
-            }}</span>
-          </div>
-          <ul class="dev-dash__checklist">
-            @for (step of checklist(); track step.key) {
-              <li class="dev-dash__step" [class.dev-dash__step--done]="step.done">
-                <span class="dev-dash__check" aria-hidden="true"></span>
-                @if (step.done) {
-                  <span>{{ 'DEVELOPER_DASHBOARD.CHECKLIST.' + step.key | translate }}</span>
-                  <span class="sr-only">{{
-                    'DEVELOPER_DASHBOARD.CHECKLIST.DONE' | translate
-                  }}</span>
-                } @else if (step.external) {
-                  <a [href]="step.href" target="_blank" rel="noopener">{{
-                    'DEVELOPER_DASHBOARD.CHECKLIST.' + step.key | translate
-                  }}</a>
-                } @else {
-                  <a [routerLink]="step.route" [fragment]="step.fragment">{{
-                    'DEVELOPER_DASHBOARD.CHECKLIST.' + step.key | translate
-                  }}</a>
-                }
-              </li>
-            }
-          </ul>
-        </section>
-      }
-
-      <div class="dev-dash__tiles" data-test="tiles">
-        @for (tile of tiles(); track tile.key) {
-          <div class="dev-dash__tile">
-            <span class="dev-dash__tile-label">{{
-              'DEVELOPER_DASHBOARD.TILES.' + tile.key | translate
-            }}</span>
-            <span class="dev-dash__tile-value">
-              {{ tile.value }}
-              @if (tile.change; as change) {
-                <span class="dev-dash__change dev-dash__change--{{ change.direction }}">
-                  <bdi>{{ change.text }}</bdi>
-                </span>
-              }
-            </span>
-          </div>
-        }
-      </div>
-
-      <div class="dev-dash__columns">
-        <section class="dev-dash__card" data-test="access">
-          <div class="dev-dash__card-head">
-            <h2 class="dev-dash__h2">{{ 'DEVELOPER_DASHBOARD.ACCESS.TITLE' | translate }}</h2>
-            <a class="dev-dash__link" routerLink="/account/access">{{
-              'DEVELOPER_DASHBOARD.VIEW_ALL' | translate
-            }}</a>
-          </div>
-          @if (d.recent_access.length) {
-            <ul class="dev-dash__list">
-              @for (row of d.recent_access; track row.id) {
-                <li class="dev-dash__row">
-                  <div class="dev-dash__row-main">
-                    <app-access-status-chip [status]="row.status" />
-                    <a [routerLink]="['/gallery/asset', row.asset.id]">{{ row.asset.name }}</a>
-                    @if (row.updated_since_grant && row.latest_version) {
-                      <span class="dev-dash__badge">{{
-                        'DEVELOPER_DASHBOARD.ACCESS.NEW_VERSION'
-                          | translate: { version: row.latest_version.name }
-                      }}</span>
+      <nz-tabset
+        class="dev-dash__tabs"
+        [nzSelectedIndex]="tabIndex()"
+        (nzSelectedIndexChange)="onTabChange($event)"
+      >
+        <nz-tab [nzTitle]="'DEVELOPER_DASHBOARD.TABS.OVERVIEW' | translate">
+          <ng-template nz-tab>
+            <div class="dev-dash__pane">
+              @if (attention().length) {
+                <section class="dev-dash__card" data-test="attention">
+                  <h2 class="dev-dash__h2">
+                    {{ 'DEVELOPER_DASHBOARD.ATTENTION.TITLE' | translate }}
+                  </h2>
+                  <ul class="dev-dash__list">
+                    @for (item of attention(); track $index) {
+                      <li class="dev-dash__row">
+                        <div class="dev-dash__row-main">
+                          <span class="dev-dash__status dev-dash__status--{{ item.tone }}">
+                            <span class="dev-dash__dot" aria-hidden="true"></span>
+                            {{ item.labelKey | translate }}
+                          </span>
+                          <span>{{ item.textKey | translate: item.params }}</span>
+                          @if (item.reason) {
+                            <q class="dev-dash__muted">{{ item.reason }}</q>
+                          }
+                        </div>
+                        <a
+                          class="dev-dash__link"
+                          [routerLink]="item.link"
+                          [queryParams]="item.queryParams"
+                          >{{ item.actionKey | translate }}</a
+                        >
+                      </li>
                     }
-                  </div>
-                  <span class="dev-dash__muted">{{ row.created_at | relativeTime: lang() }}</span>
-                </li>
+                  </ul>
+                </section>
               }
-            </ul>
-          } @else {
-            <p class="dev-dash__empty">
-              {{ 'DEVELOPER_DASHBOARD.ACCESS.EMPTY' | translate }}
-              <a routerLink="/gallery">{{
-                'DEVELOPER_DASHBOARD.ACCESS.EMPTY_ACTION' | translate
-              }}</a>
-            </p>
-          }
-        </section>
 
-        <section class="dev-dash__card" data-test="reports">
-          <div class="dev-dash__card-head">
-            <h2 class="dev-dash__h2">{{ 'DEVELOPER_DASHBOARD.REPORTS.TITLE' | translate }}</h2>
-            <a class="dev-dash__link" routerLink="/account/reports">{{
-              'DEVELOPER_DASHBOARD.VIEW_ALL' | translate
-            }}</a>
-          </div>
-          @if (d.recent_reports.length) {
-            <ul class="dev-dash__list">
-              @for (row of d.recent_reports; track row.id) {
-                <li class="dev-dash__row">
-                  <div class="dev-dash__row-main">
-                    <app-report-status-chip [status]="row.status" />
-                    <a [routerLink]="['/account/reports', row.id]">{{
-                      row.asset?.name ||
-                        row.context_label ||
-                        ('DEVELOPER_DASHBOARD.REPORT_DETAIL.TITLE' | translate)
+              @if (showChecklist()) {
+                <section class="dev-dash__card" data-test="checklist">
+                  <div class="dev-dash__card-head">
+                    <h2 class="dev-dash__h2">
+                      {{ 'DEVELOPER_DASHBOARD.CHECKLIST.TITLE' | translate }}
+                    </h2>
+                    <span class="dev-dash__muted">{{
+                      'DEVELOPER_DASHBOARD.CHECKLIST.PROGRESS'
+                        | translate: { done: checklistDone(), total: checklist().length }
+                    }}</span>
+                  </div>
+                  <ul class="dev-dash__checklist">
+                    @for (step of checklist(); track step.key) {
+                      <li class="dev-dash__step" [class.dev-dash__step--done]="step.done">
+                        <span class="dev-dash__check" aria-hidden="true"></span>
+                        @if (step.done) {
+                          <span>{{ 'DEVELOPER_DASHBOARD.CHECKLIST.' + step.key | translate }}</span>
+                          <span class="sr-only">{{
+                            'DEVELOPER_DASHBOARD.CHECKLIST.DONE' | translate
+                          }}</span>
+                        } @else if (step.external) {
+                          <a [href]="step.href" target="_blank" rel="noopener">{{
+                            'DEVELOPER_DASHBOARD.CHECKLIST.' + step.key | translate
+                          }}</a>
+                        } @else {
+                          <a [routerLink]="step.route" [fragment]="step.fragment">{{
+                            'DEVELOPER_DASHBOARD.CHECKLIST.' + step.key | translate
+                          }}</a>
+                        }
+                      </li>
+                    }
+                  </ul>
+                </section>
+              }
+
+              <div class="dev-dash__columns">
+                <section class="dev-dash__card" data-test="access">
+                  <div class="dev-dash__card-head">
+                    <h2 class="dev-dash__h2">
+                      {{ 'DEVELOPER_DASHBOARD.ACCESS.TITLE' | translate }}
+                    </h2>
+                    <a class="dev-dash__link" routerLink="/account/access">{{
+                      'DEVELOPER_DASHBOARD.VIEW_ALL' | translate
                     }}</a>
-                    @if (row.awaiting_reply) {
-                      <span class="dev-dash__badge">{{
-                        'DEVELOPER_DASHBOARD.REPORTS_PAGE.AWAITING' | translate
-                      }}</span>
-                    }
                   </div>
-                  <span class="dev-dash__muted">{{
-                    pluralKey('DEVELOPER_DASHBOARD.REPORTS.REPLIES', row.comment_count, lang())
-                      | translate: { count: row.comment_count }
-                  }}</span>
-                  @if (row.description) {
-                    <p class="dev-dash__summary" dir="auto" data-test="report-summary">
-                      {{ row.description }}
+                  @if (d.recent_access.length) {
+                    <ul class="dev-dash__list">
+                      @for (row of d.recent_access; track row.id) {
+                        <li class="dev-dash__row">
+                          <div class="dev-dash__row-main">
+                            <app-access-status-chip [status]="row.status" />
+                            <a [routerLink]="['/gallery/asset', row.asset.id]">{{
+                              row.asset.name
+                            }}</a>
+                            @if (row.updated_since_grant && row.latest_version) {
+                              <span class="dev-dash__badge">{{
+                                'DEVELOPER_DASHBOARD.ACCESS.NEW_VERSION'
+                                  | translate: { version: row.latest_version.name }
+                              }}</span>
+                            }
+                          </div>
+                          <span class="dev-dash__muted">{{
+                            row.created_at | relativeTime: lang()
+                          }}</span>
+                        </li>
+                      }
+                    </ul>
+                  } @else {
+                    <p class="dev-dash__empty">
+                      {{ 'DEVELOPER_DASHBOARD.ACCESS.EMPTY' | translate }}
+                      <a routerLink="/gallery">{{
+                        'DEVELOPER_DASHBOARD.ACCESS.EMPTY_ACTION' | translate
+                      }}</a>
                     </p>
                   }
-                </li>
-              }
-            </ul>
-          } @else {
-            <p class="dev-dash__empty">{{ 'DEVELOPER_DASHBOARD.REPORTS.EMPTY' | translate }}</p>
-          }
-        </section>
+                </section>
 
-        <section class="dev-dash__card" data-test="keys">
-          <div class="dev-dash__card-head">
-            <h2 class="dev-dash__h2">{{ 'DEVELOPER_DASHBOARD.KEYS.TITLE' | translate }}</h2>
-            <a class="dev-dash__link" routerLink="/account/api-keys">{{
-              'DEVELOPER_DASHBOARD.KEYS.MANAGE' | translate
-            }}</a>
-          </div>
-          @if (activeKeys().length) {
-            <ul class="dev-dash__list">
-              @for (key of activeKeys(); track key.id) {
-                <li class="dev-dash__row">
-                  <span class="dev-dash__key-name">{{ key.name }}</span>
-                  <span class="dev-dash__muted">
-                    @if (key.lastUsedAt) {
-                      {{
-                        'DEVELOPER_DASHBOARD.KEYS.LAST_USED'
-                          | translate: { when: key.lastUsedAt | relativeTime: lang() }
-                      }}
-                    } @else {
-                      {{ 'DEVELOPER_DASHBOARD.KEYS.NEVER_USED' | translate }}
-                    }
-                    ·
-                    @if (key.expired) {
-                      <span
-                        class="dev-dash__status dev-dash__status--danger"
-                        data-test="key-expired"
-                      >
-                        <span class="dev-dash__dot" aria-hidden="true"></span>
-                        {{
-                          'DEVELOPER_DASHBOARD.KEYS.EXPIRED'
-                            | translate: { when: key.expiresAt | relativeTime: lang() }
-                        }}
-                      </span>
-                    } @else if (key.expiresAt) {
-                      {{
-                        'DEVELOPER_DASHBOARD.KEYS.EXPIRES'
-                          | translate: { when: key.expiresAt | relativeTime: lang() }
-                      }}
-                    } @else {
-                      {{ 'DEVELOPER_DASHBOARD.KEYS.NO_EXPIRY' | translate }}
-                    }
-                  </span>
-                </li>
-              }
-            </ul>
-          } @else {
-            <p class="dev-dash__empty">
-              {{ 'DEVELOPER_DASHBOARD.KEYS.EMPTY' | translate }}
-              <a routerLink="/account/api-keys">{{
-                'DEVELOPER_DASHBOARD.KEYS.EMPTY_ACTION' | translate
-              }}</a>
-            </p>
-          }
-        </section>
-
-        <section class="dev-dash__card" data-test="usage">
-          <div class="dev-dash__card-head">
-            <h2 class="dev-dash__h2">{{ 'DEVELOPER_DASHBOARD.USAGE.TITLE' | translate }}</h2>
-            <a class="dev-dash__link" routerLink="/account/usage">{{
-              'DEVELOPER_DASHBOARD.USAGE.FULL_REPORT' | translate
-            }}</a>
-          </div>
-          <app-usage-chart
-            [title]="'USAGE.METRICS.api_calls' | translate"
-            [options]="trendOptions()"
-            [rows]="trendRows()"
-            [loading]="trend().loading"
-            [error]="!!trend().error"
-            [errorMessage]="trend().error"
-            [empty]="trendEmpty()"
-            [height]="chartHeight"
-            (retry)="loadUsage()"
-          />
-          <!-- When both usage requests fail the chart's error (and retry) speaks for both. -->
-          @if (!(trend().error && topAssets().error)) {
-            <div class="dev-dash__top" data-test="top-assets">
-              <h3 class="dev-dash__h3">{{ 'DEVELOPER_DASHBOARD.USAGE.TOP_TITLE' | translate }}</h3>
-              @if (topAssets().loading) {
-                <nz-skeleton [nzActive]="true" [nzTitle]="false" [nzParagraph]="{ rows: 3 }" />
-              } @else if (topAssets().error) {
-                <div class="dev-dash__inline-error" role="alert">
-                  <p>{{ topAssets().error }}</p>
-                  <button nz-button nzSize="small" data-test="top-retry" (click)="loadUsage()">
-                    {{ 'DEVELOPER_DASHBOARD.RETRY' | translate }}
-                  </button>
-                </div>
-              } @else if (topAssetRows().length) {
-                <ol class="dev-dash__list">
-                  @for (row of topAssetRows(); track row.id ?? $index) {
-                    <li class="dev-dash__row">
-                      @if (row.id) {
-                        <a [routerLink]="['/gallery/asset', row.id]">{{ row.label }}</a>
-                      } @else {
-                        <span>{{ row.label }}</span>
+                <section class="dev-dash__card" data-test="reports">
+                  <div class="dev-dash__card-head">
+                    <h2 class="dev-dash__h2">
+                      {{ 'DEVELOPER_DASHBOARD.REPORTS.TITLE' | translate }}
+                    </h2>
+                    <a class="dev-dash__link" routerLink="/account/reports">{{
+                      'DEVELOPER_DASHBOARD.VIEW_ALL' | translate
+                    }}</a>
+                  </div>
+                  @if (d.recent_reports.length) {
+                    <ul class="dev-dash__list">
+                      @for (row of d.recent_reports; track row.id) {
+                        <li class="dev-dash__row">
+                          <div class="dev-dash__row-main">
+                            <app-report-status-chip [status]="row.status" />
+                            <a [routerLink]="['/account/reports', row.id]">{{
+                              row.asset?.name ||
+                                row.context_label ||
+                                ('DEVELOPER_DASHBOARD.REPORT_DETAIL.TITLE' | translate)
+                            }}</a>
+                            @if (row.awaiting_reply) {
+                              <span class="dev-dash__badge">{{
+                                'DEVELOPER_DASHBOARD.REPORTS_PAGE.AWAITING' | translate
+                              }}</span>
+                            }
+                          </div>
+                          <span class="dev-dash__muted">{{
+                            pluralKey(
+                              'DEVELOPER_DASHBOARD.REPORTS.REPLIES',
+                              row.comment_count,
+                              lang()
+                            ) | translate: { count: row.comment_count }
+                          }}</span>
+                          @if (row.description) {
+                            <p class="dev-dash__summary" dir="auto" data-test="report-summary">
+                              {{ row.description }}
+                            </p>
+                          }
+                        </li>
                       }
-                      <bdi class="dev-dash__muted">{{ row.value }}</bdi>
-                    </li>
+                    </ul>
+                  } @else {
+                    <p class="dev-dash__empty">
+                      {{ 'DEVELOPER_DASHBOARD.REPORTS.EMPTY' | translate }}
+                    </p>
                   }
-                </ol>
-              } @else {
-                <p class="dev-dash__empty">
-                  {{ 'DEVELOPER_DASHBOARD.USAGE.TOP_EMPTY' | translate }}
-                </p>
-              }
-            </div>
-          }
-        </section>
+                </section>
 
-        <section class="dev-dash__card" data-test="failed">
-          <div class="dev-dash__card-head">
-            <h2 class="dev-dash__h2">{{ 'DEVELOPER_DASHBOARD.FAILED.TITLE' | translate }}</h2>
-            <span class="dev-dash__total" data-test="failed-total">{{
-              count(d.failed_requests.total, lang())
-            }}</span>
-          </div>
-          <p class="dev-dash__muted">{{ 'DEVELOPER_DASHBOARD.FAILED.HINT' | translate }}</p>
-          @if (d.failed_requests.top.length) {
-            <ul class="dev-dash__list">
-              @for (row of d.failed_requests.top; track row.endpoint + row.status_class) {
-                <li class="dev-dash__row">
-                  <div class="dev-dash__row-main">
-                    @if (row.endpoint) {
-                      <code class="dev-dash__endpoint" dir="ltr">{{ row.endpoint }}</code>
-                    } @else {
-                      <span data-test="file-endpoint">{{
-                        'DEVELOPER_DASHBOARD.FAILED.FILE_DOWNLOADS' | translate
-                      }}</span>
-                    }
-                    <span
-                      class="dev-dash__status"
-                      [class.dev-dash__status--warning]="row.status_class === 'client_error'"
-                      [class.dev-dash__status--danger]="row.status_class === 'server_error'"
-                    >
-                      <span class="dev-dash__dot" aria-hidden="true"></span>
-                      {{ 'DEVELOPER_DASHBOARD.FAILED.' + row.status_class | translate }}
+                <section class="dev-dash__card" data-test="keys">
+                  <div class="dev-dash__card-head">
+                    <h2 class="dev-dash__h2">{{ 'DEVELOPER_DASHBOARD.KEYS.TITLE' | translate }}</h2>
+                    <a class="dev-dash__link" routerLink="/account/api-keys">{{
+                      'DEVELOPER_DASHBOARD.KEYS.MANAGE' | translate
+                    }}</a>
+                  </div>
+                  @if (activeKeys().length) {
+                    <ul class="dev-dash__list">
+                      @for (key of activeKeys(); track key.id) {
+                        <li class="dev-dash__row">
+                          <span class="dev-dash__key-name">{{ key.name }}</span>
+                          <span class="dev-dash__muted">
+                            @if (key.lastUsedAt) {
+                              {{
+                                'DEVELOPER_DASHBOARD.KEYS.LAST_USED'
+                                  | translate: { when: key.lastUsedAt | relativeTime: lang() }
+                              }}
+                            } @else {
+                              {{ 'DEVELOPER_DASHBOARD.KEYS.NEVER_USED' | translate }}
+                            }
+                            ·
+                            @if (key.expired) {
+                              <span
+                                class="dev-dash__status dev-dash__status--danger"
+                                data-test="key-expired"
+                              >
+                                <span class="dev-dash__dot" aria-hidden="true"></span>
+                                {{
+                                  'DEVELOPER_DASHBOARD.KEYS.EXPIRED'
+                                    | translate: { when: key.expiresAt | relativeTime: lang() }
+                                }}
+                              </span>
+                            } @else if (key.expiresAt) {
+                              {{
+                                'DEVELOPER_DASHBOARD.KEYS.EXPIRES'
+                                  | translate: { when: key.expiresAt | relativeTime: lang() }
+                              }}
+                            } @else {
+                              {{ 'DEVELOPER_DASHBOARD.KEYS.NO_EXPIRY' | translate }}
+                            }
+                          </span>
+                        </li>
+                      }
+                    </ul>
+                  } @else {
+                    <p class="dev-dash__empty">
+                      {{ 'DEVELOPER_DASHBOARD.KEYS.EMPTY' | translate }}
+                      <a routerLink="/account/api-keys">{{
+                        'DEVELOPER_DASHBOARD.KEYS.EMPTY_ACTION' | translate
+                      }}</a>
+                    </p>
+                  }
+                </section>
+
+                <section class="dev-dash__card" data-test="security">
+                  <h2 class="dev-dash__h2">
+                    {{ 'DEVELOPER_DASHBOARD.SECURITY.TITLE' | translate }}
+                  </h2>
+                  <p class="dev-dash__muted">
+                    {{ 'DEVELOPER_DASHBOARD.SECURITY.HINT' | translate }}
+                  </p>
+                  <ul class="dev-dash__list">
+                    <li class="dev-dash__row">
+                      <a routerLink="/account/2fa">{{
+                        'DEVELOPER_DASHBOARD.SECURITY.TWO_FACTOR' | translate
+                      }}</a>
+                    </li>
+                    <li class="dev-dash__row">
+                      <a routerLink="/account/sessions">{{
+                        'DEVELOPER_DASHBOARD.SECURITY.SESSIONS' | translate
+                      }}</a>
+                    </li>
+                  </ul>
+                </section>
+              </div>
+            </div>
+          </ng-template>
+        </nz-tab>
+        <nz-tab [nzTitle]="'DEVELOPER_DASHBOARD.TABS.STATS' | translate">
+          <ng-template nz-tab>
+            <div class="dev-dash__pane">
+              <div class="dev-dash__tiles" data-test="tiles">
+                @for (tile of tiles(); track tile.key) {
+                  <div class="dev-dash__tile">
+                    <span class="dev-dash__tile-label">{{
+                      'DEVELOPER_DASHBOARD.TILES.' + tile.key | translate
+                    }}</span>
+                    <span class="dev-dash__tile-value">
+                      {{ tile.value }}
+                      @if (tile.change; as change) {
+                        <span class="dev-dash__change dev-dash__change--{{ change.direction }}">
+                          <bdi>{{ change.text }}</bdi>
+                        </span>
+                      }
                     </span>
                   </div>
-                  <span class="dev-dash__muted">
-                    {{ count(row.count, lang()) }} ·
-                    {{
-                      'DEVELOPER_DASHBOARD.FAILED.LAST_SEEN'
-                        | translate: { when: row.last_seen_at | relativeTime: lang() }
-                    }}
-                  </span>
-                </li>
-              }
-            </ul>
-          } @else {
-            <p class="dev-dash__empty">{{ 'DEVELOPER_DASHBOARD.FAILED.EMPTY' | translate }}</p>
-          }
-        </section>
+                }
+              </div>
 
-        <section class="dev-dash__card" data-test="security">
-          <h2 class="dev-dash__h2">{{ 'DEVELOPER_DASHBOARD.SECURITY.TITLE' | translate }}</h2>
-          <p class="dev-dash__muted">{{ 'DEVELOPER_DASHBOARD.SECURITY.HINT' | translate }}</p>
-          <ul class="dev-dash__list">
-            <li class="dev-dash__row">
-              <a routerLink="/account/2fa">{{
-                'DEVELOPER_DASHBOARD.SECURITY.TWO_FACTOR' | translate
-              }}</a>
-            </li>
-            <li class="dev-dash__row">
-              <a routerLink="/account/sessions">{{
-                'DEVELOPER_DASHBOARD.SECURITY.SESSIONS' | translate
-              }}</a>
-            </li>
-          </ul>
-        </section>
-      </div>
+              <div class="dev-dash__columns">
+                <section class="dev-dash__card" data-test="usage">
+                  <div class="dev-dash__card-head">
+                    <h2 class="dev-dash__h2">
+                      {{ 'DEVELOPER_DASHBOARD.USAGE.TITLE' | translate }}
+                    </h2>
+                    <a class="dev-dash__link" routerLink="/account/usage">{{
+                      'DEVELOPER_DASHBOARD.USAGE.FULL_REPORT' | translate
+                    }}</a>
+                  </div>
+                  <app-usage-chart
+                    [title]="'USAGE.METRICS.api_calls' | translate"
+                    [options]="trendOptions()"
+                    [rows]="trendRows()"
+                    [loading]="trend().loading"
+                    [error]="!!trend().error"
+                    [errorMessage]="trend().error"
+                    [empty]="trendEmpty()"
+                    [height]="chartHeight"
+                    (retry)="loadUsage()"
+                  />
+                  <!-- When both usage requests fail the chart's error (and retry) speaks for both. -->
+                  @if (!(trend().error && topAssets().error)) {
+                    <div class="dev-dash__top" data-test="top-assets">
+                      <h3 class="dev-dash__h3">
+                        {{ 'DEVELOPER_DASHBOARD.USAGE.TOP_TITLE' | translate }}
+                      </h3>
+                      @if (topAssets().loading) {
+                        <nz-skeleton
+                          [nzActive]="true"
+                          [nzTitle]="false"
+                          [nzParagraph]="{ rows: 3 }"
+                        />
+                      } @else if (topAssets().error) {
+                        <div class="dev-dash__inline-error" role="alert">
+                          <p>{{ topAssets().error }}</p>
+                          <button
+                            nz-button
+                            nzSize="small"
+                            data-test="top-retry"
+                            (click)="loadUsage()"
+                          >
+                            {{ 'DEVELOPER_DASHBOARD.RETRY' | translate }}
+                          </button>
+                        </div>
+                      } @else if (topAssetRows().length) {
+                        <ol class="dev-dash__list">
+                          @for (row of topAssetRows(); track row.id ?? $index) {
+                            <li class="dev-dash__row">
+                              @if (row.id) {
+                                <a [routerLink]="['/gallery/asset', row.id]">{{ row.label }}</a>
+                              } @else {
+                                <span>{{ row.label }}</span>
+                              }
+                              <bdi class="dev-dash__muted">{{ row.value }}</bdi>
+                            </li>
+                          }
+                        </ol>
+                      } @else {
+                        <p class="dev-dash__empty">
+                          {{ 'DEVELOPER_DASHBOARD.USAGE.TOP_EMPTY' | translate }}
+                        </p>
+                      }
+                    </div>
+                  }
+                </section>
+
+                <section class="dev-dash__card" data-test="failed">
+                  <div class="dev-dash__card-head">
+                    <h2 class="dev-dash__h2">
+                      {{ 'DEVELOPER_DASHBOARD.FAILED.TITLE' | translate }}
+                    </h2>
+                    <span class="dev-dash__total" data-test="failed-total">{{
+                      count(d.failed_requests.total, lang())
+                    }}</span>
+                  </div>
+                  <p class="dev-dash__muted">{{ 'DEVELOPER_DASHBOARD.FAILED.HINT' | translate }}</p>
+                  @if (d.failed_requests.top.length) {
+                    <ul class="dev-dash__list">
+                      @for (row of d.failed_requests.top; track row.endpoint + row.status_class) {
+                        <li class="dev-dash__row">
+                          <div class="dev-dash__row-main">
+                            @if (row.endpoint) {
+                              <code class="dev-dash__endpoint" dir="ltr">{{ row.endpoint }}</code>
+                            } @else {
+                              <span data-test="file-endpoint">{{
+                                'DEVELOPER_DASHBOARD.FAILED.FILE_DOWNLOADS' | translate
+                              }}</span>
+                            }
+                            <span
+                              class="dev-dash__status"
+                              [class.dev-dash__status--warning]="
+                                row.status_class === 'client_error'
+                              "
+                              [class.dev-dash__status--danger]="row.status_class === 'server_error'"
+                            >
+                              <span class="dev-dash__dot" aria-hidden="true"></span>
+                              {{ 'DEVELOPER_DASHBOARD.FAILED.' + row.status_class | translate }}
+                            </span>
+                          </div>
+                          <span class="dev-dash__muted">
+                            {{ count(row.count, lang()) }} ·
+                            {{
+                              'DEVELOPER_DASHBOARD.FAILED.LAST_SEEN'
+                                | translate: { when: row.last_seen_at | relativeTime: lang() }
+                            }}
+                          </span>
+                        </li>
+                      }
+                    </ul>
+                  } @else {
+                    <p class="dev-dash__empty">
+                      {{ 'DEVELOPER_DASHBOARD.FAILED.EMPTY' | translate }}
+                    </p>
+                  }
+                </section>
+              </div>
+            </div>
+          </ng-template>
+        </nz-tab>
+      </nz-tabset>
     }
   </div>
 </div>

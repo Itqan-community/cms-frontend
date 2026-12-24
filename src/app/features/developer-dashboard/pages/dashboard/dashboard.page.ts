@@ -1,10 +1,11 @@
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import type { EChartsCoreOption } from 'echarts/core';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzSkeletonModule } from 'ng-zorro-antd/skeleton';
+import { NzTabsModule } from 'ng-zorro-antd/tabs';
 import { Subscription } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/auth/services/auth.service';
@@ -80,6 +81,10 @@ const CHECKLIST: ChecklistStep[] = [
   { key: 'installed_with_cli', route: '/for-developers', fragment: 'try', publicSite: true },
 ];
 
+/** The page's tabs; the URL names the open one in `tab` (none for the overview). */
+const TABS = ['overview', 'stats'] as const;
+type DashboardTab = (typeof TABS)[number];
+
 const CHART_HEIGHT = 160;
 const TOP_ASSETS = 3;
 const QUIET = { callerShowsErrors: true };
@@ -97,6 +102,7 @@ function loadingState<T>(): UsageState<T> {
     TranslatePipe,
     NzButtonModule,
     NzSkeletonModule,
+    NzTabsModule,
     LangSwitchComponent,
     UsageChartComponent,
     AccessStatusChipComponent,
@@ -112,6 +118,10 @@ export class DeveloperDashboardPage implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  /** Usage is requested the first time the Statistics tab opens, not on page load. */
+  private usageOpened = false;
   private requests = new Subscription();
   private usageRequests = new Subscription();
 
@@ -236,6 +246,9 @@ export class DeveloperDashboardPage implements OnInit {
   });
 
   readonly chartHeight = CHART_HEIGHT;
+  /** The tab the URL names (`?tab=stats`); anything else is the overview. */
+  readonly tab = signal<DashboardTab>('overview');
+  readonly tabIndex = computed(() => TABS.indexOf(this.tab()));
 
   ngOnInit(): void {
     this.translate.onLangChange
@@ -246,6 +259,27 @@ export class DeveloperDashboardPage implements OnInit {
       this.usageRequests.unsubscribe();
     });
     this.load();
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      const tab: DashboardTab = params.get('tab') === 'stats' ? 'stats' : 'overview';
+      this.tab.set(tab);
+      if (tab === 'stats' && !this.usageOpened) {
+        this.usageOpened = true;
+        this.loadUsage();
+      }
+    });
+  }
+
+  /** The open tab lives in the URL (`?tab=`), so a link, reload or back keeps it. */
+  onTabChange(index: number): void {
+    const tab = TABS[index] ?? 'overview';
+    if (tab === this.tab()) {
+      return;
+    }
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: tab === 'overview' ? null : tab },
+      queryParamsHandling: 'merge',
+    });
   }
 
   load(): void {
@@ -271,7 +305,9 @@ export class DeveloperDashboardPage implements OnInit {
         },
       })
     );
-    this.loadUsage();
+    if (this.usageOpened) {
+      this.loadUsage();
+    }
   }
 
   /** Every usage request shows its own error here (no global toast); a failed summary shows "—". */

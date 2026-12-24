@@ -1,9 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { Subject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { UsageApiService } from '../../../usage/services/usage-api.service';
@@ -43,6 +44,12 @@ describe('DeveloperDashboardPage', () => {
   let summary: jasmine.Spy;
   let timeseries: jasmine.Spy;
   let breakdown: jasmine.Spy;
+  let queryParams: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+
+  /** Opens the dashboard on a tab, as `?tab=` would (call before rendering). */
+  function openTab(tab: string | null): void {
+    queryParams.next(convertToParamMap(tab ? { tab } : {}));
+  }
 
   function render(data: DeveloperDashboard): HTMLElement {
     dashboard.and.returnValue(of(data));
@@ -56,6 +63,7 @@ describe('DeveloperDashboardPage', () => {
   }
 
   beforeEach(async () => {
+    queryParams = new BehaviorSubject(convertToParamMap({}));
     dashboard = jasmine.createSpy('dashboard');
     summary = jasmine
       .createSpy('summary')
@@ -90,7 +98,9 @@ describe('DeveloperDashboardPage', () => {
     await TestBed.configureTestingModule({
       imports: [DeveloperDashboardPage, TranslateModule.forRoot()],
       providers: [
+        provideNoopAnimations(),
         provideRouter([]),
+        { provide: ActivatedRoute, useValue: { queryParamMap: queryParams } },
         { provide: DeveloperDashboardApiService, useValue: { dashboard } },
         { provide: UsageApiService, useValue: { summary, timeseries, breakdown } },
         { provide: AuthService, useValue: { currentUser: signal({ name: 'Abdullah' }) } },
@@ -100,6 +110,7 @@ describe('DeveloperDashboardPage', () => {
   });
 
   it('loads the last 30 days of API calls for the developer and shows their errors itself', () => {
+    openTab('stats');
     render(emptyDashboard());
     const quiet = { callerShowsErrors: true };
     const [scope, filters, opts] = summary.calls.mostRecent().args;
@@ -122,6 +133,7 @@ describe('DeveloperDashboardPage', () => {
   });
 
   it('lists the top assets with links, keeping the privacy floor as the API sends it', () => {
+    openTab('stats');
     const root = render(emptyDashboard());
     const top = root.querySelector('[data-test="top-assets"]') as HTMLElement;
     expect(top.querySelectorAll('li').length).toBe(2);
@@ -132,6 +144,7 @@ describe('DeveloperDashboardPage', () => {
   });
 
   it('shows an empty state when no asset was used', () => {
+    openTab('stats');
     breakdown.and.returnValue(of({ items: [], other: null, total: null }));
     const root = render(emptyDashboard());
     const top = root.querySelector('[data-test="top-assets"]') as HTMLElement;
@@ -139,6 +152,7 @@ describe('DeveloperDashboardPage', () => {
   });
 
   it('degrades a failed summary to a dash and shows a failed trend in the chart only', () => {
+    openTab('stats');
     const failure = new HttpErrorResponse({ status: 500, error: { message: 'Usage is down' } });
     summary.and.returnValue(throwError(() => failure));
     timeseries.and.returnValue(throwError(() => failure));
@@ -151,6 +165,7 @@ describe('DeveloperDashboardPage', () => {
   });
 
   it('labels the narrow chart with day and month, keeps the full date in the tooltip', () => {
+    openTab('stats');
     timeseries.and.returnValue(
       of({
         metric: 'api_calls',
@@ -175,6 +190,7 @@ describe('DeveloperDashboardPage', () => {
   });
 
   it('shows one error with one retry when both usage requests fail', () => {
+    openTab('stats');
     const failure = new HttpErrorResponse({ status: 500, error: { message: 'Usage is down' } });
     timeseries.and.returnValue(throwError(() => failure));
     breakdown.and.returnValue(throwError(() => failure));
@@ -192,6 +208,7 @@ describe('DeveloperDashboardPage', () => {
   });
 
   it('ignores a stale usage error after a retry succeeded', () => {
+    openTab('stats');
     const failure = new HttpErrorResponse({ status: 500, error: { message: 'Old is down' } });
     const stale = new Subject<never>();
     timeseries.and.returnValue(throwError(() => failure));
@@ -210,6 +227,7 @@ describe('DeveloperDashboardPage', () => {
   });
 
   it('gives a failed top-assets list its own error and retry when the chart loaded', () => {
+    openTab('stats');
     const failure = new HttpErrorResponse({ status: 500, error: { message: 'Top is down' } });
     breakdown.and.returnValue(throwError(() => failure));
     const root = render(emptyDashboard());
@@ -224,6 +242,7 @@ describe('DeveloperDashboardPage', () => {
   });
 
   it('formats the failed-request counts like the tiles', () => {
+    openTab('stats');
     const root = render({
       ...emptyDashboard(),
       failed_requests: {
@@ -282,6 +301,7 @@ describe('DeveloperDashboardPage', () => {
   });
 
   it('labels failed requests without an endpoint as file downloads', () => {
+    openTab('stats');
     const root = render({
       ...emptyDashboard(),
       failed_requests: {
@@ -465,13 +485,18 @@ describe('DeveloperDashboardPage', () => {
     expect(links(checklist)).toEqual([`${environment.SITE_URL}/for-developers#try`]);
   });
 
+  it('tells a user with no failed requests so on the Statistics tab', () => {
+    openTab('stats');
+    const root = render(emptyDashboard());
+    expect(root.textContent).toContain('DEVELOPER_DASHBOARD.FAILED.EMPTY');
+  });
+
   it('teaches a brand-new user what to do next', () => {
     const root = render(emptyDashboard());
     const text = root.textContent ?? '';
     expect(text).toContain('DEVELOPER_DASHBOARD.ACCESS.EMPTY');
     expect(text).toContain('DEVELOPER_DASHBOARD.REPORTS.EMPTY');
     expect(text).toContain('DEVELOPER_DASHBOARD.KEYS.EMPTY');
-    expect(text).toContain('DEVELOPER_DASHBOARD.FAILED.EMPTY');
     const hrefs = links(root.querySelector('[data-test="access"]') as HTMLElement);
     expect(hrefs).toContain('/gallery');
     expect(links(root.querySelector('[data-test="keys"]') as HTMLElement)).toContain(
@@ -480,6 +505,7 @@ describe('DeveloperDashboardPage', () => {
   });
 
   it('shows the tiles from the counts and the 30-day API calls with their change', () => {
+    openTab('stats');
     const root = render({
       ...emptyDashboard(),
       counts: { assets_with_access: 6, pending_requests: 1, open_reports: 2, active_keys: 2 },
@@ -505,6 +531,7 @@ describe('DeveloperDashboardPage', () => {
   });
 
   it('shows the backend message once and retries', () => {
+    openTab('stats');
     dashboard.and.returnValue(
       throwError(
         () => new HttpErrorResponse({ status: 500, error: { message: 'The dashboard is down' } })
@@ -522,5 +549,63 @@ describe('DeveloperDashboardPage', () => {
     fixture.detectChanges();
     expect(root.querySelector('[data-test="tiles"]')).not.toBeNull();
     expect(dashboard).toHaveBeenCalledTimes(2);
+  });
+
+  describe('tabs', () => {
+    it('opens on the overview and makes no usage request until Statistics opens', () => {
+      const root = render(emptyDashboard());
+      expect(root.querySelector('[data-test="attention"], [data-test="access"]')).not.toBeNull();
+      expect(root.querySelector('[data-test="tiles"]')).toBeNull();
+      expect(summary).not.toHaveBeenCalled();
+      expect(timeseries).not.toHaveBeenCalled();
+      expect(breakdown).not.toHaveBeenCalled();
+      expect(dashboard).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens Statistics from ?tab=stats and loads usage once', () => {
+      openTab('stats');
+      const root = render(emptyDashboard());
+      expect(root.querySelector('[data-test="tiles"]')).not.toBeNull();
+      expect(root.querySelector('[data-test="access"]')).toBeNull();
+      expect(summary).toHaveBeenCalledTimes(1);
+      openTab(null);
+      fixture.detectChanges();
+      openTab('stats');
+      fixture.detectChanges();
+      expect(summary).toHaveBeenCalledTimes(1);
+      expect(timeseries).toHaveBeenCalledTimes(1);
+      expect(breakdown).toHaveBeenCalledTimes(1);
+    });
+
+    it('loads usage when Statistics is first opened later', () => {
+      render(emptyDashboard());
+      openTab('stats');
+      fixture.detectChanges();
+      expect(summary).toHaveBeenCalledTimes(1);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-test="tiles"]')
+      ).not.toBeNull();
+    });
+
+    it('falls back to the overview for an unknown tab', () => {
+      openTab('nope');
+      const root = render(emptyDashboard());
+      expect(root.querySelector('[data-test="tiles"]')).toBeNull();
+      expect(summary).not.toHaveBeenCalled();
+    });
+
+    it('puts the tab in the URL, none for the overview', () => {
+      const root = render(emptyDashboard());
+      const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+      const tabs = root.querySelectorAll<HTMLElement>('[role="tab"]');
+      expect(tabs.length).toBe(2);
+      fixture.componentInstance.onTabChange(1);
+      expect(navigate.calls.mostRecent().args[1]?.queryParams).toEqual({ tab: 'stats' });
+      expect(navigate.calls.mostRecent().args[1]?.queryParamsHandling).toBe('merge');
+      openTab('stats');
+      fixture.detectChanges();
+      fixture.componentInstance.onTabChange(0);
+      expect(navigate.calls.mostRecent().args[1]?.queryParams).toEqual({ tab: null });
+    });
   });
 });
