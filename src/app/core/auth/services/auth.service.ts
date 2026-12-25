@@ -314,10 +314,12 @@ export class AuthService {
    * stored since (a sign-in there) stays and is checked. Once no such check is pending and the
    * page has landed, a tab that was signed in says it was signed out in another tab, and a page
    * that needs a login goes to sign in; a public page stays. A sign-in adopted meanwhile keeps
-   * the page, unannounced.
+   * the page, unannounced; one to a different account reloads it, so nothing the previous
+   * account loaded or typed stays on screen.
    */
   private handleCrossTabSignOut(): void {
     const wasSignedIn = this.canActivateAsLoggedIn() || !!this.currentUser();
+    const previousUserId = this.currentUser()?.id;
     const newerToken = localStorage.getItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY);
     if (newerToken) {
       this.clearLocalAuthUi({ preserveSessionStorageToken: true });
@@ -332,7 +334,13 @@ export class AuthService {
       this.adoptCrossTabSession(newerToken);
     }
     const decide = (): void => {
-      if (!wasSignedIn || this.canActivateAsLoggedIn()) {
+      if (!wasSignedIn) {
+        return;
+      }
+      if (this.canActivateAsLoggedIn()) {
+        if (this.currentUser()?.id !== previousUserId) {
+          this.reloadPage();
+        }
         return;
       }
       this.message.info(this.translate.instant('AUTH.SIGNED_OUT_IN_ANOTHER_TAB'));
@@ -395,6 +403,11 @@ export class AuthService {
         })
       )
       .subscribe();
+  }
+
+  /** Reloads the page, dropping everything loaded for the account it showed. */
+  private reloadPage(): void {
+    window.location.reload();
   }
 
   /** Restore last-good user from localStorage when a session token still exists. */
