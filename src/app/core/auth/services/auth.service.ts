@@ -394,6 +394,7 @@ export class AuthService {
           }
           return this.getProfile().pipe(
             timeout(AUTH_BOOTSTRAP_TIMEOUT_MS),
+            filter(() => localStorage.getItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY) === token),
             tap((p) => {
               this.applyProfileFromApi(p);
             }),
