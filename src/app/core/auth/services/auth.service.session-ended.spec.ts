@@ -329,6 +329,15 @@ describe('AuthService when a cached session has ended', () => {
   });
 
   describe('when another tab signs out', () => {
+    let reloadPage: jasmine.Spy;
+
+    beforeEach(() => {
+      reloadPage = spyOn(
+        AuthService.prototype as unknown as { reloadPage: () => void },
+        'reloadPage'
+      );
+    });
+
     function tokenChangedInAnotherTab(
       auth: AuthService,
       oldValue: string | null,
@@ -396,11 +405,13 @@ describe('AuthService when a cached session has ended', () => {
       signOutInAnotherTab(auth);
       await new Promise((r) => setTimeout(r));
 
-      // Assert — the new token stays and its account replaces the old one
+      // Assert — the new token stays and its account replaces the old one; the page reloads,
+      // so nothing the old account loaded or typed stays on it
       expect(localStorage.getItem('sessionToken')).toBe('new-token');
       expect(auth.currentUser()?.id).toBe('5');
       expect(router.url).toBe('/account/profile');
       expect(message.info).not.toHaveBeenCalled();
+      expect(reloadPage).toHaveBeenCalledTimes(1);
     });
 
     it('drops the old account at once, and signs out if the newer sign-in cannot be checked', async () => {
@@ -591,9 +602,10 @@ describe('AuthService when a cached session has ended', () => {
       session.complete();
       await new Promise((r) => setTimeout(r));
 
-      // Assert
+      // Assert — the same account: nothing to reload
       expect(router.url).toBe('/slow');
       expect(message.info).not.toHaveBeenCalled();
+      expect(reloadPage).not.toHaveBeenCalled();
     });
 
     it('still sends to sign in when that sign-in turns out not to hold', async () => {
