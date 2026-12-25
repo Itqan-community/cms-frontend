@@ -677,6 +677,26 @@ describe('AuthService (app / headless)', () => {
     });
   });
 
+  it('logout with a landing page opens it instead of the login page', async () => {
+    headless.deleteSession.and.returnValue(of({ status: 200 }));
+    headless.deleteBrowserSession.and.returnValue(of({ status: 200 }));
+    await firstValueFrom(service.logout(undefined, '/account/password/reset'));
+    expect(routerMock.navigate).toHaveBeenCalledWith(['/account/password/reset']);
+    expect(routerMock.navigate).not.toHaveBeenCalledWith([ALLAUTH_LOGIN_URL]);
+  });
+
+  it('logout with a landing page stays on a page the user moved to meanwhile', () => {
+    const deleted = new Subject<{ status: number }>();
+    headless.deleteSession.and.returnValue(deleted);
+    headless.deleteBrowserSession.and.returnValue(of({ status: 200 }));
+    service.logout(undefined, '/account/password/reset').subscribe();
+    routerMock.url = '/gallery';
+    deleted.next({ status: 200 });
+    deleted.complete();
+    expect(headless.deleteSession).toHaveBeenCalled();
+    expect(routerMock.navigate).not.toHaveBeenCalled();
+  });
+
   it('startGoogleOAuth with login clears stale auth state and browser session before redirect', async () => {
     tokenStore.setSessionToken('stale-token');
     localStorage.setItem('headless_access_token', 'stale-access');

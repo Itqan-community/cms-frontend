@@ -3435,6 +3435,7 @@
       "riwayah": "By riwayah",
       "qiraah": "By qira'ah"
     },
+    "DEVELOPER_ASSET_PANEL": "Top assets (plays, downloads and installs)",
     "PANELS": {
       "channel": "Channels",
       "platform": "Platforms",
@@ -3502,9 +3503,6 @@
       "APPS": "apps"
     },
     "DEVELOPER": {
-      "TITLE": "API usage",
-      "SUBTITLE": "How your apps use Fanar: API calls, plays and downloads attributed to your API keys.",
-      "BACK_TO_KEYS": "Back to API keys",
       "VIEW_USAGE": "View the usage of your apps"
     },
     "RECITATION": {
@@ -4259,5 +4257,203 @@
     "AUDIO_QUALITY": "Audio quality",
     "KBPS": "{{kbps}} kbps",
     "OPTIONS_FAILED": "Could not load the riwayah and qiraah filters."
+  },
+  "DEVELOPER_DASHBOARD": {
+    "TITLE": "Developer dashboard",
+    "GREETING": "Welcome back, {{name}}",
+    "GREETING_NO_NAME": "Welcome back",
+    "EDIT_PROFILE": "Edit profile",
+    "SECTIONS": {
+      "WORK": "Your assets and reports",
+      "DEVELOPER": "Developer access",
+      "SECURITY": "Sign-in and security"
+    },
+    "TABS": {
+      "OVERVIEW": "Overview",
+      "STATS": "Statistics"
+    },
+    "BROWSE_ASSETS": "Browse assets",
+    "CREATE_KEY": "Create API key",
+    "LOAD_ERROR": "Could not load your dashboard.",
+    "RETRY": "Try again",
+    "VIEW_ALL": "View all",
+    "ATTENTION": {
+      "TITLE": "Needs your attention",
+      "access_rejected": {
+        "LABEL": "Rejected",
+        "TEXT": "Your request for {{asset}}",
+        "TEXT_NO_ASSET": "One of your access requests",
+        "ACTION": "See request"
+      },
+      "report_reply": {
+        "LABEL": "Awaiting your reply",
+        "TEXT": "On your report for {{asset}}",
+        "TEXT_NO_ASSET": "On one of your reports",
+        "ACTION": "Open report"
+      },
+      "key_expiring": {
+        "LABEL": "Expires soon",
+        "TEXT": "Key \"{{name}}\" expires {{when}}",
+        "TEXT_NO_ASSET": "Key \"{{name}}\" expires {{when}}",
+        "ACTION": "Manage keys"
+      },
+      "key_expired": {
+        "LABEL": "Expired",
+        "TEXT": "Key \"{{name}}\" expired {{when}}",
+        "TEXT_NO_ASSET": "Key \"{{name}}\" expired {{when}}",
+        "ACTION": "Manage keys"
+      },
+      "asset_updated": {
+        "LABEL": "New version",
+        "TEXT": "{{asset}} has a new version {{version}}",
+        "TEXT_NO_ASSET": "An asset you use has a new version {{version}}",
+        "ACTION": "See asset"
+      }
+    },
+    "CHECKLIST": {
+      "TITLE": "Get started",
+      "PROGRESS": "{{done}} of {{total}} done",
+      "DONE": "Done",
+      "profile_completed": "Complete your profile",
+      "has_api_key": "Create an API key",
+      "has_access": "Get access to an asset",
+      "made_api_call": "Make your first API call",
+      "installed_with_cli": "Install an asset with quran-pm"
+    },
+    "TILES": {
+      "ASSETS": "Assets you can use",
+      "PENDING": "Pending requests",
+      "REPORTS": "Open reports"
+    },
+    "ACCESS_STATUS": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
+    "REPORT_STATUS": {
+      "pending": "Pending",
+      "under_review": "Under review",
+      "resolved": "Resolved",
+      "dismissed": "Dismissed"
+    },
+    "ACCESS": {
+      "TITLE": "My access",
+      "NEW_VERSION": "New version {{version}}",
+      "EMPTY": "You have not requested access to any asset yet.",
+      "EMPTY_ACTION": "Browse the catalog"
+    },
+    "ACCESS_PAGE": {
+      "BACK": "Back to dashboard",
+      "SUBTITLE": "Every access request you made to a Fanar asset.",
+      "FILTER": "Filter by status",
+      "ALL": "All",
+      "EMPTY_FILTERED": "No requests with this status.",
+      "LOAD_ERROR": "Could not load your access requests.",
+      "REQUESTED": "Requested {{when}}",
+      "DECIDED": "Decided {{when}}",
+      "REASON": "Reason for rejection",
+      "NO_REASON": "No reason was given.",
+      "VIEW_ASSET": "View asset",
+      "LICENSE": "License: {{license}}",
+      "HOW_TO_GET": "How to get it",
+      "EXPIRED": "Expired"
+    },
+    "REPORTS": {
+      "TITLE": "My reports",
+      "REPLIES": {
+        "one": "{{count}} reply",
+        "other": "{{count}} replies"
+      },
+      "EMPTY": "No reports yet. To report a problem, open the asset's page and choose \"Report issue\"."
+    },
+    "KEYS": {
+      "TITLE": "API keys",
+      "MANAGE": "Manage keys",
+      "LAST_USED": "Last used {{when}}",
+      "NEVER_USED": "Never used",
+      "EXPIRES": "Expires {{when}}",
+      "EXPIRED": "Expired {{when}}",
+      "NO_EXPIRY": "No expiry",
+      "EMPTY": "You have no API keys yet.",
+      "EMPTY_ACTION": "Create a key",
+      "CREATE": "Create key",
+      "STATUS": {
+        "active": "Active",
+        "expiring": "Expiring soon",
+        "expired": "Expired"
+      },
+      "MORE": {
+        "one": "{{count}} more key",
+        "other": "{{count}} more keys"
+      }
+    },
+    "AGENTS": {
+      "TITLE": "Connected AI agents",
+      "HINT": "AI assistants like Claude that you connected to Fanar through MCP."
+    },
+    "FAILED": {
+      "UNAVAILABLE": "Failed requests could not be loaded. Try again from the Overview tab.",
+      "TITLE": "Failed requests, last 7 days",
+      "HINT": "Counts requests made with your API keys.",
+      "client_error": "Client error (4xx)",
+      "server_error": "Server error (5xx)",
+      "LAST_SEEN": "last seen {{when}}",
+      "FILE_DOWNLOADS": "File downloads",
+      "EMPTY": "No failed requests in the last 7 days."
+    },
+    "SECURITY": {
+      "LIST_ARIA": "Sign-in and security settings",
+      "MANAGE": "Manage",
+      "PASSWORD": "Password",
+      "PASSWORD_HINT": "Change it any time with your current password.",
+      "FORGOT": "Forgot it? Sign out and reset it by email",
+      "TWO_FACTOR": "Two-factor authentication",
+      "TWO_FACTOR_HINT": "After your password, confirm with a code from an authenticator app or with a passkey.",
+      "ON": "On",
+      "OFF": "Off",
+      "SET_UP": "Set up",
+      "RECOMMENDED": "Recommended",
+      "PASSKEYS": "Passkeys",
+      "PASSKEYS_HINT": "Sign in with your fingerprint, face or device PIN.",
+      "PASSKEYS_COUNT": {
+        "one": "{{count}} passkey saved",
+        "other": "{{count}} passkeys saved"
+      },
+      "ADD": "Add",
+      "SESSIONS": "Active sessions",
+      "SESSIONS_HINT": "Devices signed in to your account.",
+      "SESSIONS_COUNT": {
+        "one": "{{count}} device signed in",
+        "other": "{{count}} devices signed in"
+      }
+    },
+    "PROFILE_LINK": "Developer dashboard",
+    "REPORTS_PAGE": {
+      "BACK": "Back to dashboard",
+      "SUBTITLE": "Every problem you reported on a Fanar asset.",
+      "FILTER": "Filter by status",
+      "ALL": "All",
+      "EMPTY_FILTERED": "No reports with this status.",
+      "LOAD_ERROR": "Could not load your reports.",
+      "AWAITING": "Awaiting your reply",
+      "CREATED": "Reported {{when}}",
+      "LAST_ACTIVITY": "Last activity {{when}}"
+    },
+    "REPORT_DETAIL": {
+      "BACK": "Back to my reports",
+      "TITLE": "Report",
+      "NOT_FOUND": "This report does not exist or is not yours.",
+      "LOAD_ERROR": "Could not load this report.",
+      "DESCRIPTION": "What you reported",
+      "THREAD": "Replies",
+      "NO_REPLIES": "No replies yet.",
+      "YOU": "You",
+      "REPLY": "Your reply",
+      "SEND": "Send reply",
+      "REPLY_ERROR": "Could not send your reply.",
+      "REPLY_SENT": "Reply sent.",
+      "CLOSED": "This report is closed.",
+      "REPORT_NEW": "Report a new issue on the asset page"
+    }
   }
 }

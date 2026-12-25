@@ -1,0 +1,155 @@
+<div class="access-page">
+  <div class="access-page__topbar">
+    <a routerLink="/account" class="access-page__back">{{
+      'DEVELOPER_DASHBOARD.ACCESS_PAGE.BACK' | translate
+    }}</a>
+    <app-lang-switch></app-lang-switch>
+  </div>
+
+  <div class="access-page__container">
+    <header>
+      <h1 class="access-page__title">{{ 'DEVELOPER_DASHBOARD.ACCESS.TITLE' | translate }}</h1>
+      <p class="access-page__subtitle">
+        {{ 'DEVELOPER_DASHBOARD.ACCESS_PAGE.SUBTITLE' | translate }}
+      </p>
+    </header>
+
+    <div
+      class="access-page__filters"
+      role="group"
+      [attr.aria-label]="'DEVELOPER_DASHBOARD.ACCESS_PAGE.FILTER' | translate"
+    >
+      @for (f of filters; track f ?? 'all') {
+        <button
+          type="button"
+          class="access-page__filter"
+          [class.access-page__filter--active]="status() === f"
+          [attr.aria-pressed]="status() === f"
+          [attr.data-test]="'filter-' + (f ?? 'all')"
+          (click)="setStatus(f)"
+        >
+          {{
+            f
+              ? ('DEVELOPER_DASHBOARD.ACCESS_STATUS.' + f | translate)
+              : ('DEVELOPER_DASHBOARD.ACCESS_PAGE.ALL' | translate)
+          }}
+        </button>
+      }
+    </div>
+
+    @if (loading()) {
+      <nz-skeleton class="access-page__card" [nzActive]="true" [nzParagraph]="{ rows: 6 }" />
+    } @else if (error()) {
+      <div class="access-page__error" role="alert" data-test="error">
+        <p>{{ error() }}</p>
+        <button nz-button data-test="retry" (click)="load()">
+          {{ 'DEVELOPER_DASHBOARD.RETRY' | translate }}
+        </button>
+      </div>
+    } @else if (empty()) {
+      <div class="access-page__card access-page__empty" data-test="empty">
+        <p>
+          {{
+            (status()
+              ? 'DEVELOPER_DASHBOARD.ACCESS_PAGE.EMPTY_FILTERED'
+              : 'DEVELOPER_DASHBOARD.ACCESS.EMPTY'
+            ) | translate
+          }}
+        </p>
+        <a nz-button nzType="primary" routerLink="/gallery">{{
+          'DEVELOPER_DASHBOARD.ACCESS.EMPTY_ACTION' | translate
+        }}</a>
+      </div>
+    } @else {
+      <ul class="access-page__list">
+        @for (row of rows(); track row.id) {
+          <li class="access-page__item" data-test="row">
+            <div class="access-page__item-head">
+              <a class="access-page__asset" [routerLink]="['/gallery/asset', row.asset.id]">{{
+                row.asset.name
+              }}</a>
+              <app-access-status-chip [status]="row.status" />
+              @if (row.access?.is_expired) {
+                <span class="access-page__badge access-page__badge--danger" data-test="expired">{{
+                  'DEVELOPER_DASHBOARD.ACCESS_PAGE.EXPIRED' | translate
+                }}</span>
+              }
+              @if (row.updated_since_grant && row.latest_version) {
+                <span class="access-page__badge access-page__badge--info" data-test="new-version">{{
+                  'DEVELOPER_DASHBOARD.ACCESS.NEW_VERSION'
+                    | translate: { version: row.latest_version.name }
+                }}</span>
+              }
+            </div>
+
+            <p class="access-page__meta">
+              {{ row.asset.publisher_name }} · {{ 'CATEGORIES.' + row.asset.category | translate }}
+            </p>
+            <p class="access-page__meta">
+              {{
+                'DEVELOPER_DASHBOARD.ACCESS_PAGE.REQUESTED'
+                  | translate: { when: row.created_at | relativeTime: lang() }
+              }}
+              @if (row.decided_at) {
+                ·
+                {{
+                  'DEVELOPER_DASHBOARD.ACCESS_PAGE.DECIDED'
+                    | translate: { when: row.decided_at | relativeTime: lang() }
+                }}
+              }
+            </p>
+
+            @if (row.status === 'rejected') {
+              <div class="access-page__reason" data-test="reason">
+                <strong>{{ 'DEVELOPER_DASHBOARD.ACCESS_PAGE.REASON' | translate }}</strong>
+                <p>
+                  {{
+                    row.rejection_reason ||
+                      ('DEVELOPER_DASHBOARD.ACCESS_PAGE.NO_REASON' | translate)
+                  }}
+                </p>
+                <a [routerLink]="['/gallery/asset', row.asset.id]" data-test="view-asset">{{
+                  'DEVELOPER_DASHBOARD.ACCESS_PAGE.VIEW_ASSET' | translate
+                }}</a>
+              </div>
+            }
+
+            @if (row.status === 'approved') {
+              <div class="access-page__approved">
+                @if (row.access?.effective_license; as license) {
+                  <span class="access-page__meta" data-test="license">{{
+                    'DEVELOPER_DASHBOARD.ACCESS_PAGE.LICENSE' | translate: { license: license }
+                  }}</span>
+                }
+                <a
+                  [routerLink]="['/gallery/asset', row.asset.id]"
+                  fragment="get-asset"
+                  data-test="how-to-get"
+                  >{{ 'DEVELOPER_DASHBOARD.ACCESS_PAGE.HOW_TO_GET' | translate }}</a
+                >
+              </div>
+              @if (row.install_name && !row.access?.is_expired) {
+                <app-quran-pm-add-command
+                  class="access-page__install"
+                  data-test="install"
+                  [package]="packageOf(row.install_name)"
+                />
+              }
+            }
+          </li>
+        }
+      </ul>
+
+      @if (total() > pageSize) {
+        <div class="admin-pagination access-page__pagination">
+          <nz-pagination
+            [nzPageIndex]="page()"
+            [nzTotal]="total()"
+            [nzPageSize]="pageSize"
+            (nzPageIndexChange)="setPage($event)"
+          />
+        </div>
+      }
+    }
+  </div>
+</div>

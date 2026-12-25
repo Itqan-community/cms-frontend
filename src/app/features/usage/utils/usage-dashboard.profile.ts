@@ -12,6 +12,8 @@ export interface UsagePanel {
   metric?: UsageMetric;
   /** Translation key of the title; by default `USAGE.PANELS.<by>`. */
   titleKey?: string;
+  /** Leave out the row of traffic that carries no value for this dimension (e.g. no asset). */
+  skipUnattributed?: boolean;
 }
 
 /** What a dashboard shows for a scope and (on asset pages) an asset category (spec §8 headlines). */
@@ -186,7 +188,14 @@ export function dashboardProfile(
     return {
       ...base,
       showAppFilter: true,
-      headline: ['api_calls', 'plays', 'downloads', 'unique_end_users', 'unique_listeners'],
+      headline: [
+        'api_calls',
+        'plays',
+        'downloads',
+        'installs',
+        'unique_end_users',
+        'unique_listeners',
+      ],
       metrics: [
         'api_calls',
         'plays',
@@ -198,8 +207,25 @@ export function dashboardProfile(
         'unique_listeners',
       ],
       defaultMetric: 'api_calls',
-      splits: ['app', 'endpoint', 'country', 'platform'],
-      panels: [bar('app'), bar('endpoint'), bar('asset'), bar('country')],
+      splits: ['app', 'channel', 'platform', 'country', 'asset', 'endpoint'],
+      // Which assets, where, and how their users reach them; reciters and surahs count plays.
+      panels: [
+        // API calls carry no asset, so rank assets by every use of them instead of the trend metric.
+        {
+          ...bar('asset'),
+          metric: 'usage',
+          titleKey: 'USAGE.DEVELOPER_ASSET_PANEL',
+          skipUnattributed: true,
+        },
+        bar('country'),
+        donut('channel'),
+        donut('platform'),
+        bar('app'),
+        bar('endpoint'),
+        { ...bar('reciter'), metric: 'plays' },
+        { ...bar('surah', 10), metric: 'plays' },
+        { by: 'hour_of_week', chart: 'heatmap', limit: 168 },
+      ],
     };
   }
   // Every channel at once; the recitations tab covers listening.

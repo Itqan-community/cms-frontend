@@ -123,6 +123,15 @@ function normalizeSessionRow(raw: unknown): ManagedSession | null {
   };
 }
 
+/** True when `body` has the sessions list `parseSessionsEnvelope` reads (an empty list counts). */
+export function isSessionsEnvelope(body: unknown): boolean {
+  const data = asRecord(body)?.['data'];
+  if (Array.isArray(data)) {
+    return true;
+  }
+  return Array.isArray(asRecord(data)?.['sessions']);
+}
+
 /** `GET /auth/sessions` */
 export function parseSessionsEnvelope(body: unknown): ManagedSession[] {
   const root = asRecord(body);

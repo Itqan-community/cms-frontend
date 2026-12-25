@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -14,6 +15,7 @@ import {
   UsageTimeseries,
 } from '../../models/usage.models';
 import { UsageApiService } from '../../services/usage-api.service';
+import { UsageChartComponent } from '../usage-chart/usage-chart.component';
 import { UsageDashboardComponent } from './usage-dashboard.component';
 
 const metric = (value: number, previous = 0, change: number | null = null) => ({
@@ -302,6 +304,67 @@ describe('UsageDashboardComponent', () => {
       'App 1',
       'App 2',
     ]);
+  });
+
+  it('developer panels rank plays for reciters and surahs and survive empty or floored data', () => {
+    api.breakdown.and.callFake((_scope, _filters, params) =>
+      of({
+        ...BREAKDOWN,
+        metric: params.metric,
+        by: params.by,
+        items:
+          params.by === 'country'
+            ? [
+                { key: 'SA', label: null, value: 12, previous: null },
+                { key: 'EG', label: null, value: '<3', previous: null },
+              ]
+            : params.by === 'asset'
+              ? [
+                  { key: '', label: null, value: 900, previous: null },
+                  { key: '4', label: 'Warsh', value: 7, previous: null },
+                ]
+              : [],
+      })
+    );
+    fixture.componentRef.setInput('scope', 'developer');
+    fixture.componentRef.setInput('syncUrl', false);
+    fixture.detectChanges();
+
+    const metricFor = (by: string) =>
+      api.breakdown.calls.allArgs().find((args) => args[2].by === by)?.[2].metric;
+    expect(metricFor('reciter')).toBe('plays');
+    expect(metricFor('surah')).toBe('plays');
+    expect(metricFor('asset')).toBe('usage');
+    expect(metricFor('app')).toBe('api_calls');
+    const views = fixture.componentInstance.panels();
+    expect(views.length).toBe(9);
+    const asset = views.find((view) => view.panel.by === 'asset')!;
+    expect(asset.rows.map((row) => row.label)).toEqual(['Warsh']);
+    const country = views.find((view) => view.panel.by === 'country')!;
+    expect(country.rows.map((row) => row.value)).toEqual(['12', '<3']);
+    expect(views.filter((view) => !view.state.data?.items.length).length).toBe(7);
+    expect(fixture.nativeElement.querySelectorAll('app-usage-chart').length).toBe(10);
+  });
+
+  it('shows the empty state for an asset panel whose only row is unattributed', () => {
+    api.breakdown.and.callFake((_scope, _filters, params) =>
+      of({
+        ...BREAKDOWN,
+        by: params.by,
+        items: params.by === 'asset' ? [{ key: '', label: null, value: 900, previous: null }] : [],
+      })
+    );
+    fixture.componentRef.setInput('scope', 'developer');
+    fixture.componentRef.setInput('syncUrl', false);
+    fixture.detectChanges();
+
+    const index = fixture.componentInstance.panels().findIndex((view) => view.panel.by === 'asset');
+    const charts = fixture.debugElement.queryAll(By.directive(UsageChartComponent));
+    const asset = charts.find((chart) =>
+      (chart.nativeElement as HTMLElement).textContent?.includes('USAGE.DEVELOPER_ASSET_PANEL')
+    )!;
+    expect(index).toBeGreaterThanOrEqual(0);
+    expect((asset.componentInstance as UsageChartComponent).empty()).toBeTrue();
   });
 
   it('exports the CSV for the current filters', () => {

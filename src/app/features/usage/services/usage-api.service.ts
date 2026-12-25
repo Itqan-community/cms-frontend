@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, of, throwError } from 'rxjs';
 import { environment } from '../../../../environments/environment';
@@ -30,6 +30,15 @@ type PortalScope = Exclude<UsageScope, 'developer'>;
 
 type ParamValue = string | number | boolean | null | undefined;
 
+/** `callerShowsErrors`: the caller shows its own error, so the global toast stays quiet. */
+export interface UsageRequestOptions {
+  callerShowsErrors?: boolean;
+}
+
+function requestContext(opts?: UsageRequestOptions): HttpContext | undefined {
+  return opts?.callerShowsErrors ? callerShowsErrors() : undefined;
+}
+
 const SCOPE_BASES: Record<UsageScope, () => string> = {
   publisher: () => `${environment.ADMIN_API_BASE_URL}/usage`,
   admin: () => `${environment.ADMIN_API_BASE_URL}/admin/usage`,
@@ -53,31 +62,40 @@ function toParams(...sources: Record<string, ParamValue>[]): HttpParams {
 export class UsageApiService {
   private readonly http = inject(HttpClient);
 
-  summary(scope: UsageScope, filters: UsageFilters): Observable<UsageSummary> {
+  summary(
+    scope: UsageScope,
+    filters: UsageFilters,
+    opts?: UsageRequestOptions
+  ): Observable<UsageSummary> {
     return this.http.get<UsageSummary>(`${SCOPE_BASES[scope]()}/summary/`, {
       params: toParams({ ...filters }),
+      context: requestContext(opts),
     });
   }
 
   timeseries(
     scope: UsageScope,
     filters: UsageFilters,
-    options: TimeseriesOptions
+    options: TimeseriesOptions,
+    opts?: UsageRequestOptions
   ): Observable<UsageTimeseries> {
     const { compare, ...rest } = options;
     return this.http.get<UsageTimeseries>(`${SCOPE_BASES[scope]()}/timeseries/`, {
       params: toParams({ ...filters }, { ...rest, compare: compare ? 'previous_period' : null }),
+      context: requestContext(opts),
     });
   }
 
   breakdown(
     scope: UsageScope,
     filters: UsageFilters,
-    options: BreakdownOptions
+    options: BreakdownOptions,
+    opts?: UsageRequestOptions
   ): Observable<UsageBreakdown> {
     const { compare, ...rest } = options;
     return this.http.get<UsageBreakdown>(`${SCOPE_BASES[scope]()}/breakdown/`, {
       params: toParams({ ...filters }, { ...rest, compare: compare ? 'previous_period' : null }),
+      context: requestContext(opts),
     });
   }
 

@@ -34,6 +34,8 @@ export class UsageChartComponent {
   readonly rows = input<UsageTableRow[]>([]);
   readonly loading = input(false);
   readonly error = input(false);
+  /** The resolved backend message for the error state; the generic text when empty. */
+  readonly errorMessage = input('');
   readonly empty = input(false);
   readonly height = input(280);
   readonly retry = output<void>();
