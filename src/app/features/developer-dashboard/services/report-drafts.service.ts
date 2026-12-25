@@ -23,11 +23,17 @@ export class ReportDraftsService {
     }
   }
 
-  clear(reportId: number): void {
-    this.drafts.delete(this.key(reportId));
+  /** Whose drafts are read now: capture it when a reply is sent, to clear that account's draft. */
+  owner(): string {
+    return `${this.auth.currentUser()?.id ?? ''}`;
   }
 
-  private key(reportId: number): string {
-    return `${this.auth.currentUser()?.id ?? ''}:${reportId}`;
+  /** Forget a draft; `owner` defaults to the signed-in account. */
+  clear(reportId: number, owner = this.owner()): void {
+    this.drafts.delete(this.key(reportId, owner));
+  }
+
+  private key(reportId: number, owner = this.owner()): string {
+    return `${owner}:${reportId}`;
   }
 }
