@@ -213,4 +213,20 @@ describe('mp3 length header', () => {
     ).toBeRejectedWithError(DOMException);
     expect(reads).toBe(3);
   });
+
+  it('does not report a file as ready when its upload is cancelled during the last read', async () => {
+    const controller = new AbortController();
+    const read = Blob.prototype.arrayBuffer;
+    let reads = 0;
+    spyOn(Blob.prototype, 'arrayBuffer').and.callFake(function (this: Blob) {
+      reads += 1;
+      if (reads === 2) controller.abort(); // during the header check's last read
+      return read.call(this);
+    });
+
+    await expectAsync(
+      prepareMp3ForUpload(new File([mp3Bytes('Info')], '001.mp3'), controller.signal)
+    ).toBeRejectedWithError(DOMException);
+    expect(reads).toBe(2);
+  });
 });
