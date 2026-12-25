@@ -325,6 +325,10 @@ export class AuthService {
   private handleCrossTabSignOut(): void {
     const wasSignedIn = this.canActivateAsLoggedIn() || !!this.currentUser();
     const previousUserId = this.currentUser()?.id;
+    if (wasSignedIn) {
+      // This session end is announced here; a request reporting it too adds no "session expired".
+      this.sessionEnded = true;
+    }
     const newerToken = localStorage.getItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY);
     if (newerToken) {
       this.clearLocalAuthUi({ preserveSessionStorageToken: true });
@@ -348,9 +352,15 @@ export class AuthService {
         }
         return;
       }
+      // A redirect to sign in for this session end is already under way, with its own message.
+      if (this.goingToLogin) {
+        return;
+      }
+      // This message replaces a "session expired" not given yet.
+      this.takeSessionEndedNotice();
       this.message.info(this.translate.instant('AUTH.SIGNED_OUT_IN_ANOTHER_TAB'));
       if (routeRequiresLogin(this.router.routerState.snapshot.root)) {
-        void this.goToLoginAndComeBack();
+        this.startLoginRedirect();
       }
     };
     // Waits for the latest check, then for the page, and looks again after each wait.
@@ -617,9 +627,20 @@ export class AuthService {
       if (notice?.sessionExpired) {
         this.message.warning(this.translate.instant('AUTH.SESSION_EXPIRED'));
       }
-      this.goingToLogin = true;
-      void this.goToLoginAndComeBack().finally(() => (this.goingToLogin = false));
+      this.startLoginRedirect();
     });
+  }
+
+  /**
+   * Sends to sign in for an ended session, once at a time: a redirect already under way is not
+   * started again. One that fails leaves the way open for a later try.
+   */
+  private startLoginRedirect(): void {
+    if (this.goingToLogin) {
+      return;
+    }
+    this.goingToLogin = true;
+    void this.goToLoginAndComeBack().finally(() => (this.goingToLogin = false));
   }
 
   /**

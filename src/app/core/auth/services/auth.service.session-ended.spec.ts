@@ -488,6 +488,24 @@ describe('AuthService when a cached session has ended', () => {
       expect(localStorage.getItem('user')).toBeNull();
     });
 
+    it('gives one message and one redirect when a request also reports the session ended', async () => {
+      // Arrange — the visitor is heading for a page that needs a login
+      const auth = TestBed.inject(AuthService);
+      const land = await headForSlowPage();
+      const navigate = spyOn(router, 'navigate').and.callThrough();
+
+      // Act — another tab signs out; a request then reports the same session gone
+      signOutInAnotherTab(auth);
+      auth.invalidateClientAuthAndGoLogin({ sessionExpired: true, wasSignedIn: true });
+      await land();
+
+      // Assert
+      expect(router.url).toBe('/account/login?next=%2Fslow');
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(message.info).toHaveBeenCalledOnceWith('AUTH.SIGNED_OUT_IN_ANOTHER_TAB');
+      expect(message.warning).not.toHaveBeenCalled();
+    });
+
     it('drops the old account at once, and signs out if the newer sign-in cannot be checked', async () => {
       // Arrange
       const auth = TestBed.inject(AuthService);
