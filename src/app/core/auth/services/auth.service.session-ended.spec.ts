@@ -414,6 +414,32 @@ describe('AuthService when a cached session has ended', () => {
       expect(reloadPage).toHaveBeenCalledTimes(1);
     });
 
+    it('drops the old account at once when another tab puts a different token in its place', async () => {
+      // Arrange
+      const auth = TestBed.inject(AuthService);
+      await open('/account/profile');
+      const session = new Subject<never>();
+      headless.getSession.and.returnValue(session);
+
+      // Act — the token is replaced, with no sign-out heard in between
+      localStorage.setItem('sessionToken', 'new-token');
+      tokenChangedInAnotherTab(auth, 'old-token', 'new-token');
+      await new Promise((r) => setTimeout(r));
+
+      // Assert — the old account no longer stands in while the new one is checked
+      expect(auth.currentUser()).toBeNull();
+      expect(auth.canActivateAsLoggedIn()).toBeFalse();
+      expect(localStorage.getItem('sessionToken')).toBe('new-token');
+
+      // Act — the check fails
+      session.error(new HttpErrorResponse({ status: 0 }));
+      await new Promise((r) => setTimeout(r));
+
+      // Assert
+      expect(router.url).toBe('/account/login?next=%2Faccount%2Fprofile');
+      expect(message.info).toHaveBeenCalledOnceWith('AUTH.SIGNED_OUT_IN_ANOTHER_TAB');
+    });
+
     it('drops the old account at once, and signs out if the newer sign-in cannot be checked', async () => {
       // Arrange
       const auth = TestBed.inject(AuthService);

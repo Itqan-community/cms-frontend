@@ -290,7 +290,8 @@ export class AuthService {
    * Sync auth state when another tab sets or clears the shared session token. A token cleared
    * elsewhere (sign-out, or a session that ended) tells a signed-in tab it was signed out there,
    * and sends it to sign in only from a page that needs a login, as
-   * {@link invalidateClientAuthAndGoLogin} does.
+   * {@link invalidateClientAuthAndGoLogin} does. A token put in place of another ends the
+   * previous account the same way before the new one is checked.
    */
   private handleCrossTabSessionTokenChange(event: StorageEvent): void {
     if (event.storageArea !== localStorage || event.key !== ALLAUTH_SESSION_TOKEN_STORAGE_KEY) {
@@ -304,6 +305,10 @@ export class AuthService {
       return;
     }
     if (event.oldValue === event.newValue) {
+      return;
+    }
+    if (event.oldValue) {
+      this.handleCrossTabSignOut();
       return;
     }
     this.adoptCrossTabSession(event.newValue);
