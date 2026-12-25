@@ -440,6 +440,30 @@ describe('AuthService when a cached session has ended', () => {
       expect(message.info).toHaveBeenCalledOnceWith('AUTH.SIGNED_OUT_IN_ANOTHER_TAB');
     });
 
+    it("gives up on the new account's profile after a while", async () => {
+      // Arrange
+      const auth = TestBed.inject(AuthService);
+      await open('/account/profile');
+      headless.getSession.and.returnValue(of(signedInAs(5)));
+      (TestBed.inject(HttpClient) as jasmine.SpyObj<HttpClient>).get.and.returnValue(NEVER);
+      jasmine.clock().install();
+      try {
+        localStorage.setItem('sessionToken', 'new-token');
+        signOutInAnotherTab(auth);
+        jasmine.clock().tick(10);
+        expect(reloadPage).not.toHaveBeenCalled();
+
+        // Act
+        jasmine.clock().tick(15_001);
+      } finally {
+        jasmine.clock().uninstall();
+      }
+      await new Promise((r) => setTimeout(r));
+
+      // Assert — the account change is handled without the profile
+      expect(reloadPage).toHaveBeenCalledTimes(1);
+    });
+
     it('drops the old account at once, and signs out if the newer sign-in cannot be checked', async () => {
       // Arrange
       const auth = TestBed.inject(AuthService);

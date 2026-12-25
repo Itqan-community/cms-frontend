@@ -366,9 +366,9 @@ export class AuthService {
   }
 
   /**
-   * Checks the session of a token another tab stored and adopts it. An answer that comes after
-   * the token is gone (signed out again there) is dropped; a check that doesn't answer gives up
-   * after {@link AUTH_BOOTSTRAP_TIMEOUT_MS}, leaving this tab signed out.
+   * Checks the session of a token another tab stored and adopts it, then loads its profile.
+   * An answer that comes after the token is gone (signed out again there) is dropped; a request
+   * that doesn't answer gives up after {@link AUTH_BOOTSTRAP_TIMEOUT_MS}.
    */
   private adoptCrossTabSession(token: string): void {
     if (this.crossTabAdoption?.token === token) {
@@ -393,6 +393,7 @@ export class AuthService {
             return of(void 0);
           }
           return this.getProfile().pipe(
+            timeout(AUTH_BOOTSTRAP_TIMEOUT_MS),
             tap((p) => {
               this.applyProfileFromApi(p);
             }),
