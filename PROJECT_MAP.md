@@ -84,7 +84,8 @@ User Browser
    logged out → clearStaleClientSession (+ retry public CMS GETs without token).
    A 410 (session gone) while signed in follows the same page rule, not the bus's `/gallery`
    redirect. Signing out in another tab: a signed-in tab says "signed out in another tab" and goes to
-   login (with `next`) only from a page that needs one.
+   login (with `next`) only from a page that needs one. Another tab signing in to a different
+   account reloads the page.
 7. OAuth: OauthCallback runs bootstrapSessionAfterOAuthRedirect (browser session then app session).
 ```
 
