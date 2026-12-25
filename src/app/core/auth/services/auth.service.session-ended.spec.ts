@@ -464,6 +464,30 @@ describe('AuthService when a cached session has ended', () => {
       expect(reloadPage).toHaveBeenCalledTimes(1);
     });
 
+    it('ignores a profile that comes after another tab signed out of its account', async () => {
+      // Arrange — another tab's sign-in is checked; its profile is on its way
+      const auth = TestBed.inject(AuthService);
+      await open('/for-publishers');
+      signOutInAnotherTab(auth);
+      headless.getSession.and.returnValue(of(signedInAs(5)));
+      const profile = new Subject<unknown>();
+      (TestBed.inject(HttpClient) as jasmine.SpyObj<HttpClient>).get.and.returnValue(profile);
+      localStorage.setItem('sessionToken', 'new-token');
+      tokenChangedInAnotherTab(auth, null, 'new-token');
+      await new Promise((r) => setTimeout(r));
+
+      // Act — that tab signs out before the profile comes
+      localStorage.removeItem('sessionToken');
+      tokenChangedInAnotherTab(auth, 'new-token', null);
+      profile.next({ id: '5', name: 'User 5', email: 'u5@example.com', permissions: [] });
+      profile.complete();
+      await new Promise((r) => setTimeout(r));
+
+      // Assert
+      expect(auth.currentUser()).toBeNull();
+      expect(localStorage.getItem('user')).toBeNull();
+    });
+
     it('drops the old account at once, and signs out if the newer sign-in cannot be checked', async () => {
       // Arrange
       const auth = TestBed.inject(AuthService);
