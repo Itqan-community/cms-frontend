@@ -10,13 +10,13 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzSkeletonModule } from 'ng-zorro-antd/skeleton';
-import { Subscription } from 'rxjs';
+import { Subscription, distinctUntilChanged, skip } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { LangSwitchComponent } from '../../../../shared/components/lang-switch/lang-switch.component';
 import { resolveApiErrorMessage } from '../../../../shared/utils/api-error-resolver.util';
@@ -55,6 +55,9 @@ export class DeveloperReportDetailPage implements OnInit {
   private readonly drafts = inject(ReportDraftsService);
   private request: Subscription | null = null;
   private replyRequest: Subscription | null = null;
+  /** The account whose thread and draft the page shows: another tab may sign in as someone else. */
+  private shownOwner = '';
+  private readonly owner = computed(() => this.drafts.owner());
   private readonly box = viewChild<ElementRef<HTMLTextAreaElement>>('replyBox');
 
   readonly maxLength = REPLY_MAX_LENGTH;
@@ -91,6 +94,14 @@ export class DeveloperReportDetailPage implements OnInit {
       this.id.set(Number(params.get('id')));
       this.load();
     });
+    // Another account took over this tab: drop what the previous one saw and typed, then reload.
+    toObservable(this.owner, { injector: this.injector })
+      .pipe(skip(1), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.report.set(null);
+        this.draft.set('');
+        this.load();
+      });
   }
 
   load(): void {
@@ -100,6 +111,7 @@ export class DeveloperReportDetailPage implements OnInit {
     this.loading.set(true);
     this.error.set('');
     this.notFound.set(false);
+    this.shownOwner = this.owner();
     this.request = this.api.report(this.id()).subscribe({
       next: (report) => {
         this.report.set(report);
@@ -128,13 +140,16 @@ export class DeveloperReportDetailPage implements OnInit {
   }
 
   onInput(value: string): void {
+    if (this.owner() !== this.shownOwner) {
+      return;
+    }
     this.draft.set(value);
     this.drafts.set(this.id(), value);
   }
 
   send(): void {
     const report = this.report();
-    if (!report || !this.canSend()) {
+    if (!report || !this.canSend() || this.owner() !== this.shownOwner) {
       return;
     }
     this.sending.set(true);
