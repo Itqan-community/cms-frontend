@@ -353,6 +353,25 @@ describe('DeveloperReportDetailPage', () => {
       expect(drafts.get(1)).toBe('');
     });
 
+    it('reloads for the new account when another tab signs in while the page is open', () => {
+      report.and.callFake((id: number) => of(detail({ id, comments: [], comment_count: 0 })));
+      const drafts = TestBed.inject(ReportDraftsService);
+      const root = render();
+      type(root, 'Typed by one');
+      const box = () => root.querySelector('[data-test="reply-box"]') as HTMLTextAreaElement;
+
+      currentUser.set({ id: 'u2' });
+      fixture.detectChanges();
+
+      expect(report).toHaveBeenCalledTimes(2);
+      expect(box().value).toBe('');
+      expect(drafts.get(1)).toBe('');
+      send(root);
+      expect(reply).not.toHaveBeenCalled();
+      currentUser.set({ id: 'u1' });
+      expect(drafts.get(1)).toBe('Typed by one');
+    });
+
     it('keeps the draft of a reply dropped before it was confirmed', () => {
       report.and.callFake((id: number) => of(detail({ id, comments: [], comment_count: 0 })));
       reply.and.returnValue(new Subject<unknown>());
