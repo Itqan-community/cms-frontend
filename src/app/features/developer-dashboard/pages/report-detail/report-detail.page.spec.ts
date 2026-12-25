@@ -6,6 +6,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { DeveloperReportDetail } from '../../models/developer-dashboard.models';
 import { DeveloperDashboardApiService } from '../../services/developer-dashboard-api.service';
+import { ReportDraftsService } from '../../services/report-drafts.service';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { DeveloperReportDetailPage } from './report-detail.page';
 
@@ -326,6 +327,30 @@ describe('DeveloperReportDetailPage', () => {
 
       const root = render();
       expect((root.querySelector('[data-test="reply-box"]') as HTMLTextAreaElement).value).toBe('');
+    });
+
+    it("clears the sending account's draft when its reply is confirmed after an account switch", () => {
+      report.and.callFake((id: number) => of(detail({ id, comments: [], comment_count: 0 })));
+      const confirmed = new Subject<unknown>();
+      reply.and.returnValue(confirmed);
+      const drafts = TestBed.inject(ReportDraftsService);
+      const root = render();
+      type(root, 'Sent by one');
+      send(root);
+      currentUser.set({ id: 'u2' });
+      drafts.set(1, 'Typed by two');
+
+      confirmed.next({
+        id: 9,
+        body: 'Sent by one',
+        created_at: '2026-12-03T10:00:00Z',
+        is_mine: true,
+        author_label: null,
+      });
+
+      expect(drafts.get(1)).toBe('Typed by two');
+      currentUser.set({ id: 'u1' });
+      expect(drafts.get(1)).toBe('');
     });
 
     it('keeps the draft of a reply dropped before it was confirmed', () => {

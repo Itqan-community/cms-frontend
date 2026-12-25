@@ -140,6 +140,8 @@ export class DeveloperReportDetailPage implements OnInit {
     this.sending.set(true);
     this.replyError.set('');
     this.replyStatus.set('');
+    // The account may change (another tab signs in) before the reply is confirmed.
+    const owner = this.drafts.owner();
     this.replyRequest = this.api.reply(report.id, this.draft().trim()).subscribe({
       next: (comment) => {
         this.report.update((r) =>
@@ -153,7 +155,7 @@ export class DeveloperReportDetailPage implements OnInit {
             : r
         );
         // Only a confirmed reply clears the draft.
-        this.drafts.clear(report.id);
+        this.drafts.clear(report.id, owner);
         this.draft.set('');
         this.sending.set(false);
         this.replyStatus.set(
