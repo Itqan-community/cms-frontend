@@ -1,6 +1,13 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import {
+  NavigationCancel,
+  NavigationCancellationCode,
+  NavigationEnd,
+  NavigationError,
+  NavigationSkipped,
+  Router,
+} from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import {
@@ -8,12 +15,14 @@ import {
   BehaviorSubject,
   Observable,
   catchError,
+  filter,
   finalize,
   firstValueFrom,
   forkJoin,
   map,
   of,
   switchMap,
+  take,
   tap,
   throwError,
   timeout,
@@ -25,6 +34,7 @@ import {
   getDjangoCsrfTokenForRequest,
   setCrossOriginDjangoCsrfToken,
 } from '../../utils/csrf.util';
+import { routeRequiresLogin } from '../guards/requires-login.util';
 import { AllauthAuthChangeBus } from '../headless/allauth-auth-change.bus';
 import {
   ALLAUTH_LOGIN_REDIRECT_URL,
@@ -130,6 +140,21 @@ export class AuthService {
   private recheckToken: string | null = null;
   /** Suppresses auth-bus redirect side-effects while an explicit logout is in flight. */
   private loggingOut = false;
+  /**
+   * A signed-in session has ended and the visitor hasn't been sent to sign in for it yet. The
+   * first redirect to login takes it (see {@link takeSessionEndedNotice}), so one session end
+   * gives one "session expired" warning, whichever of the callers or the login check goes first.
+   */
+  private sessionEndedNotice: { sessionExpired: boolean } | null = null;
+  /**
+   * The signed-in session has ended since the last sign-in. A request sent before it ended may
+   * report it again later; that must not bring back a notice that was already used.
+   */
+  private sessionEnded = false;
+  /** A redirect to sign in for an ended session is under way. */
+  private goingToLogin = false;
+  /** The session of a token another tab stored is being checked; `done` settles after. */
+  private crossTabAdoption: { token: string; done: Promise<void> } | null = null;
 
   constructor() {
     this.hydrateProvisionalSession();
@@ -140,9 +165,12 @@ export class AuthService {
       if (this.redirectPrimed && prev !== undefined && !this.loggingOut) {
         const evt = determineAuthChangeEvent(prev, msg);
         // A recheck's probe saying the session ended is the recheck's to act on: its callers
-        // retry public reads anonymously and send other requests to sign in. Other events
-        // meanwhile (a sign-in adopted from another tab) still navigate.
-        const delegated = evt === AuthChangeEvent.LOGGED_OUT && this.recheck !== null;
+        // retry public reads anonymously and send other requests to sign in. A session gone
+        // (410) is the interceptor's: invalidateClientAuthAndGoLogin keeps a public page and
+        // sends one that needs a login to sign in. Other events meanwhile (a sign-in adopted
+        // from another tab) still navigate.
+        const delegated =
+          evt === AuthChangeEvent.LOGGED_OUT && (this.recheck !== null || isSessionGone(msg));
         if (evt && !delegated) {
           void this.handleAuthChangeEvent(evt as AuthChangeEventType, msg);
         }
@@ -258,7 +286,13 @@ export class AuthService {
     );
   }
 
-  /** Sync auth state when another tab sets or clears the shared session token. */
+  /**
+   * Sync auth state when another tab sets or clears the shared session token. A token cleared
+   * elsewhere (sign-out, or a session that ended) tells a signed-in tab it was signed out there,
+   * and sends it to sign in only from a page that needs a login, as
+   * {@link invalidateClientAuthAndGoLogin} does. A token put in place of another ends the
+   * previous account the same way before the new one is checked.
+   */
   private handleCrossTabSessionTokenChange(event: StorageEvent): void {
     if (event.storageArea !== localStorage || event.key !== ALLAUTH_SESSION_TOKEN_STORAGE_KEY) {
       return;
@@ -267,19 +301,97 @@ export class AuthService {
       return;
     }
     if (!event.newValue) {
-      this.tokenStore.blockSessionCookieFallback();
-      this.clearLocalAuthUi({ preserveSessionStorageToken: false });
-      this.authSnapshot.set(undefined);
-      this.prevAuthForRedirect = undefined;
-      void this.router.navigate([ALLAUTH_LOGIN_URL]);
+      this.handleCrossTabSignOut();
       return;
     }
     if (event.oldValue === event.newValue) {
       return;
     }
+    if (event.oldValue) {
+      this.handleCrossTabSignOut();
+      return;
+    }
+    this.adoptCrossTabSession(event.newValue);
+  }
+
+  /**
+   * Another tab removed the shared token. This tab's account ends at once; a token another tab
+   * stored since (a sign-in there) stays and is checked. Once no such check is pending and the
+   * page has landed, a tab that was signed in says it was signed out in another tab, and a page
+   * that needs a login goes to sign in; a public page stays. A sign-in adopted meanwhile keeps
+   * the page, unannounced; one to a different account reloads it, so nothing the previous
+   * account loaded or typed stays on screen.
+   */
+  private handleCrossTabSignOut(): void {
+    const wasSignedIn = this.canActivateAsLoggedIn() || !!this.currentUser();
+    const previousUserId = this.currentUser()?.id;
+    if (wasSignedIn) {
+      // This session end is announced here; a request reporting it too adds no "session expired".
+      this.sessionEnded = true;
+    }
+    const newerToken = localStorage.getItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY);
+    if (newerToken) {
+      this.clearLocalAuthUi({ preserveSessionStorageToken: true });
+    } else {
+      this.tokenStore.blockSessionCookieFallback();
+      this.clearLocalAuthUi({ preserveSessionStorageToken: false });
+    }
+    this.authSnapshot.set(undefined);
+    // A later answer that isn't signed in is no sign-out of this account: no LOGGED_OUT redirect.
+    this.prevAuthForRedirect = undefined;
+    if (newerToken) {
+      this.adoptCrossTabSession(newerToken);
+    }
+    const decide = (): void => {
+      if (!wasSignedIn) {
+        return;
+      }
+      if (this.canActivateAsLoggedIn()) {
+        if (this.currentUser()?.id !== previousUserId) {
+          this.reloadPage();
+        }
+        return;
+      }
+      // A redirect to sign in for this session end is already under way, with its own message.
+      if (this.goingToLogin) {
+        return;
+      }
+      // This message replaces a "session expired" not given yet.
+      this.takeSessionEndedNotice();
+      this.message.info(this.translate.instant('AUTH.SIGNED_OUT_IN_ANOTHER_TAB'));
+      if (routeRequiresLogin(this.router.routerState.snapshot.root)) {
+        this.startLoginRedirect();
+      }
+    };
+    // Waits for the latest check, then for the page, and looks again after each wait.
+    const settle = (): void => {
+      const adoption = this.crossTabAdoption;
+      if (adoption) {
+        void adoption.done.then(settle);
+        return;
+      }
+      this.afterNavigationSettles(() => (this.crossTabAdoption ? settle() : decide()));
+    };
+    settle();
+  }
+
+  /**
+   * Checks the session of a token another tab stored and adopts it, then loads its profile.
+   * An answer that comes after the token is gone (signed out again there) is dropped; a request
+   * that doesn't answer gives up after {@link AUTH_BOOTSTRAP_TIMEOUT_MS}.
+   */
+  private adoptCrossTabSession(token: string): void {
+    if (this.crossTabAdoption?.token === token) {
+      return;
+    }
+    let finished!: () => void;
+    const adoption = { token, done: new Promise<void>((resolve) => (finished = resolve)) };
+    this.crossTabAdoption = adoption;
     this.headless
       .getSession()
       .pipe(
+        timeout(AUTH_BOOTSTRAP_TIMEOUT_MS),
+        filter(() => localStorage.getItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY) === token),
         tap((res) => {
           this.authSnapshot.set(res);
           this.tokenStore.setFromMeta(res.meta);
@@ -291,15 +403,28 @@ export class AuthService {
             return of(void 0);
           }
           return this.getProfile().pipe(
+            timeout(AUTH_BOOTSTRAP_TIMEOUT_MS),
+            filter(() => localStorage.getItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY) === token),
             tap((p) => {
               this.applyProfileFromApi(p);
             }),
             catchError(() => of(void 0))
           );
         }),
-        catchError(() => of(void 0))
+        catchError(() => of(void 0)),
+        finalize(() => {
+          if (this.crossTabAdoption === adoption) {
+            this.crossTabAdoption = null;
+          }
+          finished();
+        })
       )
       .subscribe();
+  }
+
+  /** Reloads the page, dropping everything loaded for the account it showed. */
+  private reloadPage(): void {
+    window.location.reload();
   }
 
   /** Restore last-good user from localStorage when a session token still exists. */
@@ -332,6 +457,8 @@ export class AuthService {
   private syncUserFromSnapshot(msg: unknown): void {
     const info = authInfo(msg);
     if (info.isAuthenticated && info.user) {
+      this.sessionEndedNotice = null;
+      this.sessionEnded = false;
       const mapped = this.mapHeadlessToUser(info.user);
       // Only this same user's cache may stand in for the profile. Another user's
       // session (e.g. a login in another tab) gets none of the cached access fields,
@@ -461,30 +588,109 @@ export class AuthService {
   }
 
   /**
-   * Ends the client's sign-in and goes to the login page, if anyone was signed in. `wasSignedIn`
+   * Ends the client's sign-in. If someone was signed in and the page needs a login, goes to
+   * the login page; a public page stays, signed out. `wasSignedIn`
    * says so for a caller that knew it before a session recheck cleared the signed-in state.
    */
   invalidateClientAuthAndGoLogin(options?: {
     sessionExpired?: boolean;
     wasSignedIn?: boolean;
   }): void {
-    const shouldRedirect =
+    const wasSignedIn =
       !!options?.wasSignedIn ||
       this.isLoggedIn() ||
       this.hasProvisionalSession() ||
       !!this.currentUser();
-    if (!shouldRedirect) {
-      this.clearStaleClientSession();
+    this.clearStaleClientSession();
+    if (!wasSignedIn) {
       return;
     }
-    if (options?.sessionExpired) {
-      this.message.warning(this.translate.instant('AUTH.SESSION_EXPIRED'));
+    // One session end gives one notice; a request sent before it ended may report it again
+    // later, and must not bring the notice back once it was used.
+    if (!this.sessionEnded) {
+      this.sessionEnded = true;
+      this.sessionEndedNotice = { sessionExpired: !!options?.sessionExpired };
     }
-    this.tokenStore.blockSessionCookieFallback();
-    this.clearLocalAuthUi({ preserveSessionStorageToken: false });
-    this.authSnapshot.set(undefined);
-    this.prevAuthForRedirect = undefined;
-    void this.router.navigate([ALLAUTH_LOGIN_URL]);
+    // Only a page that needs a login sends the visitor to sign in; a public one (landing,
+    // gallery) stays, signed out. A page still loading is judged once it has landed.
+    this.afterNavigationSettles(() => {
+      if (
+        this.goingToLogin ||
+        this.canActivateAsLoggedIn() ||
+        !routeRequiresLogin(this.router.routerState.snapshot.root)
+      ) {
+        return;
+      }
+      // Warns once; a later report retries only the redirect, e.g. after a page that held
+      // unsaved edits kept the visitor from leaving.
+      const notice = this.takeSessionEndedNotice();
+      if (notice?.sessionExpired) {
+        this.message.warning(this.translate.instant('AUTH.SESSION_EXPIRED'));
+      }
+      this.startLoginRedirect();
+    });
+  }
+
+  /**
+   * Sends to sign in for an ended session, once at a time: a redirect already under way is not
+   * started again. One that fails leaves the way open for a later try.
+   */
+  private startLoginRedirect(): void {
+    if (this.goingToLogin) {
+      return;
+    }
+    this.goingToLogin = true;
+    void this.goToLoginAndComeBack().finally(() => (this.goingToLogin = false));
+  }
+
+  /**
+   * Opens the login page; the next sign-in comes back to the page the visitor is on. A login
+   * page that fails to open (e.g. its chunk didn't load) is logged; a later report can try again.
+   */
+  private goToLoginAndComeBack(): Promise<boolean> {
+    return this.router
+      .navigate([ALLAUTH_LOGIN_URL], { queryParams: { next: this.router.url } })
+      .catch((err: unknown) => {
+        console.error('[auth] Failed to open the login page', err);
+        return false;
+      });
+  }
+
+  /**
+   * Takes the notice of a signed-in session that ended without the visitor being sent to sign
+   * in yet: `null` when there is none or it was already used. The login check uses it to say why
+   * it sends the visitor to sign in.
+   */
+  takeSessionEndedNotice(): { sessionExpired: boolean } | null {
+    const notice = this.sessionEndedNotice;
+    this.sessionEndedNotice = null;
+    return notice;
+  }
+
+  /**
+   * Runs `fn` now, or once the navigation under way (the first one included) has ended. One
+   * cancelled by a redirect or by a newer navigation hasn't: the page that loads instead is the
+   * one to judge.
+   */
+  private afterNavigationSettles(fn: () => void): void {
+    if (this.router.navigated && !this.router.getCurrentNavigation()) {
+      fn();
+      return;
+    }
+    this.router.events
+      .pipe(
+        filter(
+          (e) =>
+            e instanceof NavigationEnd ||
+            e instanceof NavigationError ||
+            e instanceof NavigationSkipped ||
+            (e instanceof NavigationCancel &&
+              e.code !== NavigationCancellationCode.Redirect &&
+              e.code !== NavigationCancellationCode.SupersededByNewNavigation)
+        ),
+        take(1)
+      )
+      .subscribe(() => fn());
   }
 
   applyMetaTokens(meta: AuthenticationMeta | undefined): void {
@@ -960,4 +1166,9 @@ export class AuthService {
         break;
     }
   }
+}
+
+/** An allauth answer saying the session is gone (410). */
+function isSessionGone(msg: unknown): boolean {
+  return (msg as { status?: unknown } | null)?.status === 410;
 }

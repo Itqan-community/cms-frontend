@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { Subject, firstValueFrom, of, throwError } from 'rxjs';
+import { authGuard } from '../guards/auth.guard';
 import { ALLAUTH_LOGIN_URL } from '../headless/allauth-auth.hooks';
 import type { AuthenticatedResponse, ConfigurationResponse } from '../headless/headless-api.types';
 import {
@@ -51,6 +52,10 @@ describe('AuthService (app / headless)', () => {
   let tokenStore: HeadlessAppTokenService;
   let routerMock: {
     url: string;
+    navigated: boolean;
+    getCurrentNavigation: () => null;
+    events: Subject<unknown>;
+    routerState: { snapshot: { root: unknown } };
     navigate: jasmine.Spy;
     navigateByUrl: jasmine.Spy;
     parseUrl: jasmine.Spy;
@@ -133,7 +138,11 @@ describe('AuthService (app / headless)', () => {
     headless.deleteBrowserSession.and.returnValue(of(null));
     routerMock = {
       url: '/account/login?next=%2Faccount%2Fproviders',
-      navigate: jasmine.createSpy('navigate'),
+      navigated: true,
+      getCurrentNavigation: () => null,
+      events: new Subject<unknown>(),
+      routerState: { snapshot: { root: null } },
+      navigate: jasmine.createSpy('navigate').and.resolveTo(true),
       navigateByUrl: jasmine.createSpy('navigateByUrl'),
       parseUrl: jasmine
         .createSpy('parseUrl')
@@ -388,6 +397,10 @@ describe('AuthService (app / headless)', () => {
 
   it('handleCrossTabSessionTokenChange logs out when token cleared in another tab', () => {
     tokenStore.setSessionToken('shared');
+    // Signed in until the other tab clears the token
+    spyOn(service, 'canActivateAsLoggedIn').and.returnValues(true, false);
+    localStorage.removeItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY); // the other tab's removal
+    routerMock.routerState.snapshot.root = { routeConfig: { canActivate: [authGuard] } };
     const fn = (
       service as unknown as { handleCrossTabSessionTokenChange: (e: StorageEvent) => void }
     ).handleCrossTabSessionTokenChange;
@@ -406,6 +419,7 @@ describe('AuthService (app / headless)', () => {
       service as unknown as { handleCrossTabSessionTokenChange: (e: StorageEvent) => void }
     ).handleCrossTabSessionTokenChange;
     headless.getSession.and.returnValue(of(authedResponse()));
+    localStorage.setItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY, 'new-shared-token'); // the other tab's write
     fn.call(service, {
       key: ALLAUTH_SESSION_TOKEN_STORAGE_KEY,
       storageArea: localStorage,
@@ -641,9 +655,30 @@ describe('AuthService (app / headless)', () => {
   });
 
   it('invalidateClientAuthAndGoLogin goes to login for a caller that knew someone was signed in', () => {
+    // On a page that needs a login
+    routerMock.routerState.snapshot.root = { routeConfig: { canActivate: [authGuard] } };
+    routerMock.url = '/account/profile?tab=keys';
+
     service.invalidateClientAuthAndGoLogin({ sessionExpired: true, wasSignedIn: true });
 
-    expect(routerMock.navigate).toHaveBeenCalledWith([ALLAUTH_LOGIN_URL]);
+    // The next sign-in comes back to the page
+    expect(routerMock.navigate).toHaveBeenCalledWith([ALLAUTH_LOGIN_URL], {
+      queryParams: { next: '/account/profile?tab=keys' },
+    });
+  });
+
+  it('invalidateClientAuthAndGoLogin reports a login page that fails to open and can try again', async () => {
+    routerMock.routerState.snapshot.root = { routeConfig: { canActivate: [authGuard] } };
+    routerMock.navigate.and.rejectWith(new Error('chunk failed'));
+    const logged = spyOn(console, 'error');
+
+    service.invalidateClientAuthAndGoLogin({ sessionExpired: true, wasSignedIn: true });
+    await new Promise((r) => setTimeout(r));
+    service.invalidateClientAuthAndGoLogin({ sessionExpired: true, wasSignedIn: true });
+    await new Promise((r) => setTimeout(r));
+
+    expect(logged).toHaveBeenCalledWith('[auth] Failed to open the login page', jasmine.any(Error));
+    expect(routerMock.navigate).toHaveBeenCalledTimes(2);
   });
 
   it('logout clears client auth before server session delete', async () => {
