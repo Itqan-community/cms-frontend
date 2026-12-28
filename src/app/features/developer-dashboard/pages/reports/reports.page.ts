@@ -1,11 +1,12 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, DestroyRef, Injector, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzPaginationModule } from 'ng-zorro-antd/pagination';
 import { NzSkeletonModule } from 'ng-zorro-antd/skeleton';
-import { Subscription } from 'rxjs';
+import { Subscription, distinctUntilChanged, skip } from 'rxjs';
+import { AuthService } from '../../../../core/auth/services/auth.service';
 import { LangSwitchComponent } from '../../../../shared/components/lang-switch/lang-switch.component';
 import { pluralKey } from '../../../../shared/utils/plural.util';
 import { resolveApiErrorMessage } from '../../../../shared/utils/api-error-resolver.util';
@@ -40,6 +41,10 @@ export class DeveloperReportsPage implements OnInit {
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly auth = inject(AuthService);
+  /** Whose rows these are: another account taking over the tab must not see them. */
+  private readonly accountKey = computed(() => `${this.auth.currentUser()?.id ?? ''}`);
   private request: Subscription | null = null;
 
   readonly pluralKey = pluralKey;
@@ -59,6 +64,21 @@ export class DeveloperReportsPage implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((event) => this.lang.set(event.lang));
     this.destroyRef.onDestroy(() => this.request?.unsubscribe());
+    // Another account took over this tab: drop the previous one's rows and any request still
+    // answering for it, then load the new account's (none while a sign-out is finishing).
+    toObservable(this.accountKey, { injector: this.injector })
+      .pipe(skip(1), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe((account) => {
+        this.request?.unsubscribe();
+        this.rows.set([]);
+        this.total.set(0);
+        this.error.set('');
+        this.loading.set(false);
+        if (account) {
+          this.page.set(1);
+          this.load();
+        }
+      });
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const raw = params.get('status');
       this.status.set(STATUSES.includes(raw as ReportStatus) ? (raw as ReportStatus) : null);
