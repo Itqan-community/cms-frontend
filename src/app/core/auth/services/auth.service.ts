@@ -219,11 +219,12 @@ export class AuthService {
   bootstrapOnce(): Promise<void> {
     this.hydrateProvisionalSession();
     const hadProvisional = this.hasProvisionalSession();
-    // The answer is about this token: once another tab has stored another (or none), it says
-    // nothing about the session now stored, and must neither publish nor clear anything.
-    const checkedToken = localStorage.getItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY);
+    // The answer is about this token (or one the answer itself hands out): once another tab
+    // has stored another (or none), it says nothing about the session now stored, and must
+    // neither publish nor clear anything.
+    const checkedTokens = new Set([localStorage.getItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY)]);
     const tokenStillChecked = (): boolean =>
-      localStorage.getItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY) === checkedToken;
+      checkedTokens.has(localStorage.getItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY));
     let answered = true;
 
     return firstValueFrom(
@@ -241,6 +242,10 @@ export class AuthService {
         ),
       }).pipe(
         tap(({ auth, config }) => {
+          const handedOut = auth !== false ? auth.meta?.session_token : undefined;
+          if (handedOut) {
+            checkedTokens.add(handedOut);
+          }
           if (auth !== false && tokenStillChecked()) {
             this.authSnapshot.set(auth);
             this.syncUserFromSnapshot(auth);
@@ -282,7 +287,10 @@ export class AuthService {
           // route guard evaluated meanwhile until the profile lands.
           return this.getProfile().pipe(
             tap((p) => {
-              this.applyProfileFromApi(p);
+              // A profile that comes after another tab changed the session is not its own.
+              if (tokenStillChecked()) {
+                this.applyProfileFromApi(p);
+              }
             }),
             catchError(() => {
               // Keep provisional/cached portal fields; do not wipe to empty permissions.
