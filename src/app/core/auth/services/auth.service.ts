@@ -303,7 +303,7 @@ export class AuthService {
         tap(() => {
           // Checked with the server: a cached login may stand in again on a later load.
           if (checked) {
-            sessionStorage.removeItem(CHECK_SESSION_FIRST_KEY);
+            dropSessionFlag(CHECK_SESSION_FIRST_KEY);
           }
           if (answered) {
             this.provisionalSession.set(false);
@@ -378,7 +378,7 @@ export class AuthService {
     if (this.reloadRequested) {
       // The reload is pending; a sign-out there since still holds for the reloaded page.
       if (!event.newValue) {
-        sessionStorage.setItem(SIGNED_OUT_IN_ANOTHER_TAB_KEY, '1');
+        writeSessionFlag(SIGNED_OUT_IN_ANOTHER_TAB_KEY);
         this.tokenStore.suppressSessionCookieFallback();
       }
       return;
@@ -387,20 +387,23 @@ export class AuthService {
       return;
     }
     if (this.canActivateAsLoggedIn() || this.currentUser()) {
-      if (!event.newValue) {
-        sessionStorage.setItem(SIGNED_OUT_IN_ANOTHER_TAB_KEY, '1');
-        // Signed out there: no browser session cookie brings the account back here.
-        this.tokenStore.suppressSessionCookieFallback();
-      }
       this.reloadRequested = true;
-      // The account saved in the browser may be this tab's, not the new session's.
-      sessionStorage.setItem(CHECK_SESSION_FIRST_KEY, '1');
       this.authStateSubject.next(false);
       this.currentUser.set(null);
       this.provisionalSession.set(false);
       this.authSnapshot.set(undefined);
       this.prevAuthForRedirect = undefined;
       this.afterNavigationSettles(() => this.reloadPage());
+      if (!event.newValue) {
+        writeSessionFlag(SIGNED_OUT_IN_ANOTHER_TAB_KEY);
+        // Signed out there: no browser session cookie brings the account back here.
+        this.tokenStore.suppressSessionCookieFallback();
+      }
+      // The account saved in the browser may be this tab's, not the new session's: the
+      // reloaded page checks with the server first, or, without that note, finds none saved.
+      if (!writeSessionFlag(CHECK_SESSION_FIRST_KEY)) {
+        localStorage.removeItem(this.USER_KEY);
+      }
       return;
     }
     // A removal heard late, after the other tab stored a newer token: that token stays.
@@ -485,10 +488,10 @@ export class AuthService {
    * needs a login says it as it sends the visitor to sign in; a public page says it once loaded.
    */
   private announceSignOutFromAnotherTab(): void {
-    if (!sessionStorage.getItem(SIGNED_OUT_IN_ANOTHER_TAB_KEY)) {
+    if (!readSessionFlag(SIGNED_OUT_IN_ANOTHER_TAB_KEY)) {
       return;
     }
-    sessionStorage.removeItem(SIGNED_OUT_IN_ANOTHER_TAB_KEY);
+    dropSessionFlag(SIGNED_OUT_IN_ANOTHER_TAB_KEY);
     // Unless another tab has signed in since, the sign-out holds: no browser session (cookie)
     // signs this tab back in.
     if (!localStorage.getItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY)) {
@@ -515,7 +518,7 @@ export class AuthService {
       return;
     }
     // Reloaded for a session another tab stored: whose it is comes from the server.
-    if (sessionStorage.getItem(CHECK_SESSION_FIRST_KEY)) {
+    if (readSessionFlag(CHECK_SESSION_FIRST_KEY)) {
       return;
     }
     if (!this.tokenStore.getSessionToken()) {
@@ -1276,6 +1279,32 @@ export class AuthService {
 }
 
 /** An allauth answer saying the session is gone (410). */
+/** Notes this tab keeps across a reload (sessionStorage); `false` when it can't write them. */
+function writeSessionFlag(key: string): boolean {
+  try {
+    sessionStorage.setItem(key, '1');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function readSessionFlag(key: string): boolean {
+  try {
+    return sessionStorage.getItem(key) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function dropSessionFlag(key: string): void {
+  try {
+    sessionStorage.removeItem(key);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 /** A request that got no answer about the session: no response, or a failing server. */
 function isUnanswered(err: unknown): boolean {
   return !(err instanceof HttpErrorResponse) || err.status === 0 || err.status >= 500;
