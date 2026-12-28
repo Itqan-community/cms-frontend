@@ -3400,6 +3400,7 @@
       "app_identified": "Identified apps",
       "web": "Web browsers",
       "app_unidentified": "Unidentified apps",
+      "publisher_site": "Publisher sites",
       "script": "Scripts",
       "other": "Other"
     },
