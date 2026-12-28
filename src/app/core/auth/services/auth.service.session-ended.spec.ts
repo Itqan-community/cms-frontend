@@ -590,6 +590,32 @@ describe('AuthService when a cached session has ended', () => {
         expect(headless.getSession).not.toHaveBeenCalled();
       });
 
+      it('still drops the account and reloads when this tab cannot write its notes', async () => {
+        // Arrange — sessionStorage refuses writes (full, or blocked)
+        const auth = TestBed.inject(AuthService);
+        await open('/account/profile');
+        const setItem = Storage.prototype.setItem;
+        spyOn(Storage.prototype, 'setItem').and.callFake(function (
+          this: Storage,
+          key: string,
+          value: string
+        ) {
+          if (this === sessionStorage) {
+            throw new DOMException('full', 'QuotaExceededError');
+          }
+          setItem.call(this, key, value);
+        });
+
+        // Act
+        tokenChangedInAnotherTab(auth, 'old-token', 'new-token');
+
+        // Assert — and the account saved in the browser can't stand in after the reload
+        expect(auth.currentUser()).toBeNull();
+        expect(reloadPage).toHaveBeenCalledTimes(1);
+        expect(localStorage.getItem('user')).toBeNull();
+        expect(localStorage.getItem('sessionToken')).toBe('new-token');
+      });
+
       it('still records a sign-out there heard while the page waits to reload', async () => {
         // Arrange — the session was replaced; the reload is pending
         const auth = TestBed.inject(AuthService);
