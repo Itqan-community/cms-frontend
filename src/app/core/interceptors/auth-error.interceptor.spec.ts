@@ -38,6 +38,7 @@ describe('authErrorInterceptor', () => {
       'invalidateClientAuthAndGoLogin',
       'clearStaleClientSession',
       'canActivateAsLoggedIn',
+      'isCheckingCrossTabSession',
     ]);
     authMock.sessionRecheckAfter401.and.returnValue(of(true));
     authMock.canActivateAsLoggedIn.and.returnValue(false);
@@ -162,6 +163,46 @@ describe('authErrorInterceptor', () => {
 
     const r1 = httpMock.expectOne(profileUrl);
     r1.flush({ message: 'unauth' }, { status: 401, statusText: 'Unauthorized' });
+  });
+
+  it("on 401 to API profile sent with another tab's sign-in still being checked, clears nothing", (done) => {
+    localStorage.setItem('sessionToken', 'new-token');
+    authMock.isCheckingCrossTabSession.and.callFake((token) => token === 'new-token');
+
+    http.get(profileUrl).subscribe({
+      error: (err: HttpErrorResponse) => {
+        expect(err.status).toBe(401);
+        expect(authMock.clearStaleClientSession).not.toHaveBeenCalled();
+        expect(authMock.invalidateClientAuthAndGoLogin).not.toHaveBeenCalled();
+        expect(localStorage.getItem('sessionToken')).toBe('new-token');
+        done();
+      },
+    });
+
+    httpMock
+      .expectOne(profileUrl)
+      .flush({ message: 'unauth' }, { status: 401, statusText: 'Unauthorized' });
+  });
+
+  it("on 401 to public assets sent with another tab's sign-in still being checked, retries without it and clears nothing", (done) => {
+    localStorage.setItem('sessionToken', 'new-token');
+    authMock.isCheckingCrossTabSession.and.callFake((token) => token === 'new-token');
+
+    http.get(assetsUrl).subscribe({
+      next: (body: unknown) => {
+        expect(body).toEqual({ results: [] });
+        expect(authMock.clearStaleClientSession).not.toHaveBeenCalled();
+        expect(localStorage.getItem('sessionToken')).toBe('new-token');
+        done();
+      },
+    });
+
+    httpMock
+      .expectOne(assetsUrl)
+      .flush({ message: 'unauth' }, { status: 401, statusText: 'Unauthorized' });
+    const retry = httpMock.expectOne(assetsUrl);
+    expect(retry.request.headers.has('X-Session-Token')).toBe(false);
+    retry.flush({ results: [] });
   });
 
   it('on 401 to API profile with token and failed recheck while logged in, forces login', (done) => {
