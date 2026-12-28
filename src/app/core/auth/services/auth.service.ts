@@ -162,8 +162,14 @@ export class AuthService {
   private sessionEnded = false;
   /** A redirect to sign in for an ended session is under way. */
   private goingToLogin = false;
-  /** Another tab changed this signed-in tab's session; the page reloads once navigation lands. */
+  /**
+   * Another tab changed this signed-in tab's session; the page reloads once navigation lands.
+   * Until then (or for good, if the page holds off the reload) it no longer acts as anyone: it
+   * clears nothing, reads without the session and sends no change ({@link isRetiringForAnotherTab}).
+   */
   private reloadRequested = false;
+  /** The page was told once that it must reload before it can change anything. */
+  private refusedWhileRetiringNoted = false;
   /** The token of another tab's sign-in this tab is checking. */
   private crossTabCheckToken: string | null = null;
 
@@ -381,6 +387,23 @@ export class AuthService {
       .subscribe();
   }
 
+  /**
+   * Whether this page is giving way to a session another tab changed: it must not clear that
+   * session, send its changes with it, or read as that account.
+   */
+  isRetiringForAnotherTab(): boolean {
+    return this.reloadRequested;
+  }
+
+  /** A change from this page was refused while it gives way: says once that it must reload. */
+  noteRefusedWhileRetiring(): void {
+    if (this.refusedWhileRetiringNoted) {
+      return;
+    }
+    this.refusedWhileRetiringNoted = true;
+    this.message.warning(this.translate.instant('AUTH.SESSION_CHANGED_IN_ANOTHER_TAB'));
+  }
+
   /** Whether `token` is another tab's sign-in this tab is checking. */
   isCheckingCrossTabSession(token: string | null): boolean {
     return token !== null && this.crossTabCheckToken === token;
@@ -499,6 +522,10 @@ export class AuthService {
 
   /** Clears stale client auth without login redirect or session-expired toast (public browsing). */
   clearStaleClientSession(): void {
+    // The session in storage now is another tab's; this page reloads to pick it up.
+    if (this.reloadRequested) {
+      return;
+    }
     this.tokenStore.blockSessionCookieFallback();
     this.clearLocalAuthUi({ preserveSessionStorageToken: false });
     this.authSnapshot.set(undefined);
@@ -578,6 +605,9 @@ export class AuthService {
     sessionExpired?: boolean;
     wasSignedIn?: boolean;
   }): void {
+    if (this.reloadRequested) {
+      return;
+    }
     const wasSignedIn =
       !!options?.wasSignedIn ||
       this.isLoggedIn() ||

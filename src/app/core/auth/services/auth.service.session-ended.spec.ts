@@ -435,6 +435,38 @@ describe('AuthService when a cached session has ended', () => {
         expect(headless.getSession).not.toHaveBeenCalled();
       });
 
+      it('clears nothing, and redirects nowhere, while the page waits to reload', async () => {
+        // Arrange
+        const auth = TestBed.inject(AuthService);
+        await open('/account/profile');
+        tokenChangedInAnotherTab(auth, 'old-token', 'new-token');
+
+        // Act — the old page's requests report the session ended
+        auth.clearStaleClientSession();
+        auth.invalidateClientAuthAndGoLogin({ sessionExpired: true, wasSignedIn: true });
+        await new Promise((r) => setTimeout(r));
+
+        // Assert — the other tab's sign-in stays
+        expect(localStorage.getItem('sessionToken')).toBe('new-token');
+        expect(router.url).toBe('/account/profile');
+        expect(message.warning).not.toHaveBeenCalled();
+        expect(auth.isRetiringForAnotherTab()).toBeTrue();
+      });
+
+      it('says once that the page must reload when it tries to change something', async () => {
+        // Arrange
+        const auth = TestBed.inject(AuthService);
+        await open('/account/profile');
+        tokenChangedInAnotherTab(auth, 'old-token', 'new-token');
+
+        // Act
+        auth.noteRefusedWhileRetiring();
+        auth.noteRefusedWhileRetiring();
+
+        // Assert
+        expect(message.warning).toHaveBeenCalledOnceWith('AUTH.SESSION_CHANGED_IN_ANOTHER_TAB');
+      });
+
       it('leaves a sign-in there, heard while the reload is pending, to the reload', async () => {
         // Arrange — a sign-out and a sign-in there, both heard before the reload
         const auth = TestBed.inject(AuthService);
