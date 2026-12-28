@@ -238,10 +238,10 @@ jobs:
           BRANCH="$REF_NAME"
           if [ "$BRANCH" = "master" ]; then
             ENV_LABEL="PRODUCTION"
-            ENV_URL="https://cms.itqan.dev"
+            ENV_URL="https://fanar.itqan.dev"
           else
             ENV_LABEL="STAGING"
-            ENV_URL="https://staging.cms.itqan.dev"
+            ENV_URL="https://staging.fanar.itqan.dev"
           fi
 
           if [ "$BUILD_RESULT" = "success" ] && [ "$LINT_RESULT" = "success" ]; then
