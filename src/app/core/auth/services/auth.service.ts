@@ -153,6 +153,11 @@ export class AuthService {
   private sessionEnded = false;
   /** A redirect to sign in for an ended session is under way. */
   private goingToLogin = false;
+  /**
+   * The account a sign-out from another tab ended here. A sign-in adopted from another tab for a
+   * different account reloads the page; one of the same account keeps it.
+   */
+  private retiredUserId: string | undefined;
   /** The session of a token another tab stored is being checked; `done` settles after. */
   private crossTabAdoption: { token: string; done: Promise<void> } | null = null;
 
@@ -319,15 +324,14 @@ export class AuthService {
    * stored since (a sign-in there) stays and is checked. Once no such check is pending and the
    * page has landed, a tab that was signed in says it was signed out in another tab, and a page
    * that needs a login goes to sign in; a public page stays. A sign-in adopted meanwhile keeps
-   * the page, unannounced; one to a different account reloads it, so nothing the previous
-   * account loaded or typed stays on screen.
+   * the page, unannounced (see {@link adoptCrossTabSession} for one to a different account).
    */
   private handleCrossTabSignOut(): void {
     const wasSignedIn = this.canActivateAsLoggedIn() || !!this.currentUser();
-    const previousUserId = this.currentUser()?.id;
     if (wasSignedIn) {
       // This session end is announced here; a request reporting it too adds no "session expired".
       this.sessionEnded = true;
+      this.retiredUserId = this.currentUser()?.id ?? this.retiredUserId;
     }
     const newerToken = localStorage.getItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY);
     if (newerToken) {
@@ -347,9 +351,6 @@ export class AuthService {
         return;
       }
       if (this.canActivateAsLoggedIn()) {
-        if (this.currentUser()?.id !== previousUserId) {
-          this.reloadPage();
-        }
         return;
       }
       // A redirect to sign in for this session end is already under way, with its own message.
@@ -377,9 +378,11 @@ export class AuthService {
 
   /**
    * Checks the session of a token another tab stored and adopts it, then loads its profile.
-   * An answer that comes after the token is gone (signed out again there) is dropped. Whoever
-   * waits on the check (`done`) goes ahead after {@link AUTH_BOOTSTRAP_TIMEOUT_MS}; an answer
-   * that comes later still counts while its token is stored.
+   * An account other than the one a sign-out here ended reloads the page at once, so nothing
+   * that account loaded or typed stays on screen. An answer that comes after the token is gone
+   * (signed out again there) is dropped. Whoever waits on the check (`done`) goes ahead after
+   * {@link AUTH_BOOTSTRAP_TIMEOUT_MS}; an answer that comes later still counts while its token
+   * is stored.
    */
   private adoptCrossTabSession(token: string): void {
     if (this.crossTabAdoption?.token === token) {
@@ -401,10 +404,15 @@ export class AuthService {
       .pipe(
         filter(() => localStorage.getItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY) === token),
         tap((res) => {
+          const retired = this.retiredUserId;
           this.authSnapshot.set(res);
           this.tokenStore.setFromMeta(res.meta);
           this.syncUserFromSnapshot(res);
           this.prevAuthForRedirect = res;
+          const adopted = this.canActivateAsLoggedIn() ? this.currentUser()?.id : undefined;
+          if (retired && adopted && adopted !== retired) {
+            this.reloadPage();
+          }
         }),
         switchMap((res) => {
           if (!this.isOauthReturnSessionEstablished(res)) {
@@ -467,6 +475,7 @@ export class AuthService {
     if (info.isAuthenticated && info.user) {
       this.sessionEndedNotice = null;
       this.sessionEnded = false;
+      this.retiredUserId = undefined;
       const mapped = this.mapHeadlessToUser(info.user);
       // Only this same user's cache may stand in for the profile. Another user's
       // session (e.g. a login in another tab) gets none of the cached access fields,
