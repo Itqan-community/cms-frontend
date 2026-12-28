@@ -86,6 +86,15 @@ import { currentContinueUrl, withContinueUrl } from '../utils/auth-route-query.u
 /** Bound on the initial session/config calls so a hung backend can't stall bootstrapDone forever. */
 const AUTH_BOOTSTRAP_TIMEOUT_MS = 15000;
 
+/** Set before a reload for a sign-out in another tab, so the reloaded page can say so. */
+const SIGNED_OUT_IN_ANOTHER_TAB_KEY = 'auth.signedOutInAnotherTab';
+
+/** Why a signed-in session ended, for the one message about it. */
+export interface SessionEndedNotice {
+  sessionExpired: boolean;
+  signedOutInAnotherTab?: boolean;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -145,7 +154,7 @@ export class AuthService {
    * first redirect to login takes it (see {@link takeSessionEndedNotice}), so one session end
    * gives one "session expired" warning, whichever of the callers or the login check goes first.
    */
-  private sessionEndedNotice: { sessionExpired: boolean } | null = null;
+  private sessionEndedNotice: SessionEndedNotice | null = null;
   /**
    * The signed-in session has ended since the last sign-in. A request sent before it ended may
    * report it again later; that must not bring back a notice that was already used.
@@ -153,13 +162,8 @@ export class AuthService {
   private sessionEnded = false;
   /** A redirect to sign in for an ended session is under way. */
   private goingToLogin = false;
-  /**
-   * The account a sign-out from another tab ended here. A sign-in adopted from another tab for a
-   * different account reloads the page; one of the same account keeps it.
-   */
-  private retiredUserId: string | undefined;
-  /** The session of a token another tab stored is being checked; `done` settles after. */
-  private crossTabAdoption: { token: string; done: Promise<void> } | null = null;
+  /** The token of another tab's sign-in this tab is checking. */
+  private crossTabCheckToken: string | null = null;
 
   constructor() {
     this.hydrateProvisionalSession();
@@ -187,6 +191,7 @@ export class AuthService {
       window.addEventListener('storage', (event) => {
         this.handleCrossTabSessionTokenChange(event);
       });
+      this.announceSignOutFromAnotherTab();
     }
   }
 
@@ -292,127 +297,51 @@ export class AuthService {
   }
 
   /**
-   * Sync auth state when another tab sets or clears the shared session token. A token cleared
-   * elsewhere (sign-out, or a session that ended) tells a signed-in tab it was signed out there,
-   * and sends it to sign in only from a page that needs a login, as
-   * {@link invalidateClientAuthAndGoLogin} does. A token put in place of another ends the
-   * previous account the same way before the new one is checked.
+   * Sync auth state when another tab sets or clears the shared session token. A signed-in tab
+   * reloads at once: nothing it loaded or typed for its account stays on screen, and nothing on
+   * it can act with whatever session another tab stored. A token cleared elsewhere (sign-out, or
+   * a session that ended) is announced after the reload ({@link announceSignOutFromAnotherTab}).
+   * A tab that wasn't signed in clears a removed token quietly and checks a stored one.
    */
   private handleCrossTabSessionTokenChange(event: StorageEvent): void {
     if (event.storageArea !== localStorage || event.key !== ALLAUTH_SESSION_TOKEN_STORAGE_KEY) {
       return;
     }
-    if (this.loggingOut) {
+    if (this.loggingOut || event.oldValue === event.newValue) {
+      return;
+    }
+    if (this.canActivateAsLoggedIn() || this.currentUser()) {
+      if (!event.newValue) {
+        sessionStorage.setItem(SIGNED_OUT_IN_ANOTHER_TAB_KEY, '1');
+      }
+      this.reloadPage();
       return;
     }
     if (!event.newValue) {
-      this.handleCrossTabSignOut();
-      return;
-    }
-    if (event.oldValue === event.newValue) {
-      return;
-    }
-    if (event.oldValue) {
-      this.handleCrossTabSignOut();
+      this.tokenStore.blockSessionCookieFallback();
+      this.clearLocalAuthUi({ preserveSessionStorageToken: false });
+      this.authSnapshot.set(undefined);
+      this.prevAuthForRedirect = undefined;
       return;
     }
     this.adoptCrossTabSession(event.newValue);
   }
 
   /**
-   * Another tab removed the shared token. This tab's account ends at once; a token another tab
-   * stored since (a sign-in there) stays and is checked. Once no such check is pending and the
-   * page has landed, a tab that was signed in says it was signed out in another tab, and a page
-   * that needs a login goes to sign in; a public page stays. A sign-in adopted meanwhile keeps
-   * the page, unannounced (see {@link adoptCrossTabSession} for one to a different account).
-   */
-  private handleCrossTabSignOut(): void {
-    const wasSignedIn = this.canActivateAsLoggedIn() || !!this.currentUser();
-    if (wasSignedIn) {
-      // This session end is announced here; a request reporting it too adds no "session expired".
-      this.sessionEnded = true;
-      this.retiredUserId = this.currentUser()?.id ?? this.retiredUserId;
-    }
-    const newerToken = localStorage.getItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY);
-    if (newerToken) {
-      this.clearLocalAuthUi({ preserveSessionStorageToken: true });
-    } else {
-      this.tokenStore.blockSessionCookieFallback();
-      this.clearLocalAuthUi({ preserveSessionStorageToken: false });
-    }
-    this.authSnapshot.set(undefined);
-    // A later answer that isn't signed in is no sign-out of this account: no LOGGED_OUT redirect.
-    this.prevAuthForRedirect = undefined;
-    if (newerToken) {
-      this.adoptCrossTabSession(newerToken);
-    }
-    const decide = (): void => {
-      if (!wasSignedIn) {
-        return;
-      }
-      if (this.canActivateAsLoggedIn()) {
-        return;
-      }
-      // A redirect to sign in for this session end is already under way, with its own message.
-      if (this.goingToLogin) {
-        return;
-      }
-      // This message replaces a "session expired" not given yet.
-      this.takeSessionEndedNotice();
-      this.message.info(this.translate.instant('AUTH.SIGNED_OUT_IN_ANOTHER_TAB'));
-      if (routeRequiresLogin(this.router.routerState.snapshot.root)) {
-        this.startLoginRedirect();
-      }
-    };
-    // Waits for the latest check, then for the page, and looks again after each wait.
-    const settle = (): void => {
-      const adoption = this.crossTabAdoption;
-      if (adoption) {
-        void adoption.done.then(settle);
-        return;
-      }
-      this.afterNavigationSettles(() => (this.crossTabAdoption ? settle() : decide()));
-    };
-    settle();
-  }
-
-  /**
-   * Checks the session of a token another tab stored and adopts it, then loads its profile.
-   * An account other than the one a sign-out here ended reloads the page at once, so nothing
-   * that account loaded or typed stays on screen. An answer that comes after the token is gone
-   * (signed out again there) is dropped. Whoever waits on the check (`done`) goes ahead after
-   * {@link AUTH_BOOTSTRAP_TIMEOUT_MS}; an answer that comes later still counts while its token
-   * is stored.
+   * Checks the session of a token another tab stored, in a tab that wasn't signed in, and adopts
+   * it. An answer that comes after the token is gone (signed out again there) is dropped.
    */
   private adoptCrossTabSession(token: string): void {
-    if (this.crossTabAdoption?.token === token) {
-      return;
-    }
-    let finished!: () => void;
-    const adoption = { token, done: new Promise<void>((resolve) => (finished = resolve)) };
-    this.crossTabAdoption = adoption;
-    const stopWaiting = (): void => {
-      clearTimeout(waitLimit);
-      if (this.crossTabAdoption === adoption) {
-        this.crossTabAdoption = null;
-      }
-      finished();
-    };
-    const waitLimit = setTimeout(stopWaiting, AUTH_BOOTSTRAP_TIMEOUT_MS);
+    this.crossTabCheckToken = token;
     this.headless
       .getSession()
       .pipe(
         filter(() => localStorage.getItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY) === token),
         tap((res) => {
-          const retired = this.retiredUserId;
           this.authSnapshot.set(res);
           this.tokenStore.setFromMeta(res.meta);
           this.syncUserFromSnapshot(res);
           this.prevAuthForRedirect = res;
-          const adopted = this.canActivateAsLoggedIn() ? this.currentUser()?.id : undefined;
-          if (retired && adopted && adopted !== retired) {
-            this.reloadPage();
-          }
         }),
         switchMap((res) => {
           if (!this.isOauthReturnSessionEstablished(res)) {
@@ -428,14 +357,36 @@ export class AuthService {
           );
         }),
         catchError(() => of(void 0)),
-        finalize(stopWaiting)
+        finalize(() => {
+          if (this.crossTabCheckToken === token) {
+            this.crossTabCheckToken = null;
+          }
+        })
       )
       .subscribe();
   }
 
   /** Whether `token` is another tab's sign-in this tab is checking. */
   isCheckingCrossTabSession(token: string | null): boolean {
-    return token !== null && this.crossTabAdoption?.token === token;
+    return token !== null && this.crossTabCheckToken === token;
+  }
+
+  /**
+   * After a reload for a sign-out in another tab, says so once: the login check of a page that
+   * needs a login says it as it sends the visitor to sign in; a public page says it once loaded.
+   */
+  private announceSignOutFromAnotherTab(): void {
+    if (!sessionStorage.getItem(SIGNED_OUT_IN_ANOTHER_TAB_KEY)) {
+      return;
+    }
+    sessionStorage.removeItem(SIGNED_OUT_IN_ANOTHER_TAB_KEY);
+    this.sessionEndedNotice = { sessionExpired: false, signedOutInAnotherTab: true };
+    this.afterNavigationSettles(() => {
+      if (this.sessionEndedNotice?.signedOutInAnotherTab) {
+        this.takeSessionEndedNotice();
+        this.message.info(this.translate.instant('AUTH.SIGNED_OUT_IN_ANOTHER_TAB'));
+      }
+    });
   }
 
   /** Reloads the page, dropping everything loaded for the account it showed. */
@@ -475,7 +426,6 @@ export class AuthService {
     if (info.isAuthenticated && info.user) {
       this.sessionEndedNotice = null;
       this.sessionEnded = false;
-      this.retiredUserId = undefined;
       const mapped = this.mapHeadlessToUser(info.user);
       // Only this same user's cache may stand in for the profile. Another user's
       // session (e.g. a login in another tab) gets none of the cached access fields,
@@ -641,7 +591,9 @@ export class AuthService {
       // Warns once; a later report retries only the redirect, e.g. after a page that held
       // unsaved edits kept the visitor from leaving.
       const notice = this.takeSessionEndedNotice();
-      if (notice?.sessionExpired) {
+      if (notice?.signedOutInAnotherTab) {
+        this.message.info(this.translate.instant('AUTH.SIGNED_OUT_IN_ANOTHER_TAB'));
+      } else if (notice?.sessionExpired) {
         this.message.warning(this.translate.instant('AUTH.SESSION_EXPIRED'));
       }
       this.startLoginRedirect();
@@ -678,7 +630,7 @@ export class AuthService {
    * in yet: `null` when there is none or it was already used. The login check uses it to say why
    * it sends the visitor to sign in.
    */
-  takeSessionEndedNotice(): { sessionExpired: boolean } | null {
+  takeSessionEndedNotice(): SessionEndedNotice | null {
     const notice = this.sessionEndedNotice;
     this.sessionEndedNotice = null;
     return notice;

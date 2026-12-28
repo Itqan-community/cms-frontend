@@ -24,13 +24,17 @@ export const authGuard: CanActivateFn = requiresLogin((route, state) => {
         return true;
       }
 
-      // A session that just ended says so; otherwise the page simply needs a login.
+      // A session that just ended says why; otherwise the page simply needs a login.
       const notice = authService.takeSessionEndedNotice();
-      message.warning(
-        translate.instant(
-          notice?.sessionExpired ? 'AUTH.SESSION_EXPIRED' : 'AUTH.MUST_LOGIN_TO_VIEW'
-        )
-      );
+      if (notice?.signedOutInAnotherTab) {
+        message.info(translate.instant('AUTH.SIGNED_OUT_IN_ANOTHER_TAB'));
+      } else {
+        message.warning(
+          translate.instant(
+            notice?.sessionExpired ? 'AUTH.SESSION_EXPIRED' : 'AUTH.MUST_LOGIN_TO_VIEW'
+          )
+        );
+      }
 
       router.navigate([ALLAUTH_LOGIN_URL], {
         queryParams: { next: state.url },
