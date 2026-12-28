@@ -174,6 +174,8 @@ export class AuthService {
    * clears nothing, reads without the session and sends no change ({@link isRetiringForAnotherTab}).
    */
   private reloadRequested = false;
+  /** Reloaded after a sign-out in another tab, with no newer sign-in stored: stay signed out. */
+  private signedOutBeforeReload = false;
   /** The page was told once that it must reload before it can change anything. */
   private refusedWhileRetiringNoted = false;
   /** The token of another tab's sign-in this tab is checking. */
@@ -289,6 +291,13 @@ export class AuthService {
    * credentials when app session is not established (split-host cookie-backed auth).
    */
   private resolveBootstrapSession(): Observable<AuthenticatedOrChallenge | false> {
+    if (this.signedOutBeforeReload && !localStorage.getItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY)) {
+      return of({
+        status: 401,
+        data: { flows: [] },
+        meta: { is_authenticated: false },
+      } as AuthenticationResponse);
+    }
     return this.headless.getAuth().pipe(
       catchError(() => {
         this.authBootstrapFailed.set(true);
@@ -329,6 +338,8 @@ export class AuthService {
     if (this.canActivateAsLoggedIn() || this.currentUser()) {
       if (!event.newValue) {
         sessionStorage.setItem(SIGNED_OUT_IN_ANOTHER_TAB_KEY, '1');
+        // Signed out there: no browser session cookie brings the account back here.
+        this.tokenStore.suppressSessionCookieFallback();
       }
       this.reloadRequested = true;
       // The account saved in the browser may be this tab's, not the new session's.
@@ -427,6 +438,12 @@ export class AuthService {
       return;
     }
     sessionStorage.removeItem(SIGNED_OUT_IN_ANOTHER_TAB_KEY);
+    // Unless another tab has signed in since, the sign-out holds: no browser session (cookie)
+    // signs this tab back in.
+    if (!localStorage.getItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY)) {
+      this.signedOutBeforeReload = true;
+      this.tokenStore.suppressSessionCookieFallback();
+    }
     this.sessionEndedNotice = { sessionExpired: false, signedOutInAnotherTab: true };
     this.afterNavigationSettles(() => {
       if (this.sessionEndedNotice?.signedOutInAnotherTab) {

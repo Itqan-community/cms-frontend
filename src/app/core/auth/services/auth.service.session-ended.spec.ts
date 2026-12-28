@@ -633,6 +633,36 @@ describe('AuthService when a cached session has ended', () => {
         sessionStorage.setItem('auth.signedOutInAnotherTab', '1');
       });
 
+      it('does not sign back in with a browser session cookie that still works', async () => {
+        // Arrange — the sign-out there has not ended the browser session yet
+        headless.getBrowserSession.and.returnValue(of(signedInAs(4)));
+
+        // Act
+        const auth = TestBed.inject(AuthService);
+        await auth.bootstrapOnce();
+
+        // Assert
+        expect(auth.currentUser()).toBeNull();
+        expect(auth.isLoggedIn()).toBeFalse();
+        expect(headless.getBrowserSession).not.toHaveBeenCalled();
+      });
+
+      it('still takes a newer sign-in stored there before the reload', async () => {
+        // Arrange
+        localStorage.setItem('sessionToken', 'new-token');
+        headless.getAuth.and.returnValue(of(signedInAs(5)));
+        (TestBed.inject(HttpClient) as jasmine.SpyObj<HttpClient>).get.and.returnValue(
+          of({ id: '5', name: 'User 5', email: 'u5@example.com', permissions: [] })
+        );
+
+        // Act
+        const auth = TestBed.inject(AuthService);
+        await auth.bootstrapOnce();
+
+        // Assert
+        expect(auth.currentUser()?.id).toBe('5');
+      });
+
       it('says so once on a public page, which stays', async () => {
         // Arrange
         await TestBed.inject(AuthService).bootstrapOnce();

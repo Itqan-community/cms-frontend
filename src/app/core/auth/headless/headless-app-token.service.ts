@@ -110,6 +110,11 @@ export class HeadlessAppTokenService {
     this.clearSessionToken();
   }
 
+  /** Ignores the readable `sessionid` cookie without touching the stored token (another tab's). */
+  suppressSessionCookieFallback(): void {
+    this.sessionCookieFallbackBlocked = true;
+  }
+
   unblockSessionCookieFallback(): void {
     this.sessionCookieFallbackBlocked = false;
   }
