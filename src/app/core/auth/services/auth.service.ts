@@ -304,7 +304,7 @@ export class AuthService {
    * loaded or typed for its account stays on screen, and a page that holds off the reload
    * (unsaved edits) no longer acts as that account. A token cleared elsewhere (sign-out, or a
    * session that ended) is announced after the reload ({@link announceSignOutFromAnotherTab}).
-   * A tab that wasn't signed in clears a removed token quietly and checks a stored one.
+   * A tab that wasn't signed in checks the token stored now, if any, and else clears quietly.
    */
   private handleCrossTabSessionTokenChange(event: StorageEvent): void {
     if (event.storageArea !== localStorage || event.key !== ALLAUTH_SESSION_TOKEN_STORAGE_KEY) {
@@ -324,6 +324,12 @@ export class AuthService {
       this.authSnapshot.set(undefined);
       this.prevAuthForRedirect = undefined;
       this.afterNavigationSettles(() => this.reloadPage());
+      return;
+    }
+    // A removal heard late, after the other tab stored a newer token: that token stays.
+    const stored = localStorage.getItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY);
+    if (!event.newValue && stored) {
+      this.adoptCrossTabSession(stored);
       return;
     }
     if (!event.newValue) {
