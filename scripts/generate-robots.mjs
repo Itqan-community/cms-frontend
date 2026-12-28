@@ -1,11 +1,10 @@
-// Writes dist/browser/robots.txt based on Netlify's CONTEXT env var, so
-// PR previews (deploy-preview), arbitrary branch deploys, and any
-// non-production context never ship the production sitemap URL.
-// Netlify sets CONTEXT to 'production', 'deploy-preview', 'branch-deploy',
-// or the matching [context.<name>] key (e.g. 'staging', 'publisher').
+// Writes dist/browser/robots.txt. Only the production deployment may be crawled:
+// staging, branch previews and local builds disallow everything and never ship
+// the production sitemap URL. See deploy-context.mjs for how that is decided.
 import { writeFileSync } from 'node:fs';
+import { deployContext } from './deploy-context.mjs';
 
-const context = process.env.CONTEXT ?? 'local';
+const context = deployContext();
 const outPath = 'dist/browser/robots.txt';
 
 const PRODUCTION_ROBOTS = `User-agent: *
