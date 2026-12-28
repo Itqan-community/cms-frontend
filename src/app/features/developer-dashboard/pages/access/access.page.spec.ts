@@ -1,9 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, of, throwError } from 'rxjs';
 import { DeveloperAccess } from '../../models/developer-dashboard.models';
+import { AuthService } from '../../../../core/auth/services/auth.service';
 import { DeveloperDashboardApiService } from '../../services/developer-dashboard-api.service';
 import { DeveloperAccessPage } from './access.page';
 
@@ -36,6 +38,7 @@ describe('DeveloperAccessPage', () => {
   let access: jasmine.Spy;
   let query: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let router: Router;
+  let currentUser: WritableSignal<{ id: string } | null>;
 
   function render(): HTMLElement {
     fixture = TestBed.createComponent(DeveloperAccessPage);
@@ -46,16 +49,40 @@ describe('DeveloperAccessPage', () => {
   beforeEach(async () => {
     access = jasmine.createSpy('access').and.returnValue(of({ results: [row()], count: 1 }));
     query = new BehaviorSubject(convertToParamMap({}));
+    currentUser = signal<{ id: string } | null>({ id: 'u1' });
     await TestBed.configureTestingModule({
       imports: [DeveloperAccessPage, TranslateModule.forRoot()],
       providers: [
         provideRouter([]),
         { provide: DeveloperDashboardApiService, useValue: { access } },
         { provide: ActivatedRoute, useValue: { queryParamMap: query } },
+        { provide: AuthService, useValue: { currentUser } },
       ],
     }).compileComponents();
     TestBed.inject(TranslateService).use('en');
     router = TestBed.inject(Router);
+  });
+
+  it("drops the previous account's rows and loads the new account's when another tab signs in", () => {
+    render();
+    access.and.returnValue(of({ results: [], count: 0 }));
+
+    currentUser.set({ id: 'u2' });
+    fixture.detectChanges();
+
+    expect(access).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance.rows()).toEqual([]);
+    expect(fixture.componentInstance.total()).toBe(0);
+  });
+
+  it('only clears the rows, with no new request, while a sign-out is finishing', () => {
+    render();
+
+    currentUser.set(null);
+    fixture.detectChanges();
+
+    expect(access).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.rows()).toEqual([]);
   });
 
   it('reads ?status= and fetches the first page with it', () => {
