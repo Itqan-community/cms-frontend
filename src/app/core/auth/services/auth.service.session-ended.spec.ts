@@ -385,11 +385,38 @@ describe('AuthService when a cached session has ended', () => {
         // Act
         tokenChangedInAnotherTab(auth, 'old-token', null);
 
-        // Assert
+        // Assert — the account is dropped at once, in case the page holds off the reload
         expect(reloadPage).toHaveBeenCalledTimes(1);
         expect(sessionStorage.getItem('auth.signedOutInAnotherTab')).toBe('1');
+        expect(auth.currentUser()).toBeNull();
+        expect(auth.canActivateAsLoggedIn()).toBeFalse();
         expect(headless.getSession).not.toHaveBeenCalled();
         expect(message.info).not.toHaveBeenCalled();
+      });
+
+      it('reloads once a navigation under way has landed, so the page it heads for loads', async () => {
+        // Arrange — the visitor heads for a public page that is slow to load
+        const auth = TestBed.inject(AuthService);
+        await open('/account/profile');
+        const toPublic = router.navigateByUrl('/slow-public');
+        await new Promise((r) => setTimeout(r));
+
+        // Act
+        tokenChangedInAnotherTab(auth, 'old-token', null);
+
+        // Assert — the account is dropped, the reload waits
+        expect(auth.currentUser()).toBeNull();
+        expect(reloadPage).not.toHaveBeenCalled();
+
+        // Act — the page lands
+        slowGate.next(true);
+        slowGate.complete();
+        await toPublic;
+        await new Promise((r) => setTimeout(r));
+
+        // Assert
+        expect(router.url).toBe('/slow-public');
+        expect(reloadPage).toHaveBeenCalledTimes(1);
       });
 
       it('reloads at once when another tab puts a different token in place', async () => {
@@ -403,10 +430,12 @@ describe('AuthService when a cached session has ended', () => {
         // Assert — nothing on this page goes on with the new token unchecked
         expect(reloadPage).toHaveBeenCalledTimes(1);
         expect(sessionStorage.getItem('auth.signedOutInAnotherTab')).toBeNull();
+        expect(auth.currentUser()).toBeNull();
+        expect(localStorage.getItem('sessionToken')).toBe('new-token');
         expect(headless.getSession).not.toHaveBeenCalled();
       });
 
-      it('reloads when another tab signs in after this one heard of a sign-out', async () => {
+      it('leaves a sign-in there, heard while the reload is pending, to the reload', async () => {
         // Arrange — a sign-out and a sign-in there, both heard before the reload
         const auth = TestBed.inject(AuthService);
         await open('/for-publishers');
@@ -416,8 +445,9 @@ describe('AuthService when a cached session has ended', () => {
         tokenChangedInAnotherTab(auth, null, 'new-token');
 
         // Assert
-        expect(reloadPage).toHaveBeenCalledTimes(2);
+        expect(reloadPage).toHaveBeenCalledTimes(1);
         expect(headless.getSession).not.toHaveBeenCalled();
+        expect(localStorage.getItem('sessionToken')).toBe('new-token');
       });
     });
 

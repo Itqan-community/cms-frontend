@@ -162,6 +162,8 @@ export class AuthService {
   private sessionEnded = false;
   /** A redirect to sign in for an ended session is under way. */
   private goingToLogin = false;
+  /** Another tab changed this signed-in tab's session; the page reloads once navigation lands. */
+  private reloadRequested = false;
   /** The token of another tab's sign-in this tab is checking. */
   private crossTabCheckToken: string | null = null;
 
@@ -298,23 +300,30 @@ export class AuthService {
 
   /**
    * Sync auth state when another tab sets or clears the shared session token. A signed-in tab
-   * reloads at once: nothing it loaded or typed for its account stays on screen, and nothing on
-   * it can act with whatever session another tab stored. A token cleared elsewhere (sign-out, or
-   * a session that ended) is announced after the reload ({@link announceSignOutFromAnotherTab}).
+   * drops its account at once and reloads once a navigation under way has landed: nothing it
+   * loaded or typed for its account stays on screen, and a page that holds off the reload
+   * (unsaved edits) no longer acts as that account. A token cleared elsewhere (sign-out, or a
+   * session that ended) is announced after the reload ({@link announceSignOutFromAnotherTab}).
    * A tab that wasn't signed in clears a removed token quietly and checks a stored one.
    */
   private handleCrossTabSessionTokenChange(event: StorageEvent): void {
     if (event.storageArea !== localStorage || event.key !== ALLAUTH_SESSION_TOKEN_STORAGE_KEY) {
       return;
     }
-    if (this.loggingOut || event.oldValue === event.newValue) {
+    if (this.loggingOut || this.reloadRequested || event.oldValue === event.newValue) {
       return;
     }
     if (this.canActivateAsLoggedIn() || this.currentUser()) {
       if (!event.newValue) {
         sessionStorage.setItem(SIGNED_OUT_IN_ANOTHER_TAB_KEY, '1');
       }
-      this.reloadPage();
+      this.reloadRequested = true;
+      this.authStateSubject.next(false);
+      this.currentUser.set(null);
+      this.provisionalSession.set(false);
+      this.authSnapshot.set(undefined);
+      this.prevAuthForRedirect = undefined;
+      this.afterNavigationSettles(() => this.reloadPage());
       return;
     }
     if (!event.newValue) {
