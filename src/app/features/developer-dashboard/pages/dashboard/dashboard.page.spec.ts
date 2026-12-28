@@ -48,7 +48,7 @@ describe('DeveloperDashboardPage', () => {
   let breakdown: jasmine.Spy;
   let queryParams: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let listAuthenticators: jasmine.Spy;
-  let currentUser: WritableSignal<{ id: string; name: string; email: string }>;
+  let currentUser: WritableSignal<{ id: string; name: string; email: string } | null>;
   let getSessions: jasmine.Spy;
   let logout: jasmine.Spy;
   let listConnections: jasmine.Spy;
@@ -106,7 +106,11 @@ describe('DeveloperDashboardPage', () => {
       })
     );
 
-    currentUser = signal({ id: 'u1', name: 'Abdullah', email: 'abdullah@example.com' });
+    currentUser = signal<{ id: string; name: string; email: string } | null>({
+      id: 'u1',
+      name: 'Abdullah',
+      email: 'abdullah@example.com',
+    });
     listAuthenticators = jasmine
       .createSpy('listAuthenticators')
       .and.returnValue(of({ status: 200, data: [] }));
@@ -160,6 +164,21 @@ describe('DeveloperDashboardPage', () => {
     expect(listConnections).toHaveBeenCalledTimes(2);
     expect(fixture.componentInstance.twoFactor()?.on).toBeTrue();
     expect(fixture.componentInstance.data()?.counts.active_keys).toBe(4);
+  });
+
+  it('only clears the page, with no new requests or error, while a sign-out is finishing', () => {
+    render(emptyDashboard());
+    dashboard.and.returnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
+
+    currentUser.set(null);
+    fixture.detectChanges();
+
+    expect(dashboard).toHaveBeenCalledTimes(1);
+    expect(listAuthenticators).toHaveBeenCalledTimes(1);
+    expect(getSessions).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.data()).toBeNull();
+    expect(fixture.componentInstance.error()).toBe('');
+    expect(fixture.nativeElement.querySelector('.dev-dash__container')).toBeNull();
   });
 
   it('shows the full developer usage report on the Statistics tab', () => {

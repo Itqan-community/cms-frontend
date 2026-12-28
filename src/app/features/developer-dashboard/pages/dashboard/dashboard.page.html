@@ -6,8 +6,9 @@
     <app-lang-switch></app-lang-switch>
   </div>
 
-  <!-- Keyed on the account: another account signing in re-creates the page and its children. -->
-  @for (account of [accountKey()]; track account) {
+  <!-- Keyed on the account: another account signing in re-creates the page and its children;
+       with no account (a sign-out finishing) they are not shown at all. -->
+  @for (account of accountKey() ? [accountKey()] : []; track account) {
     <div class="dev-dash__container">
       <header class="dev-dash__head">
         <div class="dev-dash__identity">
