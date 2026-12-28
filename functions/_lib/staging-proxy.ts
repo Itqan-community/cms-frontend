@@ -1,7 +1,7 @@
 export const STAGING_PROXY_HOSTS = [
   'staging.fanar.itqan.dev',
   'staging.cms.itqan.dev',
-  'cms-frontend-staging.pages.dev',
+  'staging.cms-frontend-bdh.pages.dev',
 ] as const;
 
 export const STAGING_API_ORIGIN = 'https://staging.api.cms.itqan.dev';
