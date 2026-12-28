@@ -1,15 +1,15 @@
-// Writes dist/browser/sitemap.xml, but only for the `production` Netlify
-// context — same CONTEXT-gating approach as generate-robots.mjs, so PR
-// previews and non-production branch deploys never ship a sitemap pointing
-// at content that may not exist there.
+// Writes dist/browser/sitemap.xml, but only for the production deployment (see
+// deploy-context.mjs), like generate-robots.mjs, so previews and staging never
+// ship a sitemap pointing at content that may not exist there.
 //
 // Reciter entries are fetched from the live production reciters API at
 // build time. If that request fails (e.g. the endpoint isn't deployed yet),
 // we log a warning and still write a valid sitemap containing the static
 // routes — a missing/incomplete backend must never fail the production build.
 import { writeFileSync } from 'node:fs';
+import { deployContext } from './deploy-context.mjs';
 
-const context = process.env.CONTEXT ?? 'local';
+const context = deployContext();
 const outPath = 'dist/browser/sitemap.xml';
 const SITE_URL = 'https://fanar.itqan.dev';
 const API_BASE_URL = 'https://api.cms.itqan.dev/cms-api';

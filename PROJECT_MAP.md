@@ -942,6 +942,10 @@ since the record belongs to the previous publisher and would 404. `create`, list
 | Headers file      | `_headers` next to each `_redirects` (copied by `angular.json`): `/oauth/*` → `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`. `netlify.toml` headers are not served by Cloudflare Pages                                                                                                              |
 | Cache             | Static assets under `/assets/` — 1 year immutable                                                                                                                                                                                                                                                                                |
 
+`robots.txt` and `sitemap.xml` are written after the build. Only the production deployment
+(Cloudflare Pages building `master`, see `scripts/deploy-context.mjs`) allows crawling and gets a
+sitemap; staging and previews disallow everything.
+
 Legacy Netlify config remains in `netlify.toml` and `deploy/netlify/*` for reference; staging deploy
 uses Cloudflare Pages Functions instead of Netlify external redirects.
 
