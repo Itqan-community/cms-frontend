@@ -427,8 +427,10 @@ describe('AuthService when a cached session has ended', () => {
         // Act
         tokenChangedInAnotherTab(auth, 'old-token', 'new-token');
 
-        // Assert — nothing on this page goes on with the new token unchecked
+        // Assert — nothing on this page goes on with the new token unchecked, and the reloaded
+        // page checks it before it trusts the account saved in the browser
         expect(reloadPage).toHaveBeenCalledTimes(1);
+        expect(sessionStorage.getItem('auth.checkSessionFirst')).toBe('1');
         expect(sessionStorage.getItem('auth.signedOutInAnotherTab')).toBeNull();
         expect(auth.currentUser()).toBeNull();
         expect(localStorage.getItem('sessionToken')).toBe('new-token');
@@ -591,6 +593,36 @@ describe('AuthService when a cached session has ended', () => {
         // Assert
         expect(auth.currentUser()?.name).not.toBe('From profile');
         expect(localStorage.getItem('user') ?? '').not.toContain('From profile');
+      });
+    });
+
+    describe('once reloaded for another session stored there', () => {
+      it('shows no account until the server says whose session it is', async () => {
+        // Arrange — the browser still holds the previous account's details with the new token
+        localStorage.setItem('sessionToken', 'new-token');
+        sessionStorage.setItem('auth.checkSessionFirst', '1');
+        const session = new Subject<AuthenticatedResponse>();
+        headless.getAuth.and.returnValue(session);
+        (TestBed.inject(HttpClient) as jasmine.SpyObj<HttpClient>).get.and.returnValue(
+          of({ id: '5', name: 'User 5', email: 'u5@example.com', permissions: [] })
+        );
+
+        // Act
+        const auth = TestBed.inject(AuthService);
+        const booted = auth.bootstrapOnce();
+
+        // Assert — not the previous account, not even for a moment
+        expect(auth.currentUser()).toBeNull();
+        expect(auth.canActivateAsLoggedIn()).toBeFalse();
+
+        // Act — the server answers
+        session.next(signedInAs(5));
+        session.complete();
+        await booted;
+
+        // Assert
+        expect(auth.currentUser()?.id).toBe('5');
+        expect(sessionStorage.getItem('auth.checkSessionFirst')).toBeNull();
       });
     });
 

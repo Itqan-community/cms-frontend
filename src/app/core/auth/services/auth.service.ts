@@ -89,6 +89,12 @@ const AUTH_BOOTSTRAP_TIMEOUT_MS = 15000;
 /** Set before a reload for a sign-out in another tab, so the reloaded page can say so. */
 const SIGNED_OUT_IN_ANOTHER_TAB_KEY = 'auth.signedOutInAnotherTab';
 
+/**
+ * Set before a reload for a session another tab changed: the reloaded page trusts no account
+ * saved in the browser until the server has said whose session it is.
+ */
+const CHECK_SESSION_FIRST_KEY = 'auth.checkSessionFirst';
+
 /** Why a signed-in session ended, for the one message about it. */
 export interface SessionEndedNotice {
   sessionExpired: boolean;
@@ -268,6 +274,7 @@ export class AuthService {
           );
         }),
         tap(() => {
+          sessionStorage.removeItem(CHECK_SESSION_FIRST_KEY);
           this.provisionalSession.set(false);
           this.bootstrapDone.set(true);
           this.redirectPrimed = true;
@@ -324,6 +331,8 @@ export class AuthService {
         sessionStorage.setItem(SIGNED_OUT_IN_ANOTHER_TAB_KEY, '1');
       }
       this.reloadRequested = true;
+      // The account saved in the browser may be this tab's, not the new session's.
+      sessionStorage.setItem(CHECK_SESSION_FIRST_KEY, '1');
       this.authStateSubject.next(false);
       this.currentUser.set(null);
       this.provisionalSession.set(false);
@@ -435,6 +444,10 @@ export class AuthService {
   /** Restore last-good user from localStorage when a session token still exists. */
   private hydrateProvisionalSession(): void {
     if (this.currentUser()) {
+      return;
+    }
+    // Reloaded for a session another tab stored: whose it is comes from the server.
+    if (sessionStorage.getItem(CHECK_SESSION_FIRST_KEY)) {
       return;
     }
     if (!this.tokenStore.getSessionToken()) {
