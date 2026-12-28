@@ -220,6 +220,27 @@ describe('authErrorInterceptor', () => {
     req.flush({ results: [] });
   });
 
+  it('retries a public read without the session once the page waits to reload for another tab', (done) => {
+    localStorage.setItem('sessionToken', 'old-token');
+    // Not yet giving way when the read goes out; giving way when it is retried
+    let retiring = false;
+    authMock.isRetiringForAnotherTab.and.callFake(() => retiring);
+
+    http.get(assetsUrl).subscribe({
+      next: () => done(),
+    });
+
+    const first = httpMock.expectOne(assetsUrl);
+    expect(first.request.headers.get('X-Session-Token')).toBe('old-token');
+    localStorage.setItem('sessionToken', 'new-token');
+    retiring = true;
+    first.flush({ message: 'unauth' }, { status: 401, statusText: 'Unauthorized' });
+
+    const retry = httpMock.expectOne(assetsUrl);
+    expect(retry.request.headers.has('X-Session-Token')).toBe(false);
+    retry.flush({ results: [] });
+  });
+
   it('while the page waits to reload for another tab, sends no change at all', (done) => {
     localStorage.setItem('sessionToken', 'new-token');
     authMock.isRetiringForAnotherTab.and.returnValue(true);

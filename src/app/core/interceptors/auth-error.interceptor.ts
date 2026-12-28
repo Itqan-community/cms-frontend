@@ -102,7 +102,8 @@ export function authErrorInterceptor(
     if (!isPublicAnonymousCmsRead(req.url, req.method)) {
       return throwError(() => err);
     }
-    const current = tokenStore.getSessionToken();
+    // A page giving way to another tab's session reads without it, retries included.
+    const current = authService.isRetiringForAnotherTab() ? null : tokenStore.getSessionToken();
     return current
       ? retryWithSessionToken(req, next, current)
       : retryWithoutSessionToken(req, next);
