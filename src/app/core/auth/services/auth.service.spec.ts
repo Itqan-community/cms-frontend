@@ -395,12 +395,11 @@ describe('AuthService (app / headless)', () => {
     expect(service.isAuthenticated()).toBe(true);
   });
 
-  it('handleCrossTabSessionTokenChange logs out when token cleared in another tab', () => {
+  it('handleCrossTabSessionTokenChange reloads a signed-in tab when the token is cleared in another tab', () => {
     tokenStore.setSessionToken('shared');
-    // Signed in until the other tab clears the token
-    spyOn(service, 'canActivateAsLoggedIn').and.returnValues(true, false);
+    spyOn(service, 'canActivateAsLoggedIn').and.returnValue(true);
+    const reloadPage = spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage');
     localStorage.removeItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY); // the other tab's removal
-    routerMock.routerState.snapshot.root = { routeConfig: { canActivate: [authGuard] } };
     const fn = (
       service as unknown as { handleCrossTabSessionTokenChange: (e: StorageEvent) => void }
     ).handleCrossTabSessionTokenChange;
@@ -410,8 +409,10 @@ describe('AuthService (app / headless)', () => {
       oldValue: 'shared',
       newValue: null,
     } as StorageEvent);
-    expect(tokenStore.getSessionToken()).toBeNull();
-    expect(routerMock.navigate).toHaveBeenCalled();
+    expect(reloadPage).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.getItem('auth.signedOutInAnotherTab')).toBe('1');
+    expect(routerMock.navigate).not.toHaveBeenCalled();
+    sessionStorage.removeItem('auth.signedOutInAnotherTab');
   });
 
   it('handleCrossTabSessionTokenChange syncs auth when token set in another tab', (done) => {
