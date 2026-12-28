@@ -11,3 +11,7 @@
 /oauth/*
   X-Frame-Options: DENY
   Content-Security-Policy: frame-ancestors 'none'
+
+# Lets passkeys of cms.itqan.dev work on the Fanar hosts too. Browsers need JSON, and no redirect.
+/.well-known/webauthn
+  Content-Type: application/json

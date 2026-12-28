@@ -3,6 +3,7 @@ import {
   assertOrPatchRequestRpId,
   WebAuthnRpIdMismatchError,
   isRpIdAllowedForHostname,
+  RELATED_ORIGIN_HOSTS,
 } from './webauthn-rp-id.util';
 
 describe('webauthn-rp-id.util', () => {
@@ -18,6 +19,21 @@ describe('webauthn-rp-id.util', () => {
   it('isRpIdAllowedForHostname rejects unrelated domains', () => {
     expect(isRpIdAllowedForHostname('cms.itqan.dev', 'localhost')).toBe(false);
     expect(isRpIdAllowedForHostname('itqan.dev', 'localhost')).toBe(false);
+  });
+
+  it('isRpIdAllowedForHostname allows the Fanar hosts to use cms.itqan.dev passkeys', () => {
+    expect(isRpIdAllowedForHostname('cms.itqan.dev', 'fanar.itqan.dev')).toBe(true);
+    expect(isRpIdAllowedForHostname('cms.itqan.dev', 'staging.fanar.itqan.dev')).toBe(true);
+    expect(isRpIdAllowedForHostname('cms.itqan.dev', 'other.fanar.itqan.dev')).toBe(false);
+    expect(isRpIdAllowedForHostname('localhost', 'fanar.itqan.dev')).toBe(false);
+  });
+
+  it('the published related origins match the hosts the app allows', async () => {
+    const response = await fetch('/.well-known/webauthn');
+    const { origins } = (await response.json()) as { origins: string[] };
+    expect(origins).toEqual(
+      RELATED_ORIGIN_HOSTS['cms.itqan.dev'].map((hostname) => `https://${hostname}`)
+    );
   });
 
   it('assertOrPatchCreationRpId throws when mismatch and not replacing', () => {

@@ -129,7 +129,7 @@
       "CANCELLED": "Passkey sign-in was cancelled.",
       "UNSUPPORTED": "Passkeys are not available in this browser or environment. Use email and password or another sign-in method.",
       "RP_ID_ORIGIN_MISMATCH": "Passkeys are configured for “{{rpId}}”, but you are on “{{host}}”. Open the app from the real site URL, or run the API with WebAuthn RP ID set to your dev host (see environment.webauthnReplaceRpIdWithHostname).",
-      "RP_ID_BROWSER_REJECT": "Your browser blocked this passkey because the site address does not match the passkey domain. Use the production or staging URL the team uses for the CMS."
+      "RP_ID_BROWSER_REJECT": "Your browser cannot use this passkey on this site address. Update your browser, or open the site at its cms.itqan.dev address."
     },
     "LOGIN_BY_CODE": {
       "TITLE": "Sign in with code",

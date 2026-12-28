@@ -14,6 +14,15 @@ export class WebAuthnRpIdMismatchError extends Error {
   }
 }
 
+/**
+ * Hosts outside the RP ID's domain that may use its passkeys (WebAuthn Related Origin Requests).
+ * The browser checks them against `https://<rpId>/.well-known/webauthn` (`public/.well-known/webauthn`),
+ * and the backend against `WEBAUTHN_RELATED_ORIGINS`: keep the three in step.
+ */
+export const RELATED_ORIGIN_HOSTS: Record<string, readonly string[]> = {
+  'cms.itqan.dev': ['fanar.itqan.dev', 'staging.fanar.itqan.dev'],
+};
+
 /** Suffix check only; omits full PSL (good enough for common localhost / subdomain cases). */
 export function isRpIdAllowedForHostname(rpId: string, hostname: string): boolean {
   if (rpId === hostname) {
@@ -22,7 +31,7 @@ export function isRpIdAllowedForHostname(rpId: string, hostname: string): boolea
   if (hostname.length > rpId.length + 1 && hostname.endsWith('.' + rpId)) {
     return true;
   }
-  return false;
+  return RELATED_ORIGIN_HOSTS[rpId]?.includes(hostname) ?? false;
 }
 
 function creationRpId(o: Record<string, unknown>): string | undefined {
