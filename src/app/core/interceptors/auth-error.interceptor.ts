@@ -22,6 +22,8 @@ import { AuthService } from '../auth/services/auth.service';
 import { shouldSuppressSentryForHeadlessHttpError } from './auth-error-sentry-suppress.util';
 import { environment } from '../../../environments/environment';
 
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
 function retryWithoutSessionToken(
   req: HttpRequest<unknown>,
   next: HttpHandlerFn
@@ -51,6 +53,32 @@ export function authErrorInterceptor(
   const authService = inject(AuthService);
   const router = inject(Router);
   const apiBase = environment.API_BASE_URL;
+  const adminApiBase = (environment as unknown as { ADMIN_API_BASE_URL?: string })
+    .ADMIN_API_BASE_URL;
+  const isApiRequest =
+    (apiBase && req.url.includes(apiBase)) || (adminApiBase && req.url.includes(adminApiBase));
+
+  // A page giving way to a session another tab changed acts as no one: it reads without the
+  // session and sends no change, so nothing it still shows runs as the other tab's account.
+  if (isApiRequest && authService.isRetiringForAnotherTab()) {
+    if (!SAFE_METHODS.has(req.method)) {
+      authService.noteRefusedWhileRetiring();
+      return throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 0,
+            statusText: 'Session changed in another tab',
+            url: req.url,
+          })
+      );
+    }
+    return next(
+      req.headers.has('X-Session-Token')
+        ? req.clone({ headers: req.headers.delete('X-Session-Token') })
+        : req
+    );
+  }
+
   const tokenStore = inject(HeadlessAppTokenService);
   const authBus = inject(AllauthAuthChangeBus);
   const hadSessionToken = !!tokenStore.getSessionToken();
@@ -172,11 +200,6 @@ export function authErrorInterceptor(
           return throwError(() => error);
         }
 
-        const adminApiBase = (environment as unknown as { ADMIN_API_BASE_URL?: string })
-          .ADMIN_API_BASE_URL;
-        const isApiRequest =
-          (apiBase && req.url.includes(apiBase)) ||
-          (adminApiBase && req.url.includes(adminApiBase));
         if (isApiRequest) {
           return runCmsSessionRecheck(error);
         }

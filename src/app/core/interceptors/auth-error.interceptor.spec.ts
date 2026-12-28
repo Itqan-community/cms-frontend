@@ -39,6 +39,8 @@ describe('authErrorInterceptor', () => {
       'clearStaleClientSession',
       'canActivateAsLoggedIn',
       'isCheckingCrossTabSession',
+      'isRetiringForAnotherTab',
+      'noteRefusedWhileRetiring',
     ]);
     authMock.sessionRecheckAfter401.and.returnValue(of(true));
     authMock.canActivateAsLoggedIn.and.returnValue(false);
@@ -203,6 +205,34 @@ describe('authErrorInterceptor', () => {
     const retry = httpMock.expectOne(assetsUrl);
     expect(retry.request.headers.has('X-Session-Token')).toBe(false);
     retry.flush({ results: [] });
+  });
+
+  it('while the page waits to reload for another tab, reads without the session', (done) => {
+    localStorage.setItem('sessionToken', 'new-token');
+    authMock.isRetiringForAnotherTab.and.returnValue(true);
+
+    http.get(assetsUrl).subscribe({
+      next: () => done(),
+    });
+
+    const req = httpMock.expectOne(assetsUrl);
+    expect(req.request.headers.has('X-Session-Token')).toBe(false);
+    req.flush({ results: [] });
+  });
+
+  it('while the page waits to reload for another tab, sends no change at all', (done) => {
+    localStorage.setItem('sessionToken', 'new-token');
+    authMock.isRetiringForAnotherTab.and.returnValue(true);
+
+    http.post(profileUrl, { name: 'x' }).subscribe({
+      error: (err: HttpErrorResponse) => {
+        expect(err.status).toBe(0);
+        expect(authMock.noteRefusedWhileRetiring).toHaveBeenCalledTimes(1);
+        done();
+      },
+    });
+
+    httpMock.expectNone(profileUrl);
   });
 
   it('on 401 to API profile with token and failed recheck while logged in, forces login', (done) => {
