@@ -129,7 +129,7 @@ const PANELS: Panel[] = [
       {
         title: 'S1',
         note: 'N1',
-        code: [comment('# cms.itqan.dev → account → API keys'), cmd('export FANAR_API_KEY=…')],
+        code: [comment('# fanar.itqan.dev → account → API keys'), cmd('export FANAR_API_KEY=…')],
       },
       {
         title: 'S2',
