@@ -219,6 +219,12 @@ export class AuthService {
   bootstrapOnce(): Promise<void> {
     this.hydrateProvisionalSession();
     const hadProvisional = this.hasProvisionalSession();
+    // The answer is about this token: once another tab has stored another (or none), it says
+    // nothing about the session now stored, and must neither publish nor clear anything.
+    const checkedToken = localStorage.getItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY);
+    const tokenStillChecked = (): boolean =>
+      localStorage.getItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY) === checkedToken;
+    let answered = true;
 
     return firstValueFrom(
       forkJoin({
@@ -235,7 +241,7 @@ export class AuthService {
         ),
       }).pipe(
         tap(({ auth, config }) => {
-          if (auth !== false) {
+          if (auth !== false && tokenStillChecked()) {
             this.authSnapshot.set(auth);
             this.syncUserFromSnapshot(auth);
             this.prevAuthForRedirect = auth;
@@ -254,7 +260,16 @@ export class AuthService {
           }
         }),
         switchMap(({ auth }) => {
-          if (auth === false || !this.isOauthReturnSessionEstablished(auth)) {
+          if (auth === false) {
+            // No answer (network down, server failing, timed out): the stored session and the
+            // login cached for it stay; a later request checks again.
+            answered = false;
+            return of(void 0);
+          }
+          if (!tokenStillChecked()) {
+            return of(void 0);
+          }
+          if (!this.isOauthReturnSessionEstablished(auth)) {
             if (hadProvisional) {
               this.invalidateClientAuthAndGoLogin({ sessionExpired: true });
             } else {
@@ -277,7 +292,9 @@ export class AuthService {
         }),
         tap(() => {
           sessionStorage.removeItem(CHECK_SESSION_FIRST_KEY);
-          this.provisionalSession.set(false);
+          if (answered) {
+            this.provisionalSession.set(false);
+          }
           this.bootstrapDone.set(true);
           this.redirectPrimed = true;
         }),
@@ -290,6 +307,10 @@ export class AuthService {
    * App session first (fast path when `localStorage` token exists); browser session with
    * credentials when app session is not established (split-host cookie-backed auth).
    */
+  /**
+   * The session for bootstrap: the app session, else the browser session; `false` when neither
+   * answered (network down, server failing).
+   */
   private resolveBootstrapSession(): Observable<AuthenticatedOrChallenge | false> {
     if (this.signedOutBeforeReload && !localStorage.getItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY)) {
       return of({
@@ -298,9 +319,11 @@ export class AuthService {
         meta: { is_authenticated: false },
       } as AuthenticationResponse);
     }
+    let appUnanswered = false;
     return this.headless.getAuth().pipe(
-      catchError(() => {
+      catchError((err: unknown) => {
         this.authBootstrapFailed.set(true);
+        appUnanswered = isUnanswered(err);
         return of(false as const);
       }),
       switchMap((appRes) => {
@@ -308,8 +331,15 @@ export class AuthService {
           return of(appRes);
         }
         return this.headless.getBrowserSession().pipe(
-          catchError((err) => this.observableHeadlessEnvelopeFromSessionHttpFailure(err)),
+          catchError((err: unknown) =>
+            appUnanswered && isUnanswered(err)
+              ? of(false as const)
+              : this.observableHeadlessEnvelopeFromSessionHttpFailure(err)
+          ),
           map((browserRes) => {
+            if (browserRes === false) {
+              return false as const;
+            }
             if (this.isOauthReturnSessionEstablished(browserRes)) {
               return browserRes;
             }
@@ -1225,6 +1255,11 @@ export class AuthService {
 }
 
 /** An allauth answer saying the session is gone (410). */
+/** A request that got no answer about the session: no response, or a failing server. */
+function isUnanswered(err: unknown): boolean {
+  return !(err instanceof HttpErrorResponse) || err.status === 0 || err.status >= 500;
+}
+
 function isSessionGone(msg: unknown): boolean {
   return (msg as { status?: unknown } | null)?.status === 410;
 }

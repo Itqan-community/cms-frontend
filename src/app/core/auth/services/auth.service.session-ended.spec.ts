@@ -328,6 +328,90 @@ describe('AuthService when a cached session has ended', () => {
     });
   });
 
+  describe('when the session check at startup gets no answer', () => {
+    it('keeps the stored session and the cached login, signing no tab out', async () => {
+      // Arrange — the network is down
+      const offline = (): Observable<never> =>
+        throwError(() => new HttpErrorResponse({ status: 0 }));
+      headless.getAuth.and.callFake(offline);
+      headless.getBrowserSession.and.callFake(offline);
+      const auth = TestBed.inject(AuthService);
+
+      // Act
+      await auth.bootstrapOnce();
+
+      // Assert
+      expect(localStorage.getItem('sessionToken')).toBe('old-token');
+      expect(auth.currentUser()?.id).toBe('4');
+      expect(auth.canActivateAsLoggedIn()).toBeTrue();
+      expect(message.warning).not.toHaveBeenCalled();
+    });
+
+    it('keeps them when the server fails (5xx)', async () => {
+      // Arrange
+      const failing = (): Observable<never> =>
+        throwError(() => new HttpErrorResponse({ status: 503 }));
+      headless.getAuth.and.callFake(failing);
+      headless.getBrowserSession.and.callFake(failing);
+      const auth = TestBed.inject(AuthService);
+
+      // Act
+      await auth.bootstrapOnce();
+
+      // Assert
+      expect(localStorage.getItem('sessionToken')).toBe('old-token');
+    });
+  });
+
+  describe('when another tab changes the session while the startup check runs', () => {
+    it('does not clear the token the other tab stored on an answer about the previous one', async () => {
+      // Arrange
+      const session = new Subject<never>();
+      headless.getAuth.and.returnValue(session);
+      const auth = TestBed.inject(AuthService);
+      const booted = auth.bootstrapOnce();
+
+      // Act — another tab stores its sign-in; then the previous token is found signed out
+      localStorage.setItem('sessionToken', 'new-token');
+      session.error(
+        new HttpErrorResponse({
+          status: 401,
+          error: { status: 401, data: { flows: [] }, meta: { is_authenticated: false } },
+        })
+      );
+      await booted;
+
+      // Assert
+      expect(localStorage.getItem('sessionToken')).toBe('new-token');
+    });
+
+    it('does not show an account for a token that is no longer stored', async () => {
+      // Arrange — no login cached in this tab
+      localStorage.removeItem('user');
+      const session = new Subject<AuthenticatedResponse>();
+      headless.getAuth.and.returnValue(session);
+      const auth = TestBed.inject(AuthService);
+      const booted = auth.bootstrapOnce();
+
+      // Act — another tab signs out; the answer for the removed token comes after
+      localStorage.removeItem('sessionToken');
+      session.next({
+        status: 200,
+        data: {
+          user: { id: 9, display: 'User 9', email: 'u9@example.com', has_usable_password: true },
+          methods: [],
+        },
+        meta: { is_authenticated: true },
+      } as unknown as AuthenticatedResponse);
+      session.complete();
+      await booted;
+
+      // Assert
+      expect(auth.currentUser()).toBeNull();
+      expect(auth.isLoggedIn()).toBeFalse();
+    });
+  });
+
   describe('when another tab changes the session', () => {
     let reloadPage: jasmine.Spy;
 
