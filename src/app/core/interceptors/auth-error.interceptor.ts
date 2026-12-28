@@ -60,6 +60,9 @@ export function authErrorInterceptor(
   // tab): the answer is about a session that is gone and must not change the new one. No
   // session stored is not a replacement: a recheck that found this one ended cleared it.
   const sentToken = req.headers.get('X-Session-Token');
+  // Sent with another tab's sign-in this tab is still checking: that check, not this request,
+  // decides whether the session holds.
+  const sentWhileChecking = authService.isCheckingCrossTabSession(sentToken);
   const sessionReplaced = (): boolean => {
     const current = tokenStore.getSessionToken();
     return sentToken !== null && current !== null && current !== sentToken;
@@ -95,6 +98,11 @@ export function authErrorInterceptor(
 
     // Stale token without an established login — clear and retry public reads only.
     if (!wasLoggedIn) {
+      if (sentWhileChecking || authService.isCheckingCrossTabSession(sentToken)) {
+        return isPublicAnonymousCmsRead(req.url, req.method)
+          ? retryWithoutSessionToken(req, next)
+          : throwError(() => err);
+      }
       return clearStaleAndMaybeRetry(err);
     }
 
