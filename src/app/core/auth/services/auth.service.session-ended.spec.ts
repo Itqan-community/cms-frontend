@@ -78,7 +78,11 @@ describe('AuthService when a cached session has ended', () => {
       'getConfig',
       'getSession',
       'getBrowserSession',
+      'deleteSession',
+      'deleteBrowserSession',
     ]);
+    headless.deleteSession.and.returnValue(of(null as never));
+    headless.deleteBrowserSession.and.returnValue(of(null as never));
     headless.getAuth.and.callFake(notSignedIn);
     headless.getSession.and.callFake(notSignedIn);
     headless.getBrowserSession.and.callFake(notSignedIn);
@@ -614,6 +618,22 @@ describe('AuthService when a cached session has ended', () => {
         expect(reloadPage).toHaveBeenCalledTimes(1);
         expect(localStorage.getItem('user')).toBeNull();
         expect(localStorage.getItem('sessionToken')).toBe('new-token');
+      });
+
+      it("reloads instead of signing out the other tab's session from a page waiting to reload", async () => {
+        // Arrange
+        const auth = TestBed.inject(AuthService);
+        await open('/account/profile');
+        tokenChangedInAnotherTab(auth, 'old-token', 'new-token');
+        reloadPage.calls.reset();
+
+        // Act — the visitor presses "Sign out" on the old page
+        await new Promise<void>((resolve) => auth.logout().subscribe({ complete: resolve }));
+
+        // Assert
+        expect(localStorage.getItem('sessionToken')).toBe('new-token');
+        expect(headless.deleteSession).not.toHaveBeenCalled();
+        expect(reloadPage).toHaveBeenCalledTimes(1);
       });
 
       it('still records a sign-out there heard while the page waits to reload', async () => {
