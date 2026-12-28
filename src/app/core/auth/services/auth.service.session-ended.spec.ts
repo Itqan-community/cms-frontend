@@ -473,6 +473,30 @@ describe('AuthService when a cached session has ended', () => {
         expect(message.info).not.toHaveBeenCalled();
       });
 
+      it('keeps and checks a newer sign-in stored before a sign-out there is heard', async () => {
+        // Arrange
+        localStorage.setItem('sessionToken', 'code-token');
+        const auth = TestBed.inject(AuthService);
+        await open('/for-publishers');
+        headless.getSession.and.returnValue(of(signedInAs(5)));
+
+        // Act — the other tab removed its token and stored a new one; the removal is heard now
+        localStorage.setItem('sessionToken', 'new-token');
+        (
+          auth as unknown as { handleCrossTabSessionTokenChange: (e: StorageEvent) => void }
+        ).handleCrossTabSessionTokenChange({
+          key: 'sessionToken',
+          storageArea: localStorage,
+          oldValue: 'code-token',
+          newValue: null,
+        } as StorageEvent);
+        await new Promise((r) => setTimeout(r));
+
+        // Assert
+        expect(localStorage.getItem('sessionToken')).toBe('new-token');
+        expect(auth.currentUser()?.id).toBe('5');
+      });
+
       it('adopts a sign-in there, however long its check takes', async () => {
         // Arrange
         const auth = TestBed.inject(AuthService);
