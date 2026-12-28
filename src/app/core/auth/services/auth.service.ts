@@ -377,8 +377,9 @@ export class AuthService {
 
   /**
    * Checks the session of a token another tab stored and adopts it, then loads its profile.
-   * An answer that comes after the token is gone (signed out again there) is dropped; a request
-   * that doesn't answer gives up after {@link AUTH_BOOTSTRAP_TIMEOUT_MS}.
+   * An answer that comes after the token is gone (signed out again there) is dropped. Whoever
+   * waits on the check (`done`) goes ahead after {@link AUTH_BOOTSTRAP_TIMEOUT_MS}; an answer
+   * that comes later still counts while its token is stored.
    */
   private adoptCrossTabSession(token: string): void {
     if (this.crossTabAdoption?.token === token) {
@@ -387,10 +388,17 @@ export class AuthService {
     let finished!: () => void;
     const adoption = { token, done: new Promise<void>((resolve) => (finished = resolve)) };
     this.crossTabAdoption = adoption;
+    const stopWaiting = (): void => {
+      clearTimeout(waitLimit);
+      if (this.crossTabAdoption === adoption) {
+        this.crossTabAdoption = null;
+      }
+      finished();
+    };
+    const waitLimit = setTimeout(stopWaiting, AUTH_BOOTSTRAP_TIMEOUT_MS);
     this.headless
       .getSession()
       .pipe(
-        timeout(AUTH_BOOTSTRAP_TIMEOUT_MS),
         filter(() => localStorage.getItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY) === token),
         tap((res) => {
           this.authSnapshot.set(res);
@@ -412,12 +420,7 @@ export class AuthService {
           );
         }),
         catchError(() => of(void 0)),
-        finalize(() => {
-          if (this.crossTabAdoption === adoption) {
-            this.crossTabAdoption = null;
-          }
-          finished();
-        })
+        finalize(stopWaiting)
       )
       .subscribe();
   }

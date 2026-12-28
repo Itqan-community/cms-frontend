@@ -464,6 +464,33 @@ describe('AuthService when a cached session has ended', () => {
       expect(reloadPage).toHaveBeenCalledTimes(1);
     });
 
+    it("still adopts another tab's sign-in whose check answers after a while", async () => {
+      // Arrange — this tab is not signed in
+      localStorage.removeItem('user');
+      localStorage.removeItem('sessionToken');
+      const auth = TestBed.inject(AuthService);
+      await open('/for-publishers');
+      const session = new Subject<AuthenticatedResponse>();
+      headless.getSession.and.returnValue(session);
+      jasmine.clock().install();
+      try {
+        localStorage.setItem('sessionToken', 'new-token');
+        tokenChangedInAnotherTab(auth, null, 'new-token');
+
+        // Act — the answer comes after the wait has ended
+        jasmine.clock().tick(15_001);
+        session.next(signedInAs(5));
+        session.complete();
+      } finally {
+        jasmine.clock().uninstall();
+      }
+      await new Promise((r) => setTimeout(r));
+
+      // Assert
+      expect(auth.currentUser()?.id).toBe('5');
+      expect(auth.isLoggedIn()).toBeTrue();
+    });
+
     it('ignores a profile that comes after another tab signed out of its account', async () => {
       // Arrange — another tab's sign-in is checked; its profile is on its way
       const auth = TestBed.inject(AuthService);
