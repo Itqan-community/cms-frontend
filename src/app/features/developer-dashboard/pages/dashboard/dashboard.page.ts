@@ -1,5 +1,5 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, DestroyRef, Injector, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -12,7 +12,7 @@ import {
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzSkeletonModule } from 'ng-zorro-antd/skeleton';
 import { NzTabsModule } from 'ng-zorro-antd/tabs';
-import { Subscription } from 'rxjs';
+import { Subscription, distinctUntilChanged, skip } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import {
   isSessionsEnvelope,
@@ -123,6 +123,8 @@ export class DeveloperDashboardPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private requests = new Subscription();
+  private securityRequests = new Subscription();
+  private readonly injector = inject(Injector);
 
   /** Publisher sites can't open /for-developers (publisherHostGuard); they link to the public site. */
   readonly onPublisherHost = signal(isPublisherHost());
@@ -135,6 +137,8 @@ export class DeveloperDashboardPage implements OnInit {
   readonly error = signal('');
   readonly data = signal<DeveloperDashboard | null>(null);
 
+  /** The signed-in account: another tab may replace it while this page stays open. */
+  readonly accountKey = computed(() => `${this.auth.currentUser()?.id ?? ''}`);
   readonly userName = computed(() => this.auth.currentUser()?.name?.trim() ?? '');
   readonly userEmail = computed(() => this.auth.currentUser()?.email?.trim() ?? '');
 
@@ -214,9 +218,24 @@ export class DeveloperDashboardPage implements OnInit {
     this.translate.onLangChange
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((event) => this.lang.set(event.lang));
-    this.destroyRef.onDestroy(() => this.requests.unsubscribe());
+    this.destroyRef.onDestroy(() => {
+      this.requests.unsubscribe();
+      this.securityRequests.unsubscribe();
+    });
     this.load();
     this.loadSecurityStatus();
+    // Another account took over this tab: drop everything shown for the previous one and reload.
+    // The template re-creates its account-scoped children (agents, usage) on the same key.
+    toObservable(this.accountKey, { injector: this.injector })
+      .pipe(skip(1), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.data.set(null);
+        this.twoFactor.set(null);
+        this.sessionCount.set(null);
+        this.agentsAvailable.set(true);
+        this.load();
+        this.loadSecurityStatus();
+      });
     this.route.queryParamMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((params) => this.tab.set(params.get('tab') === 'stats' ? 'stats' : 'overview'));
@@ -255,27 +274,27 @@ export class DeveloperDashboardPage implements OnInit {
    * toast, and none is shown here.
    */
   private loadSecurityStatus(): void {
+    this.securityRequests.unsubscribe();
+    this.securityRequests = new Subscription();
     const headless = this.auth.headlessAuth;
-    headless
-      .listAuthenticators()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
+    this.securityRequests.add(
+      headless.listAuthenticators().subscribe({
         next: (res) => {
           const list = res.data ?? [];
           const passkeys = list.filter((a) => a.type === 'webauthn').length;
           this.twoFactor.set({ on: passkeys > 0 || list.some((a) => a.type === 'totp'), passkeys });
         },
         error: () => this.twoFactor.set(null),
-      });
-    headless
-      .getSessions()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
+      })
+    );
+    this.securityRequests.add(
+      headless.getSessions().subscribe({
         // A response the parser can't read is unknown, not "0 devices".
         next: (raw) =>
           this.sessionCount.set(isSessionsEnvelope(raw) ? parseSessionsEnvelope(raw).length : null),
         error: () => this.sessionCount.set(null),
-      });
+      })
+    );
   }
 
   load(): void {

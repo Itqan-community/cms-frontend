@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
@@ -48,6 +48,7 @@ describe('DeveloperDashboardPage', () => {
   let breakdown: jasmine.Spy;
   let queryParams: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let listAuthenticators: jasmine.Spy;
+  let currentUser: WritableSignal<{ id: string; name: string; email: string }>;
   let getSessions: jasmine.Spy;
   let logout: jasmine.Spy;
   let listConnections: jasmine.Spy;
@@ -105,6 +106,7 @@ describe('DeveloperDashboardPage', () => {
       })
     );
 
+    currentUser = signal({ id: 'u1', name: 'Abdullah', email: 'abdullah@example.com' });
     listAuthenticators = jasmine
       .createSpy('listAuthenticators')
       .and.returnValue(of({ status: 200, data: [] }));
@@ -130,7 +132,7 @@ describe('DeveloperDashboardPage', () => {
         {
           provide: AuthService,
           useValue: {
-            currentUser: signal({ name: 'Abdullah', email: 'abdullah@example.com' }),
+            currentUser,
             headlessAuth: { listAuthenticators, getSessions },
             logout,
           },
@@ -140,6 +142,24 @@ describe('DeveloperDashboardPage', () => {
       ],
     }).compileComponents();
     TestBed.inject(TranslateService).use('en');
+  });
+
+  it('reloads everything for the new account when another tab signs in as someone else', () => {
+    render(emptyDashboard());
+    listAuthenticators.and.returnValue(of({ status: 200, data: [{ type: 'totp' }] }));
+    dashboard.and.returnValue(
+      of({ ...emptyDashboard(), counts: { ...emptyDashboard().counts, active_keys: 4 } })
+    );
+
+    currentUser.set({ id: 'u2', name: 'Maryam', email: 'maryam@example.com' });
+    fixture.detectChanges();
+
+    expect(dashboard).toHaveBeenCalledTimes(2);
+    expect(listAuthenticators).toHaveBeenCalledTimes(2);
+    expect(getSessions).toHaveBeenCalledTimes(2);
+    expect(listConnections).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance.twoFactor()?.on).toBeTrue();
+    expect(fixture.componentInstance.data()?.counts.active_keys).toBe(4);
   });
 
   it('shows the full developer usage report on the Statistics tab', () => {
