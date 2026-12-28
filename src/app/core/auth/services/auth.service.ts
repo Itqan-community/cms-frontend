@@ -226,6 +226,7 @@ export class AuthService {
     const tokenStillChecked = (): boolean =>
       checkedTokens.has(localStorage.getItem(ALLAUTH_SESSION_TOKEN_STORAGE_KEY));
     let answered = true;
+    let checked = false;
 
     return firstValueFrom(
       forkJoin({
@@ -274,6 +275,7 @@ export class AuthService {
           if (!tokenStillChecked()) {
             return of(void 0);
           }
+          checked = true;
           if (!this.isOauthReturnSessionEstablished(auth)) {
             if (hadProvisional) {
               this.invalidateClientAuthAndGoLogin({ sessionExpired: true });
@@ -299,7 +301,10 @@ export class AuthService {
           );
         }),
         tap(() => {
-          sessionStorage.removeItem(CHECK_SESSION_FIRST_KEY);
+          // Checked with the server: a cached login may stand in again on a later load.
+          if (checked) {
+            sessionStorage.removeItem(CHECK_SESSION_FIRST_KEY);
+          }
           if (answered) {
             this.provisionalSession.set(false);
           }
