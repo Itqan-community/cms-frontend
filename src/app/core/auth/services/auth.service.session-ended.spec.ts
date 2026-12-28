@@ -590,6 +590,20 @@ describe('AuthService when a cached session has ended', () => {
         expect(headless.getSession).not.toHaveBeenCalled();
       });
 
+      it('still records a sign-out there heard while the page waits to reload', async () => {
+        // Arrange — the session was replaced; the reload is pending
+        const auth = TestBed.inject(AuthService);
+        await open('/account/profile');
+        tokenChangedInAnotherTab(auth, 'old-token', 'new-token');
+
+        // Act — then signed out there
+        tokenChangedInAnotherTab(auth, 'new-token', null);
+
+        // Assert — the reloaded page will say so and stay signed out
+        expect(sessionStorage.getItem('auth.signedOutInAnotherTab')).toBe('1');
+        expect(reloadPage).toHaveBeenCalledTimes(1);
+      });
+
       it('clears nothing, and redirects nowhere, while the page waits to reload', async () => {
         // Arrange
         const auth = TestBed.inject(AuthService);
@@ -811,9 +825,12 @@ describe('AuthService when a cached session has ended', () => {
         // Act
         const auth = TestBed.inject(AuthService);
         await auth.bootstrapOnce();
+        await open('/for-publishers');
 
-        // Assert
+        // Assert — signed in again there, so no "signed out" either
         expect(auth.currentUser()?.id).toBe('5');
+        expect(message.info).not.toHaveBeenCalled();
+        expect(sessionStorage.getItem('auth.signedOutInAnotherTab')).toBeNull();
       });
 
       it('says so once on a public page, which stays', async () => {

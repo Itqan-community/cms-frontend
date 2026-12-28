@@ -375,7 +375,15 @@ export class AuthService {
     if (event.storageArea !== localStorage || event.key !== ALLAUTH_SESSION_TOKEN_STORAGE_KEY) {
       return;
     }
-    if (this.loggingOut || this.reloadRequested || event.oldValue === event.newValue) {
+    if (this.reloadRequested) {
+      // The reload is pending; a sign-out there since still holds for the reloaded page.
+      if (!event.newValue) {
+        sessionStorage.setItem(SIGNED_OUT_IN_ANOTHER_TAB_KEY, '1');
+        this.tokenStore.suppressSessionCookieFallback();
+      }
+      return;
+    }
+    if (this.loggingOut || event.oldValue === event.newValue) {
       return;
     }
     if (this.canActivateAsLoggedIn() || this.currentUser()) {
