@@ -225,16 +225,23 @@ export class DeveloperDashboardPage implements OnInit {
     this.load();
     this.loadSecurityStatus();
     // Another account took over this tab: drop everything shown for the previous one and reload.
-    // The template re-creates its account-scoped children (agents, usage) on the same key.
+    // The template re-creates its account-scoped children (agents, usage) on the same key. No
+    // account (a sign-out still finishing) only drops it: there is no one to load for.
     toObservable(this.accountKey, { injector: this.injector })
       .pipe(skip(1), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
+      .subscribe((account) => {
+        this.requests.unsubscribe();
+        this.securityRequests.unsubscribe();
         this.data.set(null);
+        this.error.set('');
+        this.loading.set(false);
         this.twoFactor.set(null);
         this.sessionCount.set(null);
         this.agentsAvailable.set(true);
-        this.load();
-        this.loadSecurityStatus();
+        if (account) {
+          this.load();
+          this.loadSecurityStatus();
+        }
       });
     this.route.queryParamMap
       .pipe(takeUntilDestroyed(this.destroyRef))
