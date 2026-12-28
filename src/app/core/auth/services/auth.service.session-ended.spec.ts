@@ -440,28 +440,56 @@ describe('AuthService when a cached session has ended', () => {
       expect(message.info).toHaveBeenCalledOnceWith('AUTH.SIGNED_OUT_IN_ANOTHER_TAB');
     });
 
-    it("gives up on the new account's profile after a while", async () => {
+    it('reloads for a different account without waiting for its profile', async () => {
       // Arrange
       const auth = TestBed.inject(AuthService);
       await open('/account/profile');
       headless.getSession.and.returnValue(of(signedInAs(5)));
       (TestBed.inject(HttpClient) as jasmine.SpyObj<HttpClient>).get.and.returnValue(NEVER);
-      jasmine.clock().install();
-      try {
-        localStorage.setItem('sessionToken', 'new-token');
-        signOutInAnotherTab(auth);
-        jasmine.clock().tick(10);
-        expect(reloadPage).not.toHaveBeenCalled();
 
-        // Act
-        jasmine.clock().tick(15_001);
-      } finally {
-        jasmine.clock().uninstall();
-      }
+      // Act
+      localStorage.setItem('sessionToken', 'new-token');
+      signOutInAnotherTab(auth);
       await new Promise((r) => setTimeout(r));
 
-      // Assert — the account change is handled without the profile
+      // Assert
       expect(reloadPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('reloads for a different account signed in after the sign-out was dealt with', async () => {
+      // Arrange — the sign-out has been announced; the public page stays
+      const auth = TestBed.inject(AuthService);
+      await open('/for-publishers');
+      signOutInAnotherTab(auth);
+      await new Promise((r) => setTimeout(r));
+      headless.getSession.and.returnValue(of(signedInAs(5)));
+
+      // Act — another tab signs in as someone else
+      localStorage.setItem('sessionToken', 'new-token');
+      tokenChangedInAnotherTab(auth, null, 'new-token');
+      await new Promise((r) => setTimeout(r));
+
+      // Assert
+      expect(auth.currentUser()?.id).toBe('5');
+      expect(reloadPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the page for the same account signed in again after the sign-out was dealt with', async () => {
+      // Arrange
+      const auth = TestBed.inject(AuthService);
+      await open('/for-publishers');
+      signOutInAnotherTab(auth);
+      await new Promise((r) => setTimeout(r));
+      headless.getSession.and.returnValue(of(signedInAs(4)));
+
+      // Act
+      localStorage.setItem('sessionToken', 'new-token');
+      tokenChangedInAnotherTab(auth, null, 'new-token');
+      await new Promise((r) => setTimeout(r));
+
+      // Assert
+      expect(auth.currentUser()?.id).toBe('4');
+      expect(reloadPage).not.toHaveBeenCalled();
     });
 
     it("still adopts another tab's sign-in whose check answers after a while", async () => {
