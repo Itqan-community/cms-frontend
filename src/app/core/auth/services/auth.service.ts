@@ -668,13 +668,16 @@ export class AuthService {
    * Signs out and opens the login page. With `next` (an in-app path), the next sign-in returns
    * there, e.g. to the consent request the user was looking at with the wrong account.
    * With `landing`, opens that page instead of the login page, but only if the user is still on
-   * the page they signed out from: one they moved to meanwhile is left alone.
+   * the page they signed out from (its query may change, as a tab switch does): one they moved
+   * to meanwhile is left alone.
    */
   logout(next?: string, landing?: string): Observable<void> {
-    const startUrl = this.router.url;
+    // The page, not its query: switching tabs inside it (`?tab=`) is still being on it.
+    const pathOf = (url: string) => url.split(/[?#]/)[0];
+    const startPath = pathOf(this.router.url);
     const toLogin = () => {
       if (landing) {
-        return this.router.url === startUrl
+        return pathOf(this.router.url) === startPath
           ? this.router.navigate([landing])
           : Promise.resolve(false);
       }

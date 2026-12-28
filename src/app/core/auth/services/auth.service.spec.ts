@@ -697,6 +697,18 @@ describe('AuthService (app / headless)', () => {
     expect(routerMock.navigate).not.toHaveBeenCalled();
   });
 
+  it('logout with a landing page still opens it after a tab switch on the same page', () => {
+    const deleted = new Subject<{ status: number }>();
+    headless.deleteSession.and.returnValue(deleted);
+    headless.deleteBrowserSession.and.returnValue(of({ status: 200 }));
+    routerMock.url = '/developer';
+    service.logout(undefined, '/account/password/reset').subscribe();
+    routerMock.url = '/developer?tab=stats';
+    deleted.next({ status: 200 });
+    deleted.complete();
+    expect(routerMock.navigate).toHaveBeenCalledWith(['/account/password/reset']);
+  });
+
   it('startGoogleOAuth with login clears stale auth state and browser session before redirect', async () => {
     tokenStore.setSessionToken('stale-token');
     localStorage.setItem('headless_access_token', 'stale-access');
