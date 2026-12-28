@@ -422,6 +422,11 @@ export class AuthService {
       .subscribe();
   }
 
+  /** Whether `token` is another tab's sign-in this tab is checking. */
+  isCheckingCrossTabSession(token: string | null): boolean {
+    return token !== null && this.crossTabAdoption?.token === token;
+  }
+
   /** Reloads the page, dropping everything loaded for the account it showed. */
   private reloadPage(): void {
     window.location.reload();
