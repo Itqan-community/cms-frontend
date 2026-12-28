@@ -373,6 +373,23 @@ describe('AuthService when a cached session has ended', () => {
       // Assert
       expect(localStorage.getItem('sessionToken')).toBe('old-token');
     });
+
+    it('still checks with the server first on the next load after a reload for another tab', async () => {
+      // Arrange
+      sessionStorage.setItem('auth.checkSessionFirst', '1');
+      const offline = (): Observable<never> =>
+        throwError(() => new HttpErrorResponse({ status: 0 }));
+      headless.getAuth.and.callFake(offline);
+      headless.getBrowserSession.and.callFake(offline);
+      const auth = TestBed.inject(AuthService);
+
+      // Act
+      await auth.bootstrapOnce();
+
+      // Assert — the cached account is still not trusted
+      expect(sessionStorage.getItem('auth.checkSessionFirst')).toBe('1');
+      expect(auth.currentUser()).toBeNull();
+    });
   });
 
   describe('when another tab changes the session while the startup check runs', () => {
