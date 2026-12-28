@@ -68,7 +68,9 @@ User Browser
    the lang switch reloads the page, so a switch is saved on the next profile load.
    Invalid session with provisional cache → clear; login + SESSION_EXPIRED only when the page needs
    a login (a route behind authGuard, judged once a loading page has landed), public pages stay
-   signed out. `storage` event syncs login/logout across tabs.
+   signed out. No answer at all (network down, 5xx, timeout) → keep the token and cached login.
+   An answer about a token another tab has replaced or removed meanwhile → ignored.
+   `storage` event syncs login/logout across tabs.
 4. Public routes never wait; authGuard / portalAccessGuard / permissionGuard wait on authReady.
 5. Login: POST /auth/login -> session_token (+ optional JWTs). Interceptor attaches X-Session-Token
    (localStorage first; else readable `sessionid` cookie). Exception: omit on anonymous WebAuthn signup.
@@ -83,10 +85,13 @@ User Browser
    No session token sent → the error as it came, nothing cleared or retried. A stale token while
    logged out → clearStaleClientSession (+ retry public CMS GETs without token).
    A 410 (session gone) while signed in follows the same page rule, not the bus's `/gallery`
-   redirect. Another tab changing or removing the token reloads a signed-in tab at once; after a
-   sign-out there, the reloaded tab says "signed out in another tab" (sessionStorage flag) and goes
-   to login (with `next`) only from a page that needs one. A tab that wasn't signed in checks a
-   token another tab stored and adopts its session.
+   redirect. Another tab changing or removing the token reloads a signed-in tab (once navigation
+   lands). Until then the page acts as no one: it clears nothing, reads without the session and
+   refuses changes ("reload to continue"). The reloaded tab trusts no cached login until the server
+   answers (`auth.checkSessionFirst`); after a sign-out there it stays signed out (no browser-session
+   cookie), says "signed out in another tab" (`auth.signedOutInAnotherTab`) and goes to login (with
+   `next`) only from a page that needs one. A tab that wasn't signed in checks a token another tab
+   stored and adopts its session.
 7. OAuth: OauthCallback runs bootstrapSessionAfterOAuthRedirect (browser session then app session).
 ```
 
