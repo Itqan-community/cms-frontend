@@ -27,6 +27,18 @@ const notSignedIn = (): Observable<never> =>
 /** Holds a navigation to `/slow` until the test lets it through. */
 let slowGate: Subject<boolean>;
 const slowGuard: CanActivateFn = () => slowGate;
+
+/** allauth's answer for a signed-in session of user `id` (the cached user is 4). */
+function signedInAt(id: number): AuthenticatedResponse {
+  return {
+    status: 200,
+    data: {
+      user: { id, display: `User ${id}`, email: `u${id}@example.com`, has_usable_password: true },
+      methods: [],
+    },
+    meta: { is_authenticated: true },
+  } as unknown as AuthenticatedResponse;
+}
 const editorGuard: CanDeactivateFn<unknown> = () => editorLetsGo;
 
 /** Whether `/editor` lets the visitor leave, like an editor holding edits it can't save. */
@@ -364,6 +376,46 @@ describe('AuthService when a cached session has ended', () => {
   });
 
   describe('when another tab changes the session while the startup check runs', () => {
+    it('does not apply a profile that comes after the token changed', async () => {
+      // Arrange
+      headless.getAuth.and.returnValue(of(signedInAt(4)));
+      const profile = new Subject<unknown>();
+      (TestBed.inject(HttpClient) as jasmine.SpyObj<HttpClient>).get.and.returnValue(profile);
+      const auth = TestBed.inject(AuthService);
+      const booted = auth.bootstrapOnce();
+      await new Promise((r) => setTimeout(r));
+
+      // Act — another tab stores its sign-in while the profile loads
+      localStorage.setItem('sessionToken', 'new-token');
+      profile.next({ id: '4', name: 'From profile', email: 'c@example.com', permissions: [] });
+      profile.complete();
+      await booted;
+
+      // Assert
+      expect(auth.currentUser()?.name).not.toBe('From profile');
+    });
+
+    it('goes on with a token the answer itself stored', async () => {
+      // Arrange — the answer hands out a new token, stored as it arrives
+      headless.getAuth.and.callFake(() => {
+        localStorage.setItem('sessionToken', 'rotated-token');
+        return of({
+          ...signedInAt(4),
+          meta: { is_authenticated: true, session_token: 'rotated-token' },
+        } as unknown as AuthenticatedResponse);
+      });
+      (TestBed.inject(HttpClient) as jasmine.SpyObj<HttpClient>).get.and.returnValue(
+        of({ id: '4', name: 'From profile', email: 'c@example.com', permissions: [] })
+      );
+      const auth = TestBed.inject(AuthService);
+
+      // Act
+      await auth.bootstrapOnce();
+
+      // Assert
+      expect(auth.currentUser()?.name).toBe('From profile');
+    });
+
     it('does not clear the token the other tab stored on an answer about the previous one', async () => {
       // Arrange
       const session = new Subject<never>();
