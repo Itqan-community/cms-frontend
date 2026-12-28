@@ -111,7 +111,16 @@ const CATEGORIES = [
   'search',
   'program',
 ];
-const CHANNELS = ['gallery', 'cli', 'app_identified', 'web', 'app_unidentified', 'script', 'other'];
+const CHANNELS = [
+  'gallery',
+  'cli',
+  'app_identified',
+  'web',
+  'app_unidentified',
+  'publisher_site',
+  'script',
+  'other',
+];
 const PLATFORMS = ['android', 'ios', 'web', 'desktop', 'server', 'unknown'];
 const DAY_KEYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 
