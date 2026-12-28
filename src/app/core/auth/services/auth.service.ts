@@ -976,6 +976,12 @@ export class AuthService {
    * to meanwhile is left alone.
    */
   logout(next?: string, landing?: string): Observable<void> {
+    // A page giving way to another tab's session has no session of its own to end: the one
+    // stored is the other tab's. Reloading shows it, and it can be signed out of from there.
+    if (this.reloadRequested) {
+      this.reloadPage();
+      return of(void 0);
+    }
     // The page, not its query: switching tabs inside it (`?tab=`) is still being on it.
     const pathOf = (url: string) => url.split(/[?#]/)[0];
     const startPath = pathOf(this.router.url);
