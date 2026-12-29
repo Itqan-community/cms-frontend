@@ -417,6 +417,34 @@ describe('AuthService when a cached session has ended', () => {
       expect(auth.currentUser()?.name).not.toBe('From profile');
     });
 
+    it("keeps the note to check the other tab's session first when the profile comes after it", async () => {
+      // Arrange
+      spyOn(AuthService.prototype as unknown as { reloadPage: () => void }, 'reloadPage');
+      headless.getAuth.and.returnValue(of(signedInAt(4)));
+      const profile = new Subject<unknown>();
+      (TestBed.inject(HttpClient) as jasmine.SpyObj<HttpClient>).get.and.returnValue(profile);
+      const auth = TestBed.inject(AuthService);
+      const booted = auth.bootstrapOnce();
+      await new Promise((r) => setTimeout(r));
+
+      // Act — another tab signs in while the profile loads; this page gets ready to reload
+      localStorage.setItem('sessionToken', 'new-token');
+      (
+        auth as unknown as { handleCrossTabSessionTokenChange: (e: StorageEvent) => void }
+      ).handleCrossTabSessionTokenChange({
+        key: 'sessionToken',
+        storageArea: localStorage,
+        oldValue: 'old-token',
+        newValue: 'new-token',
+      } as StorageEvent);
+      profile.next({ id: '4', name: 'From profile', email: 'c@example.com', permissions: [] });
+      profile.complete();
+      await booted;
+
+      // Assert — the reloaded page checks the new session before trusting a saved account
+      expect(sessionStorage.getItem('auth.checkSessionFirst')).toBe('1');
+    });
+
     it('goes on with a token the answer itself stored', async () => {
       // Arrange — the answer hands out a new token, stored as it arrives
       headless.getAuth.and.callFake(() => {
