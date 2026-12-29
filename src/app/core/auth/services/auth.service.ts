@@ -301,8 +301,9 @@ export class AuthService {
           );
         }),
         tap(() => {
-          // Checked with the server: a cached login may stand in again on a later load.
-          if (checked) {
+          // Checked with the server: a cached login may stand in again on a later load. Not when
+          // another tab's session came in since: that one is still to be checked.
+          if (checked && tokenStillChecked() && !this.reloadRequested) {
             dropSessionFlag(CHECK_SESSION_FIRST_KEY);
           }
           if (answered) {
