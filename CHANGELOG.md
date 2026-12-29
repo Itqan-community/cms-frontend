@@ -1171,7 +1171,8 @@ Release 2.16.0.
 - fix(account): keep an unsent report reply when the page is left and reopened
 - feat(account): show the quran-pm install command on approved access rows
 - fix(account): open the reset form after signing out only if the user stayed on the dashboard
-- fix(account): render dashboard tabs independently of the overview call; finish sign-out after leaving; unknown sessions state; clearer 2FA hint
+- fix(account): render dashboard tabs independently of the overview call; finish sign-out after
+  leaving; unknown sessions state; clearer 2FA hint
 - fix(account): focus the reply box once enabled; keep an unsent reply draft per report
 - fix(usage): empty state from the shown rows; keep the privacy floor in the hour-of-week tooltip
 - style(account): line the password action up with the other security actions
@@ -1183,7 +1184,8 @@ Release 2.16.0.
 - feat(usage): show developers how, where and on which assets their apps are used
 - feat(account): move the dashboard's statistics into their own tab
 - fix(account): flush render hooks in the get-asset scroll spec
-- fix(account): cancel stale usage requests on retry and link the CLI step to the public site on publisher hosts
+- fix(account): cancel stale usage requests on retry and link the CLI step to the public site on
+  publisher hosts
 - fix(account): lock the report reply box while sending
 - fix(account): scroll to the get-asset fragment once the asset has rendered
 - fix(account): rejected access links to the asset as "View asset", not "Request again"
@@ -1219,17 +1221,21 @@ Release 2.16.0.
 - fix(account): match the developer API's status values
 - feat(account): add the developer dashboard data service
 - fix(auth): keep and check a newer token when another tab's sign-out is heard late
-- fix(auth): drop the account at once and reload once navigation lands when another tab changes the session
+- fix(auth): drop the account at once and reload once navigation lands when another tab changes the
+  session
 - fix(auth): reload a signed-in tab at once when another tab changes or removes its session
-- fix(auth): reload for a different account as soon as its session is adopted, also after the sign-out was dealt with
+- fix(auth): reload for a different account as soon as its session is adopted, also after the
+  sign-out was dealt with
 - fix(auth): still adopt another tab's sign-in whose check answers after the wait ends
 - fix(auth): leave a session another tab signed in with to its check when a CMS request is refused
-- fix(auth): share the login redirect and message between a cross-tab sign-out and a session reported ended
+- fix(auth): share the login redirect and message between a cross-tab sign-out and a session
+  reported ended
 - fix(auth): drop a cross-tab profile that comes after its token is gone
 - fix(auth): give up on a cross-tab profile request that does not answer
 - fix(auth): end this tab's account at once when another tab replaces its token
 - fix(auth): reload the page when another tab signs in to a different account
-- fix(auth): end this tab's account at once on another tab's sign-out and check any newer sign-in before deciding
+- fix(auth): end this tab's account at once on another tab's sign-out and check any newer sign-in
+  before deciding
 - fix(auth): wait for another tab's sign-in to be checked before announcing its sign-out
 - fix(auth): keep a newer sign-in when a sign-out from another tab is heard late
 - fix(auth): log a login page that fails to open instead of leaving the error unhandled
