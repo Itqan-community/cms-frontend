@@ -117,6 +117,7 @@ describe('AuthService when a cached session has ended', () => {
           // A public page held by a guard that isn't a login check.
           { path: 'slow-public', canActivate: [slowGuard], component: BlankComponent },
           { path: 'account/login', component: BlankComponent },
+          { path: 'account/logout', component: BlankComponent },
         ]),
         { provide: HeadlessAuthApiService, useValue: headless },
         { provide: HttpClient, useValue: jasmine.createSpyObj('HttpClient', ['get']) },
@@ -634,6 +635,22 @@ describe('AuthService when a cached session has ended', () => {
         expect(localStorage.getItem('sessionToken')).toBe('new-token');
         expect(headless.deleteSession).not.toHaveBeenCalled();
         expect(reloadPage).toHaveBeenCalledTimes(1);
+      });
+
+      it('reloads away from the sign-out page, so the reload does not sign out the other tab', async () => {
+        // Arrange — this tab is on the sign-out page when the other tab signs in
+        const auth = TestBed.inject(AuthService);
+        await open('/account/profile');
+        tokenChangedInAnotherTab(auth, 'old-token', 'new-token');
+        reloadPage.calls.reset();
+        await open('/account/logout');
+
+        // Act — the sign-out page starts its sign-out
+        await new Promise<void>((resolve) => auth.logout().subscribe({ complete: resolve }));
+
+        // Assert — the reloaded page is not the sign-out page
+        expect(reloadPage).toHaveBeenCalledOnceWith('/gallery');
+        expect(localStorage.getItem('sessionToken')).toBe('new-token');
       });
 
       it('still records a sign-out there heard while the page waits to reload', async () => {
