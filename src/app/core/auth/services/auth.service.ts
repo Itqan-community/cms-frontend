@@ -1175,6 +1175,12 @@ export class AuthService {
     callbackUrl: string,
     process: 'login' | 'connect'
   ): Promise<{ kind: 'redirecting' } | { kind: 'error'; message: string }> {
+    // A page giving way to another tab's session clears nothing of it: it reloads, and the
+    // provider sign-in can start again from there.
+    if (this.reloadRequested) {
+      this.reloadForAnotherTab();
+      return { kind: 'redirecting' };
+    }
     if (process === 'login') {
       this.tokenStore.blockSessionCookieFallback();
       this.tokenStore.clear();
