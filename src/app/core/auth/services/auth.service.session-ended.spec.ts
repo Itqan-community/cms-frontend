@@ -681,6 +681,23 @@ describe('AuthService when a cached session has ended', () => {
         expect(localStorage.getItem('sessionToken')).toBe('new-token');
       });
 
+      it("reloads instead of starting a provider sign-in that would clear the other tab's session", async () => {
+        // Arrange
+        const auth = TestBed.inject(AuthService);
+        await open('/account/profile');
+        tokenChangedInAnotherTab(auth, 'old-token', 'new-token');
+        reloadPage.calls.reset();
+
+        // Act — the visitor presses "Sign in with Google" on the old page
+        const result = await auth.startGoogleOAuth('/account/profile');
+
+        // Assert
+        expect(result.kind).toBe('redirecting');
+        expect(localStorage.getItem('sessionToken')).toBe('new-token');
+        expect(headless.deleteBrowserSession).not.toHaveBeenCalled();
+        expect(reloadPage).toHaveBeenCalledTimes(1);
+      });
+
       it('still records a sign-out there heard while the page waits to reload', async () => {
         // Arrange — the session was replaced; the reload is pending
         const auth = TestBed.inject(AuthService);
