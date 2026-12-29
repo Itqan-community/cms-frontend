@@ -1268,6 +1268,38 @@ Release 2.16.0.
 
 ---
 
+## [2.17.0] - 2026-12-29
+
+Release 2.17.0.
+
+## Changes
+
+- style(changelog): wrap the long 2.16.0 entries so prettier --check passes
+- feat(usage): show publisher sites as a channel
+- fix(seo): let search engines crawl the Cloudflare production site
+- fix(deploy): use the real Cloudflare Pages staging address
+- docs: record the hosts, OAuth callbacks and passkey setup
+- feat(brand): default staging links to staging.fanar.itqan.dev
+- feat(brand): show fanar.itqan.dev on the landing pages
+- feat(auth): let cms.itqan.dev passkeys work on the Fanar hosts
+- feat(brand): make fanar.itqan.dev the canonical site URL
+- fix(auth): provider sign-in on a page giving way to another tab's session reloads it instead of clearing that session
+- fix(auth): startup keeps the check-first note when another tab's session came in while it ran
+- fix(auth): a sign-out page giving way to another tab's session reloads onto the gallery, not itself
+- fix(auth): signing out from a page giving way to another tab's session reloads it instead of ending that session
+- fix(auth): a page giving way to another tab's session retries public reads without it too
+- fix(auth): drop the account and reload even when this tab cannot write its sessionStorage notes
+- fix(auth): a sign-out in another tab heard while the page waits to reload still holds after it
+- fix(auth): keep checking with the server first until a startup check has answered
+- fix(auth): startup applies a profile, and goes on, only for the token it checked or one its answer handed out
+- docs: describe the cross-tab reload and startup session rules
+- fix(auth): startup clears only a session the server says is signed out, and only while it is still stored
+- fix(auth): a sign-out in another tab holds through the reload, browser session cookie or not
+- fix(auth): a page reloaded for another tab's session trusts no saved account until the server answers
+- fix(auth): a page giving way to another tab's session clears nothing and sends nothing as it
+
+---
+
 ## [Unreleased]
 
 ### Added
