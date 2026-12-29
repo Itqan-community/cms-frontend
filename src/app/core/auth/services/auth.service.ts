@@ -393,7 +393,7 @@ export class AuthService {
       this.provisionalSession.set(false);
       this.authSnapshot.set(undefined);
       this.prevAuthForRedirect = undefined;
-      this.afterNavigationSettles(() => this.reloadPage());
+      this.afterNavigationSettles(() => this.reloadForAnotherTab());
       if (!event.newValue) {
         writeSessionFlag(SIGNED_OUT_IN_ANOTHER_TAB_KEY);
         // Signed out there: no browser session cookie brings the account back here.
@@ -507,9 +507,26 @@ export class AuthService {
     });
   }
 
-  /** Reloads the page, dropping everything loaded for the account it showed. */
-  private reloadPage(): void {
-    window.location.reload();
+  /**
+   * Reloads for another tab's session. Not onto the sign-out page: opened again, it would sign
+   * that session out without the visitor having seen it.
+   */
+  private reloadForAnotherTab(): void {
+    const onSignOutPage = this.router.url.split(/[?#]/)[0] === '/account/logout';
+    if (onSignOutPage) {
+      this.reloadPage(ALLAUTH_LOGOUT_REDIRECT_URL);
+    } else {
+      this.reloadPage();
+    }
+  }
+
+  /** Reloads the page (or loads `url`), dropping everything loaded for the account it showed. */
+  private reloadPage(url?: string): void {
+    if (url) {
+      window.location.replace(url);
+    } else {
+      window.location.reload();
+    }
   }
 
   /** Restore last-good user from localStorage when a session token still exists. */
@@ -979,7 +996,7 @@ export class AuthService {
     // A page giving way to another tab's session has no session of its own to end: the one
     // stored is the other tab's. Reloading shows it, and it can be signed out of from there.
     if (this.reloadRequested) {
-      this.reloadPage();
+      this.reloadForAnotherTab();
       return of(void 0);
     }
     // The page, not its query: switching tabs inside it (`?tab=`) is still being on it.
