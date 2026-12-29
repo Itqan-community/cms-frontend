@@ -1156,6 +1156,112 @@ Release 2.15.0.
 
 ---
 
+## [2.16.0] - 2026-12-29
+
+Release 2.16.0.
+
+## Changes
+
+- fix(auth): open the reset form after a sign-out even if the page's tab changed meanwhile
+- fix(account): clear the access and reports lists when another account takes over the tab
+- fix(account): do not reload the dashboard while a sign-out is finishing
+- fix(account): reload the dashboard for the new account when another tab signs in
+- fix(account): reload a report for the new account when another tab signs in
+- fix(account): clear the sending account's draft when its reply is confirmed
+- fix(account): keep an unsent report reply when the page is left and reopened
+- feat(account): show the quran-pm install command on approved access rows
+- fix(account): open the reset form after signing out only if the user stayed on the dashboard
+- fix(account): render dashboard tabs independently of the overview call; finish sign-out after leaving; unknown sessions state; clearer 2FA hint
+- fix(account): focus the reply box once enabled; keep an unsent reply draft per report
+- fix(usage): empty state from the shown rows; keep the privacy floor in the hour-of-week tooltip
+- style(account): line the password action up with the other security actions
+- style(account): tighten the dashboard's key rows and security actions
+- fix(account): leave sign-in methods and emails off the dashboard, as on the profile page
+- feat(account): organize the dashboard overview into clear sections
+- fix(usage): show developers which assets their apps use
+- feat(account): put the full usage report in the dashboard's Statistics tab
+- feat(usage): show developers how, where and on which assets their apps are used
+- feat(account): move the dashboard's statistics into their own tab
+- fix(account): flush render hooks in the get-asset scroll spec
+- fix(account): cancel stale usage requests on retry and link the CLI step to the public site on publisher hosts
+- fix(account): lock the report reply box while sending
+- fix(account): scroll to the get-asset fragment once the asset has rendered
+- fix(account): rejected access links to the asset as "View asset", not "Request again"
+- fix(account): quote the asset page's Report issue button in the reports empty state
+- fix(account): one label for reports awaiting your reply
+- fix(account): one Arabic word for expired on the access page and keys
+- fix(account): format failed-request counts like the tiles
+- fix(account): one usage error and one retry when the usage card fails
+- fix(account): fall back to the report title on the dashboard's report links
+- fix(account): show each report's description summary in the lists
+- fix(account): say an unrevoked key past its expiry has expired
+- fix(account): type latest_version.published_at as nullable like the API
+- fix(account): announce a sent reply and describe the reply box by its counter
+- fix(account): hide the reply box when a reply finds the report closed
+- fix(account): give the report reply box the theme's input style
+- fix(account): show the access row's category label, not its slug
+- fix(account): word the access page's get-asset link without naming quran-pm
+- fix(account): short, non-overlapping dates on the dashboard usage chart
+- fix(usage): reverse RTL date charts' data instead of the axis
+- docs: map the developer dashboard
+- fix(account): cover the All filter on the access page
+- fix(account): never show an empty report link
+- fix(account): cancel an in-flight reply when the report changes
+- fix(account): label file requests, readable error border and key expiry spec on the dashboard
+- feat(account): add the my reports pages
+- feat(account): add the my access page
+- style(account): use theme tokens for the dashboard's status colours
+- fix(account): word a dismissed report apart from a rejected request in Arabic
+- fix(account): show the dashboard's usage errors in place and list the top assets
+- feat(usage): let a caller show usage report errors itself
+- feat(account): open the developer dashboard from the header and profile
+- feat(account): add the developer dashboard page
+- fix(account): match the developer API's status values
+- feat(account): add the developer dashboard data service
+- fix(auth): keep and check a newer token when another tab's sign-out is heard late
+- fix(auth): drop the account at once and reload once navigation lands when another tab changes the session
+- fix(auth): reload a signed-in tab at once when another tab changes or removes its session
+- fix(auth): reload for a different account as soon as its session is adopted, also after the sign-out was dealt with
+- fix(auth): still adopt another tab's sign-in whose check answers after the wait ends
+- fix(auth): leave a session another tab signed in with to its check when a CMS request is refused
+- fix(auth): share the login redirect and message between a cross-tab sign-out and a session reported ended
+- fix(auth): drop a cross-tab profile that comes after its token is gone
+- fix(auth): give up on a cross-tab profile request that does not answer
+- fix(auth): end this tab's account at once when another tab replaces its token
+- fix(auth): reload the page when another tab signs in to a different account
+- fix(auth): end this tab's account at once on another tab's sign-out and check any newer sign-in before deciding
+- fix(auth): wait for another tab's sign-in to be checked before announcing its sign-out
+- fix(auth): keep a newer sign-in when a sign-out from another tab is heard late
+- fix(auth): log a login page that fails to open instead of leaving the error unhandled
+- docs: say where a session that ended returns and what another tab's sign-out shows
+- feat(auth): tell a tab its visitor was signed out in another tab
+- feat(auth): return to the page after signing in again when a session ended
+- docs: say a session gone or a sign-out in another tab follows the public-page rule
+- fix(auth): judge a session gone (410) by the page instead of sending everyone to the gallery
+- fix(auth): keep the page when another tab signs out and back in before it lands
+- fix(auth): keep public pages in place when another tab signs out
+- fix(auth): retry the sign-in redirect when a page kept the visitor from leaving
+- fix(auth): don't warn again when a late request reports a session end already handled
+- fix(auth): warn once, with the real reason, when a session ends
+- fix(auth): judge the page that replaced a superseded navigation
+- docs: say a session that ended sends to login only from pages that need one
+- fix(auth): keep visitors on public pages when a cached session has ended
+- test(recitations): catch a cancel during the MP3 scan's last read
+- fix(recitations): check for cancel at every read of the MP3 scan
+- fix(recitations): stop the MP3 scan on cancel and refuse mixed-format streams
+- fix(recitations): judge a one-frame MP3 followed by a trailing tag
+- fix(recitations): count only MP3 length headers that hold a frame count
+- test(recitations): cover CRC-protected MP3 length headers at both offsets
+- feat(recitations): add a missing MP3 length header in the browser before uploading
+- fix(recitations): find the length header of CRC-protected MP3s at either offset
+- feat(recitations): refuse MP3s with no length header before uploading them
+- feat(gallery): list every bitrate recitations are served at as a quality filter
+- feat(gallery): offer 192, 256 and 320 kbps as minimum audio quality
+- feat(gallery): filter recitations by timing level, qiraah, riwayah and bitrate
+- feat(gallery): show a badge for every timing level a recitation has
+
+---
+
 ## [Unreleased]
 
 ### Added
